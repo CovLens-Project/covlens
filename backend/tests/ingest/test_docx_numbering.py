@@ -239,8 +239,7 @@ def test_start_override_restarts_level_and_below_on_first_use() -> None:
     ],
 )
 def test_already_numbered_requires_a_token_boundary(label: str, text: str, expected: str) -> None:
-    fmt = label if label.endswith(".") else label
-    abstracts = {"1": [_lvl(0, "decimal", fmt.replace("1", "%1").replace("7", "%1"))]}
+    abstracts = {"1": [_lvl(0, "decimal", label.replace("1", "%1").replace("7", "%1"))]}
     document = _doc_with(abstracts, {"1": ("1", "")})
     if label == "7":
         override = '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="7"/></w:lvlOverride>'
