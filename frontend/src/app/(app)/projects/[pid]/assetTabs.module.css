@@ -44,3 +44,24 @@
 .extract h2 { margin-bottom: var(--s2); }
 .extract p { margin: 0; max-width: 560px; color: var(--muted); font-size: 15px; }
 .strong { font-weight: 700; }
+/* rule cards (wireframe rcard): id chip, title, value, period/consequence pairs, status + source on the right */
+.rtop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rid { padding: 2px 6px; border: 1px solid var(--line2); border-radius: 4px; font-size: 13px; font-weight: 800; }
+.rval { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.rlabel { color: var(--muted); font-size: 14px; }
+.vnums { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 2px; }
+.vnums small { margin-right: 6px; color: var(--muted); }
+.vnums b { font-size: 15px; }
+.rside { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.ref { padding: 4px 10px; border: 1px solid var(--line2); border-radius: var(--radius-pill); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ref:hover { border-color: var(--ink); }
+.rgroup { margin-top: var(--s4); }
+.rgroup h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s2); font-size: 17px; }
+.pill { min-width: 22px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--sub); font-size: 13px; font-weight: 800; text-align: center; }
+.emptyBox { padding: var(--s4); border: 1px dashed var(--line2); border-radius: var(--radius-panel); background: var(--sub); }
+.emptyBox b { display: block; }
+.emptyBox p { margin: 4px 0 var(--s3); color: var(--muted); font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chipOn, .chipOn:hover { border-color: var(--black); background: var(--black); color: var(--on-black); }
+.chipOn .pill { background: rgba(255, 255, 255, 0.2); }

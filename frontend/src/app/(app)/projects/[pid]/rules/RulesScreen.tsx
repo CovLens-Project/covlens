@@ -1,17 +1,15 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@covlens/contracts";
-import { MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../../../../components/ui";
+import { MappingStatusBadge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
-import { authorLabel, formatThreshold } from "./format";
+import { RuleCards } from "./RuleCards";
 
-type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type RuleStatus = components["schemas"]["RuleStatus"];
 type MappingOut = components["schemas"]["MappingOut"];
 
@@ -35,46 +33,6 @@ function ErrorLine({ error }: { error: Error }) {
     <p role="alert" className={styles.error}>
       {error instanceof ApiError ? error.message : labelFor("projects", "load_error")}
     </p>
-  );
-}
-
-function RulesTable({ pid, status }: { pid: string; status: RuleStatus | "" }) {
-  // The filter goes to the server (05 §2.3), so the list is never filtered client-side.
-  const list = useQuery({
-    queryKey: ["rules", pid, status],
-    queryFn: () => api.get("/v1/projects/{pid}/rules", { params: { pid }, query: { status: status === "" ? undefined : status } }),
-  });
-  const columns: readonly Column<RuleVersionOut>[] = [
-    {
-      key: "slot",
-      header: r("col_slot"),
-      render: (x) => (
-        <Link className={styles.link} href={`/projects/${pid}/rules/${x.id}`}>
-          {x.slot_key}
-        </Link>
-      ),
-    },
-    { key: "metric", header: r("col_metric"), render: (x) => x.metric },
-    { key: "condition", header: r("col_condition"), render: (x) => `${x.comparator} ${formatThreshold(x.threshold)}` },
-    { key: "formula", header: r("col_formula"), render: (x) => x.formula_id ?? <span className={styles.muted}>{r("no_formula")}</span> },
-    {
-      key: "status",
-      header: r("col_status"),
-      render: (x) => (
-        <span className={styles.row}>
-          <RuleStatusBadge status={x.status} />
-         
-        </span>
-      ),
-    },
-    { key: "author", header: r("col_author"), render: (x) => authorLabel(x.author) },
-  ];
-  return (
-    <>
-      {list.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
-      {list.isError ? <ErrorLine error={list.error} /> : null}
-      {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(x) => x.id} emptyText={r("empty")} /> : null}
-    </>
   );
 }
 
@@ -130,27 +88,18 @@ export function RulesScreen({ pid }: { pid: string }) {
           </button>
         ))}
       </div>
-      <section className={styles.panel}>
-        <h2>{r(`subtab_${tab}`)}</h2>
-        {tab === "rules" ? (
-          <>
-            <div className={styles.row} role="group" aria-label={r("status_filter")}>
-              <span className={styles.muted}>{r("status_filter")}</span>
-              <button type="button" className={`${styles.pill} ${status === "" ? styles.pillActive : ""}`} aria-pressed={status === ""} onClick={() => setParam("status", "")}>
-                {r("status_all")}
-              </button>
-              {RULE_STATUSES.map((s) => (
-                <button key={s} type="button" className={`${styles.pill} ${status === s ? styles.pillActive : ""}`} aria-pressed={status === s} onClick={() => setParam("status", s)}>
-                  {labelFor("rule_status", s)}
-                </button>
-              ))}
-            </div>
-            <RulesTable pid={pid} status={status} />
-          </>
-        ) : null}
-        {tab === "mappings" ? <MappingsTable pid={pid} /> : null}
-        {tab === "alert_policy" ? <p className={styles.muted}>{r("alert_policy_soon")}</p> : null}
-      </section>
+      {tab === "rules" ? (
+        <section className={styles.panel}>
+          <h2>{r("approve_title")}</h2>
+          <RuleCards pid={pid} status={status} statuses={RULE_STATUSES} onStatus={(s) => setParam("status", s)} />
+        </section>
+      ) : (
+        <section className={styles.panel}>
+          <h2>{r(`subtab_${tab}`)}</h2>
+          {tab === "mappings" ? <MappingsTable pid={pid} /> : null}
+          {tab === "alert_policy" ? <p className={styles.muted}>{r("alert_policy_soon")}</p> : null}
+        </section>
+      )}
     </ProjectFrame>
   );
 }

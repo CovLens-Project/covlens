@@ -293,7 +293,7 @@ export const RULES: RuleVersionDetail[] = [
   rule(4, {
     status: "run_approved",
     slot_key: "AV-04",
-    author: "mock_defaults",
+    author: "user",
     metric: "상업운전개시일",
     comparator: "==",
     threshold: { value: "2030-05-16" },

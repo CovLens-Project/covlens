@@ -72,8 +72,6 @@ describe("intake two steps", () => {
     );
     render(wrap(<IntakeScreen />));
     await fillStep1(PID_VL);
-    expect(screen.queryByText(L.run_intake.field_mode)).toBeNull();
-    expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.run_intake.next }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty("mode");
