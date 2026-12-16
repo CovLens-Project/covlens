@@ -30,13 +30,13 @@ formulas:                       # C-01 registry ids
 
 alert_policy:                   # D-23 (mock policy)
   mock: true
-  margin_pct_of_mpa: 5
-  material_deviation_pct: 10
+  margin_caution_ratio: 0.05      # ratio of MPA headroom (0-1), same name as C-03 JudgeInput
+  material_deviation_ratio: 0.10   # ratio of deviation from model value (0-1), same name as C-03 JudgeInput
 
 factor_tree:                    # 05_MVP_SCENARIO: decompose the gap to the model assumption per outage
   - metric: availability_pct
     decompose_by: outage_event
-    residual_threshold_pct: 10  # 04_AGENT_WORKFLOW 05 step 4, 03 §4.7
+    residual_threshold_ratio: 0.10  # 04_AGENT_WORKFLOW 05 step 4, 03 §4.7
 
 cause_dictionary: []            # no documented cause entries yet
 

@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -91,10 +92,14 @@ def test_always_extract_is_exactly_the_five() -> None:
 
 def test_alert_policy_values_follow_d23() -> None:
     vl = load_project("vl").alert_policy
-    assert (vl.mock, vl.margin_pct_of_mpa, vl.material_deviation_pct) == (True, 5, 10)
+    assert (vl.mock, vl.margin_caution_ratio, vl.material_deviation_ratio) == (
+        True,
+        Decimal("0.05"),
+        Decimal("0.10"),
+    )
     at = load_project("at").alert_policy
-    assert at.margin_pct_of_mpa is None
-    assert at.material_deviation_pct is None
+    assert at.margin_caution_ratio is None
+    assert at.material_deviation_ratio is None
 
 
 def test_slots_use_known_clause_types() -> None:
@@ -195,7 +200,7 @@ def test_alert_policy_version_changes_only_with_alert_policy(tmp_path: Path) -> 
     assert _load_dict(tmp_path, other).alert_policy_version == base_version
 
     changed = _raw("vl")
-    changed["alert_policy"]["margin_pct_of_mpa"] = 6  # type: ignore[index]
+    changed["alert_policy"]["margin_caution_ratio"] = 0.06  # type: ignore[index]
     assert _load_dict(tmp_path, changed).alert_policy_version != base_version
 
 
@@ -223,3 +228,26 @@ def test_at_clause_patterns_match_spanish_labels(text: str) -> None:
 def test_clause_patterns_reject_plain_prose() -> None:
     assert not _matches("vl", "the licensee shall")
     assert not _matches("at", "el contratista")
+
+
+@pytest.mark.parametrize(
+    ("section", "key", "value"),
+    [
+        ("alert_policy", "margin_caution_ratio", 5),
+        ("alert_policy", "material_deviation_ratio", -0.1),
+    ],
+)
+def test_alert_ratio_out_of_range_rejected(
+    tmp_path: Path, section: str, key: str, value: float
+) -> None:
+    raw = _raw("vl")
+    raw[section][key] = value  # type: ignore[index]
+    with pytest.raises((ConfigError, ValidationError)):
+        _load_dict(tmp_path, raw)
+
+
+def test_residual_threshold_ratio_out_of_range_rejected(tmp_path: Path) -> None:
+    raw = _raw("vl")
+    raw["factor_tree"][0]["residual_threshold_ratio"] = 10  # type: ignore[index]
+    with pytest.raises((ConfigError, ValidationError)):
+        _load_dict(tmp_path, raw)

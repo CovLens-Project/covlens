@@ -42,8 +42,8 @@ formulas:                       # ids fixed by C-02
 
 alert_policy:                   # D-23: date comparison, no margin or deviation thresholds
   mock: false
-  margin_pct_of_mpa: null
-  material_deviation_pct: null
+  margin_caution_ratio: null      # ratio (0-1), same name as C-03 JudgeInput
+  material_deviation_ratio: null
 
 factor_tree: []                 # no documented decomposition for COD delay
 cause_dictionary: []            # no documented cause entries yet

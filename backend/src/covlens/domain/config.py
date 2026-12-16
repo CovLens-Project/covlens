@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from covlens.domain.types import DocumentRole
 
@@ -70,14 +70,14 @@ class Metric(_Strict):
 
 class AlertPolicy(_Strict):
     mock: bool
-    margin_pct_of_mpa: Decimal | None
-    material_deviation_pct: Decimal | None
+    margin_caution_ratio: Decimal | None = Field(ge=0, le=1)
+    material_deviation_ratio: Decimal | None = Field(ge=0, le=1)
 
 
 class FactorTree(_Strict):
     metric: str
     decompose_by: str
-    residual_threshold_pct: Decimal
+    residual_threshold_ratio: Decimal = Field(ge=0, le=1)
 
 
 class CauseEntry(_Strict):
