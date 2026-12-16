@@ -9,6 +9,7 @@ from covlens.domain.formulas.registry import (
     UnknownFormula,
     calc,
     get,
+    is_registered,
     register,
 )
 
@@ -20,6 +21,7 @@ __all__ = [
     "at",
     "calc",
     "get",
+    "is_registered",
     "register",
     "vl",
 ]

@@ -1,0 +1,140 @@
+"""Long-term memory of approved rules: `count`, `get`, `approve_rule`, prior feedback (03 §5, §4.5).
+
+Approved rules live in `approvals` (scope `long_term`) and the `rule_versions` they point at
+(03 §5.1, D-32). Reuse is decided by the body hash of the basis clauses, not by the document
+version: a new version whose clause text is unchanged still reuses the rule (CASE-1 SC4); a
+changed text revokes the approval with `revoked_reason="basis_changed"`. There is no automatic
+approval: `approve_rule` needs a reviewer id (D-32). The caller commits.
+"""
+
+import datetime as dt
+import uuid
+from collections.abc import Collection
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from covlens.db.models import Approval, ReviewDecision, ReviewRequest, RuleVersion
+from covlens.domain.types import ApprovalScope, DecisionAction
+
+BASIS_CHANGED = "basis_changed"
+_RULE = "rule"
+_FEEDBACK_ACTIONS = (DecisionAction.REJECT.value, DecisionAction.REVISE.value)
+
+
+class PriorFeedback(BaseModel):
+    """A reviewer's earlier reject or revise on the same slot, for the re-extraction prompt."""
+
+    model_config = ConfigDict(frozen=True)
+
+    action: str
+    reason: str
+    rule_version_id: uuid.UUID
+    decided_at: dt.datetime
+
+
+def _active_approvals(
+    project_id: uuid.UUID, slot_key: str | None = None
+) -> Select[Approval, RuleVersion]:
+    query = (
+        select(Approval, RuleVersion)
+        .join(RuleVersion, RuleVersion.id == Approval.target_id)
+        .where(
+            Approval.target_kind == _RULE,
+            Approval.scope == ApprovalScope.LONG_TERM.value,
+            Approval.revoked_reason.is_(None),
+            RuleVersion.project_id == project_id,
+        )
+    )
+    if slot_key is not None:
+        query = query.where(RuleVersion.slot_key == slot_key)
+    return query
+
+
+async def count(session: AsyncSession, project_id: uuid.UUID) -> int:
+    """Approved, not revoked rules of the project (intake summary, 03 §4.1)."""
+    query = _active_approvals(project_id).with_only_columns(func.count(Approval.id))
+    return (await session.execute(query)).scalar_one()
+
+
+async def get(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    slot_key: str,
+    current_clause_hashes: Collection[str],
+) -> RuleVersion | None:
+    """The newest approved rule of the slot when every basis clause text is unchanged.
+
+    If any basis hash is missing from `current_clause_hashes` the approval is revoked
+    (`basis_changed`) and None is returned so the caller extracts again. An approval that
+    recorded no basis hashes cannot be checked, so it is treated as changed.
+    """
+    query = _active_approvals(project_id, slot_key).order_by(
+        Approval.approved_at.desc(), Approval.created_at.desc()
+    )
+    row = (await session.execute(query.limit(1))).first()
+    if row is None:
+        return None
+    approval: Approval = row[0]
+    rule: RuleVersion = row[1]
+    basis = set(approval.basis_clause_hashes)
+    if basis and basis <= set(current_clause_hashes):
+        return rule
+    approval.revoked_reason = BASIS_CHANGED
+    await session.flush()
+    return None
+
+
+async def approve_rule(
+    session: AsyncSession,
+    rule_version_id: uuid.UUID,
+    reviewer_id: uuid.UUID,
+    *,
+    run_id: uuid.UUID | None,
+    approved_at: dt.datetime,
+) -> Approval:
+    """Record a human approval into long-term memory. The basis hashes are the rule's own."""
+    rule = await session.get(RuleVersion, rule_version_id)
+    if rule is None:
+        raise LookupError(f"rule version {rule_version_id} not found")
+    approval = Approval(
+        target_kind=_RULE,
+        target_id=rule.id,
+        approved_by=reviewer_id,
+        scope=ApprovalScope.LONG_TERM.value,
+        run_id=run_id,
+        basis_clause_hashes=list(rule.basis_clause_hashes),
+        approved_at=approved_at,
+    )
+    session.add(approval)
+    await session.flush()
+    return approval
+
+
+async def prior_feedback(
+    session: AsyncSession, project_id: uuid.UUID, slot_key: str, *, limit: int = 3
+) -> list[PriorFeedback]:
+    """Newest reject or revise reasons on earlier rules of this slot (03 §5.1)."""
+    query = (
+        select(ReviewDecision, RuleVersion.id)
+        .join(ReviewRequest, ReviewRequest.id == ReviewDecision.request_id)
+        .join(RuleVersion, RuleVersion.id == ReviewRequest.target_id)
+        .where(
+            ReviewRequest.kind.in_(("rule", "interpretation")),
+            RuleVersion.project_id == project_id,
+            RuleVersion.slot_key == slot_key,
+            ReviewDecision.action.in_(_FEEDBACK_ACTIONS),
+        )
+        .order_by(ReviewDecision.created_at.desc())
+        .limit(limit)
+    )
+    return [
+        PriorFeedback(
+            action=decision.action,
+            reason=decision.reason,
+            rule_version_id=rule_id,
+            decided_at=decision.created_at,
+        )
+        for decision, rule_id in (await session.execute(query)).all()
+    ]

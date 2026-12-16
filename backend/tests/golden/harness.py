@@ -21,6 +21,7 @@ from covlens.domain.formulas.registry import round_display
 from covlens.domain.judge import JudgeInput, JudgeResult, judge
 from covlens.domain.types import RuleStatus
 from covlens.domain.versions import VersionCandidate
+from covlens.ingest.clauses import ClauseDraft, hash_clause_text
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -300,3 +301,23 @@ def version_candidates(registered: list[dict[str, Any]]) -> list[VersionCandidat
             )
         )
     return candidates
+
+
+def load_mock_clauses(name: str) -> list[ClauseDraft]:
+    """MOCK clause texts (`fixtures/clauses`) as the drafts that `ingest` would produce."""
+    raw = json.loads((FIXTURES / "clauses" / name).read_text(encoding="utf-8"))
+    return [
+        ClauseDraft(
+            clause_no=c["clause_no"],
+            display_no=c["display_no"],
+            heading=c["text"].split("\n")[0],
+            text=c["text"],
+            text_hash=hash_clause_text(c["text"]),
+            language="es",
+            page_from=None,
+            page_to=None,
+            bbox=None,
+            needs_source_check=False,
+        )
+        for c in raw["clauses"]
+    ]

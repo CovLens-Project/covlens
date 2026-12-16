@@ -75,6 +75,13 @@ def get(formula_id: str, version: int) -> Formula:
         raise UnknownFormula(f"{formula_id}.v{version}") from None
 
 
+def is_registered(formula_id: str, version: int | None = None) -> bool:
+    """Whether the formula exists; without a version, any version counts."""
+    if version is not None:
+        return (formula_id, version) in _REGISTRY
+    return any(key[0] == formula_id for key in _REGISTRY)
+
+
 def calc(formula_id: str, version: int, inputs: Mapping[str, Any]) -> CalcResult:
     formula = get(formula_id, version)
     validated = formula.input_model.model_validate(dict(inputs))

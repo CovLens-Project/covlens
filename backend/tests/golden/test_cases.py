@@ -11,6 +11,7 @@ from decimal import Decimal
 import pytest
 from harness import (
     load_case,
+    load_mock_clauses,
     load_rules,
     run_availability,
     run_cod,
@@ -214,19 +215,19 @@ def test_case3_unprovable_items_are_undeterminable(missing: str) -> None:
     assert out.result.reason_codes == [R.MISSING_INPUT]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="D-04: resolve_rules must detect the 7.1(d) -> 10.1(k) cross-reference"
-)
 def test_case3_cross_reference_needs_human_check() -> None:
     # 7.1(d) cites cláusula 10.1(k) (guarantee breach is a default) but the penalty text is in
     # 10.1(l); Anexo III also cites 10.1(l). Expected: a review request of kind
-    # `interpretation` on 7.1(d), action "사람 확인", COD verdict untouched.
+    # `interpretation` on 7.1(d), action "사람 확인", COD verdict untouched. The finding is
+    # computed from MOCK clause texts; the expected references come from the CASE JSON.
     from covlens.graph.nodes.resolve_rules import find_cross_reference_findings
 
     finding = load_case(CASE3)["expected"]["cross_reference_finding"]
-    found = find_cross_reference_findings(project="at", clause="7.1(d)")
+    found = find_cross_reference_findings(
+        load_mock_clauses("MOCK_case3_at_clauses.json"), clause=finding["location"]
+    )
     assert [f.written_reference for f in found] == [finding["written_reference"]]
-    assert found[0].suggested_reference == "cláusula 10.1(l)"
+    assert found[0].suggested_reference == finding["where_penalty_text_is"]
     assert found[0].needs_human is True
 
 
