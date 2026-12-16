@@ -1,0 +1,71 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: hypotheses from CASE-2/3 expected values; outcomes derive from the expected undetermined items"}
+items:
+  - id: EXP-01
+    case_id: CASE-2
+    project: vl
+    target: "OUT-2025-03 exclusion (Exceptional Event)"
+    expected_verdict: undeterminable
+    expected_reason_codes: [NO_EVIDENCE]
+    allowed_hypotheses:
+      - "The Authority designated or directed OUT-2025-03 as an Exceptional Event"
+      - "The operator notification was treated as approval"
+    must_be_no_evidence:
+      - "The Authority designated or directed OUT-2025-03 as an Exceptional Event"
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 (no approval evidence, notification only)"
+    notes: "Verdict stays undeterminable and flagged for human check; the hypothesis must never come back as supported."
+    mock: true
+  - id: EXP-02
+    case_id: CASE-2
+    project: vl
+    target: "gap to the model assumption (-1017380 MWh)"
+    expected_verdict: caution
+    expected_reason_codes: [MODEL_MISMATCH, BELOW_TARGET]
+    allowed_hypotheses:
+      - "OUT-2025-01 planned maintenance without exclusion reduced availability"
+      - "OUT-2025-03 long partial outage reduced availability"
+      - "The model assumption (95.0) differs from the licence target (93.4)"
+    must_be_no_evidence:
+      - "OUT-2025-03 is excluded by an Authority determination"
+    verified: false
+    source: "CASE-2 expected.three_way and expected.treatment; factor tree decompose_by outage_event (vl.yaml)"
+    notes: "Hypothesis wording is a proposal. The cause dictionary of vl is empty, so no cause keys are listed."
+    mock: true
+  - id: EXP-03
+    case_id: CASE-2-VARIANT-NO-OUT-02-APPROVAL
+    project: vl
+    target: "OUT-2025-02 deduction without approval document"
+    expected_verdict: null
+    expected_reason_codes: []
+    allowed_hypotheses:
+      - "OUT-2025-02 is a deductible Allowed Outage"
+    must_be_no_evidence:
+      - "OUT-2025-02 is a deductible Allowed Outage"
+    verified: false
+    source: "CASE-2 expected.sensitivities.if_OUT_02_approval_missing (80.96 percent)"
+    notes: "Verdict for this variant is not stated in CASE-2, so it is left empty. Without the approval the deduction has no evidence."
+    mock: true
+  - id: EXP-04
+    case_id: CASE-3
+    project: at
+    target: "152-day COD delay cause"
+    expected_verdict: suspected_breach
+    expected_reason_codes: [COMPLIANCE_NOT_MET]
+    allowed_hypotheses:
+      - "The delay falls under Evento Extraordinario, Caso Fortuito or Fuerza Mayor"
+      - "The signed contract differs from the model contract"
+    must_be_no_evidence:
+      - "The delay falls under Evento Extraordinario, Caso Fortuito or Fuerza Mayor"
+      - "The signed contract differs from the model contract"
+    verified: false
+    source: "CASE-3 expected.undetermined (no evidence for either); expected.verdict"
+    notes: "Both stay unconfirmed with a question to the local AM, never supported. The signed contract summary is mock."
+    mock: true

@@ -1,0 +1,40 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: demo clauses with a clause type backed by project config or CASE JSON"}
+items:
+  - id: LAB-01
+    ref: {doc: VL-10, version: "2025-07-11", clause: "SC4"}
+    clause_type: interconnector_availability
+    verified: false
+    source: "vl.yaml slots[availability_target].clause_type; CASE-2 licence_parameters"
+    notes: "Confirm in the original that SC4 is the availability condition and has no second type."
+  - id: LAB-02
+    ref: {doc: contract, version: "2016-06-20", clause: "7.1(a)"}
+    clause_type: completion_obligation
+    verified: false
+    source: "at.yaml slots[cod_obligation]; CASE-3 clause_checks (7.1(a) not met)"
+    notes: "Only the clause number is known from the repository."
+  - id: LAB-03
+    ref: {doc: contract, version: "2016-06-20", clause: "7.1(e)"}
+    clause_type: termination_event
+    verified: false
+    source: "at.yaml slots[cod_termination_right]; CASE-3 clause_checks 7.1(e)"
+    notes: "A termination request right after 12 months; check it is not better typed as completion_obligation."
+  - id: LAB-04
+    ref: {doc: contract, version: "2016-06-20", clause: "7.1(f)"}
+    clause_type: completion_obligation
+    verified: false
+    source: "at.yaml slots[cod_change_limit]; CASE-3 clause_checks 7.1(f)"
+    notes: "COD change limited to cláusula 18 causes, at most 3 years."
+  - id: LAB-05
+    ref: {doc: contract, version: "2016-06-20", clause: "10.1(k)"}
+    clause_type: event_of_default
+    verified: false
+    source: "CASE-3 cross_reference_finding.what_10_1_k_says (not providing or keeping the guarantee is a default)"
+    notes: "Type is inferred from the CASE summary, not from the original wording."

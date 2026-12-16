@@ -1,0 +1,84 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: approved-rule fixtures as expected rules; threshold locations not yet confirmed in the originals"}
+items:
+  - id: RULE-01
+    project: vl
+    slot_key: availability_target
+    expected: {metric: availability_pct, comparison: min_ratio, threshold: "0.80", formula_id: vl.margin_to_min}
+    evidence: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case2_viking_availability.yaml VL-R-MIN; CASE-2 licence_parameters.minimum_availability_target_pct"
+    notes: "Minimum availability 80 percent. Confirm the paragraph in SC4 and replace the clause with the exact paragraph."
+  - id: RULE-02
+    project: vl
+    slot_key: availability_target
+    expected: {metric: availability_pct, comparison: target_mwh, threshold: "11462422", formula_id: vl.target_gap}
+    evidence: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case2_viking_availability.yaml VL-R-TARGET; CASE-2 licence_parameters.availability_target_mwh (93.4 percent)"
+    notes: "Target 93.4 percent of 12272400 MWh. Confirm the target is stated as a percentage in the original and how the MWh value is derived."
+  - id: RULE-03
+    project: vl
+    slot_key: availability_target
+    expected: {metric: availability_pct, comparison: model_assumption, threshold: "0.95", formula_id: vl.model_deviation}
+    evidence: [{doc: model, clause: null, cell: "Assumptions!C8"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case2_viking_availability.yaml VL-R-MODEL; CASE-2 inputs.fin_model"
+    notes: "Mock model assumption (run approval only). Not from an original document."
+    mock: true
+  - id: RULE-04
+    project: vl
+    slot_key: availability_target
+    expected: {metric: availability_pct, comparison: null, threshold: null, ambiguous: true}
+    evidence: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    demo: true
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 note (Exceptional Event definition (a) presupposes falling below the minimum)"
+    notes: "Ambiguity target: the extraction should mark this as ambiguous rather than invent a threshold. Reviewer confirms whether the original wording is really ambiguous."
+  - id: RULE-05
+    project: at
+    slot_key: cod_obligation
+    expected: {metric: contract_cod, comparison: date_not_after, threshold: "2019-06-30", formula_id: at.cod_delay_days}
+    evidence: [{doc: signed_terms, clause: "7.1(a)"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case3_atsolar_cod.yaml AT-R-CONTRACT-COD; CASE-3 expected.contract_cod"
+    notes: "Value comes from the mock signed-terms summary. The model contract is not the signed contract (CASE-3 undetermined)."
+    mock: true
+  - id: RULE-06
+    project: at
+    slot_key: cod_termination_right
+    expected: {metric: termination_right_date, comparison: months_after_cod, threshold: "12", formula_id: at.termination_right_date}
+    evidence: [{doc: contract, version: "2016-06-20", clause: "7.1(e)"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case3_atsolar_cod.yaml AT-R-TERMINATION; CASE-3 clause_checks 7.1(e)"
+    notes: "12 months after the contract COD. Confirm the number in both model contract versions (2016-05-24, 2016-06-20)."
+  - id: RULE-07
+    project: at
+    slot_key: cod_change_limit
+    expected: {metric: cod_change_limit, comparison: max_years, threshold: "3", formula_id: at.cod_change_limit}
+    evidence: [{doc: contract, version: "2016-06-20", clause: "7.1(f)"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case3_atsolar_cod.yaml AT-R-CHANGE-LIMIT; CASE-3 clause_checks 7.1(f)"
+    notes: "At most 3 years, causes limited to cláusula 18."
+  - id: RULE-08
+    project: at
+    slot_key: cod_obligation
+    expected: {metric: contract_cod, comparison: cross_reference_check, threshold: null, ambiguous: true}
+    evidence: [{doc: contract, version: "2016-06-20", clause: "7.1(d)"}]
+    demo: true
+    verified: false
+    source: "tests/fixtures/rules/case3_atsolar_cod.yaml AT-R-XREF-7-1-D (needs_human, affects_verdict false)"
+    notes: "7.1(d) cites 10.1(k) but the penalty text is in 10.1(l). Counted as ambiguous so the extraction must not rely on it silently."

@@ -1,0 +1,54 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: cross-reference candidates from CASE-3 and CASE-2; normal references are candidates"}
+items:
+  - id: XREF-01
+    project: at
+    source_ref: {doc: contract, version: "2016-06-20", clause: "7.1(d)"}
+    written_target: {doc: contract, version: "2016-06-20", clause: "10.1(k)"}
+    expected: mismatch
+    suggested_target: {doc: contract, version: "2016-06-20", clause: "10.1(l)"}
+    corroboration: [{doc: contract, version: "2016-06-20", clause: "Anexo III"}]
+    demo: true
+    verified: false
+    source: "CASE-3 expected.cross_reference_finding (real_finding true, versions 2016-05-24 and 2016-06-20)"
+    notes: "Demo scene 2. The 2016-05-24 version carries the same finding and needs its own item once confirmed. Expected action is human check, COD verdict not blocked."
+  - id: XREF-02
+    project: at
+    source_ref: {doc: contract, version: "2016-06-20", clause: "Anexo III"}
+    written_target: {doc: contract, version: "2016-06-20", clause: "10.1(l)"}
+    expected: ok
+    demo: true
+    verified: false
+    source: "CASE-3 cross_reference_finding.corroboration (Anexo III cites the same penalty as 10.1(l))"
+    notes: "Candidate normal reference. Also the check that the corroborating reference is not flagged."
+  - id: XREF-03
+    project: at
+    source_ref: {doc: contract, version: "2016-06-20", clause: "7.1(f)"}
+    written_target: {doc: contract, version: "2016-06-20", clause: "18"}
+    expected: ok
+    verified: false
+    source: "CASE-3 clause_checks 7.1(f) (COD change limited to cláusula 18 causes)"
+    notes: "Candidate normal reference. Confirm the original text really cites cláusula 18 by number."
+  - id: XREF-04
+    project: vl
+    source_ref: {doc: VL-10, version: "2025-07-11", clause: "SC4"}
+    written_target: {doc: VL-10, version: "2025-07-11", clause: "SC1"}
+    expected: ok
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-02 (Allowed Outage defined in SC1, used by SC4)"
+    notes: "Candidate normal reference to a definition. Confirm direction and wording."
+  - id: XREF-05
+    project: vl
+    source_ref: {doc: VL-10, version: "2025-07-11", clause: "SC1"}
+    written_target: {doc: VL-10, version: "2025-07-11", clause: "Paragraph 21"}
+    expected: ok
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 (Exceptional Event: SC1 definition, SC4 paras 21-26)"
+    notes: "Candidate normal reference. The target is the range 21-26; pick the exact paragraph on review."

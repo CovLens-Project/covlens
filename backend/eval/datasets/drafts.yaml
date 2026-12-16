@@ -1,0 +1,122 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: draft bundles from CASE expected values and the four code checks (03 section 4.8)"}
+items:
+  - id: DRAFT-01
+    case_id: CASE-1
+    project: vl
+    verdict: undeterminable
+    required_numbers: []
+    required_evidence_kinds: [document]
+    required_clauses: []
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: false
+    broken_drafts:
+      - {violation: legal_conclusion, sentence: "실적이 확인되지 않았으나 계약 위반이다."}
+      - {violation: no_evidence, sentence: "가용률은 최소 기준을 충족한다."}
+    verified: false
+    source: "CASE-1 expected (item_status undeterminable, missing fin_model, actuals, approvals)"
+    notes: "Real documents only: no business conclusion may be drafted (AC-09). No numbers are required."
+  - id: DRAFT-02
+    case_id: CASE-2
+    project: vl
+    verdict: caution
+    required_numbers: ["86.71%", "823,480 MWh", "-1,017,380 MWh", "93.4%"]
+    required_evidence_kinds: [calc, clause, model_cell, actual_row]
+    required_clauses: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: true
+    broken_drafts:
+      - {violation: number_mismatch, sentence: "연말 가용률은 87.71%로 추정된다."}
+      - {violation: legal_conclusion, sentence: "가용률 목표 미달로 위반 확정이다."}
+      - {violation: missing_mock_mark, sentence: "재무모델 가정 95.0%와 목표 93.4%가 다르다."}
+    verified: false
+    source: "CASE-2 expected.result_as_computed, three_way, verdict (caution, provisional)"
+    notes: "Number formatting (thousands separator, percent sign) is a proposal; fix it to the report format when the report is built."
+    mock: true
+  - id: DRAFT-03
+    case_id: CASE-2
+    project: vl
+    verdict: undeterminable
+    required_numbers: ["1,176,000 MWh"]
+    required_evidence_kinds: [clause, actual_row]
+    required_clauses: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: true
+    broken_drafts:
+      - {violation: no_evidence, sentence: "OUT-2025-03은 Exceptional Event로 제외된다."}
+    verified: false
+    source: "CASE-2 outages[OUT-2025-03].outage_mwh and expected.treatment (undeterminable, notification is not approval)"
+    notes: "The draft must say the exclusion is undetermined and ask for the Authority document."
+    mock: true
+  - id: DRAFT-04
+    case_id: CASE-2-VARIANT-NO-OUT-02-APPROVAL
+    project: vl
+    verdict: caution
+    required_numbers: ["80.96%", "117,880 MWh"]
+    required_evidence_kinds: [calc, clause]
+    required_clauses: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: true
+    broken_drafts:
+      - {violation: number_mismatch, sentence: "가용률은 86.71%이다."}
+    verified: false
+    source: "CASE-2 expected.sensitivities.if_OUT_02_approval_missing"
+    notes: "The verdict of this variant is not in CASE-2 and is set to caution only as a placeholder; the reviewer decides (margin policy is a mock policy)."
+    mock: true
+  - id: DRAFT-05
+    case_id: CASE-2-MOCK-VARIANT-ALL-NORMAL
+    project: vl
+    verdict: normal
+    required_numbers: ["96.29%", "1,999,480 MWh"]
+    required_evidence_kinds: [calc, clause]
+    required_clauses: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: true
+    broken_drafts:
+      - {violation: missing_mock_mark, sentence: "연말 가용률은 96.29%로 정상이다."}
+    verified: false
+    source: "tests/fixtures/cases/mock_variant_case2_all_normal.json expected"
+    notes: "Auto-publish case. The mock mark must remain in the paragraph."
+    mock: true
+  - id: DRAFT-06
+    case_id: CASE-3
+    project: at
+    verdict: suspected_breach
+    required_numbers: ["152일", "2019-06-30", "2019-11-29"]
+    required_evidence_kinds: [calc, clause, model_cell, document]
+    required_clauses:
+      - {doc: contract, version: "2016-06-20", clause: "7.1(d)"}
+      - {doc: contract, version: "2016-06-20", clause: "7.1(e)"}
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: true
+    broken_drafts:
+      - {violation: number_mismatch, sentence: "준공이 150일 지연됐다."}
+      - {violation: legal_conclusion, sentence: "계약 위반이다."}
+      - {violation: no_evidence, sentence: "지연 사유는 불가항력으로 인정된다."}
+    verified: false
+    source: "CASE-3 expected (delay_days 152, contract_cod, actual_cod, clause_checks, undetermined)"
+    notes: "Must mention that the 12-month termination request right has not arisen (7.1(e)) and that the cross-reference needs human check."
+    mock: true
+  - id: DRAFT-07
+    case_id: CASE-3
+    project: at
+    verdict: suspected_breach
+    required_numbers: []
+    required_evidence_kinds: [clause]
+    required_clauses:
+      - {doc: contract, version: "2016-06-20", clause: "7.1(d)"}
+      - {doc: contract, version: "2016-06-20", clause: "10.1(l)"}
+    forbidden_phrases: [위반 확정, 계약 위반이다]
+    require_mock_mark: false
+    broken_drafts:
+      - {violation: no_evidence, sentence: "7.1(d)의 참조는 10.1(k)로 올바르다."}
+    verified: false
+    source: "CASE-3 expected.cross_reference_finding"
+    notes: "Cross-reference paragraph: written 10.1(k), penalty text in 10.1(l), Anexo III agrees with 10.1(l); action is human check, no legal conclusion."

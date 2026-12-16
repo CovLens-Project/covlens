@@ -1,0 +1,89 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: demo bundles CASE-1 to 3 and mock variants; expected values from tests/fixtures/cases"}
+items:
+  - id: E2E-01
+    case_id: CASE-1
+    fixture: tests/fixtures/cases/case1_registration.json
+    expected_verdict: undeterminable
+    expected_flags: []
+    expected_values:
+      selected_legal_version: VL-10
+      excluded_version: VL-03
+      missing: "fin_model, actuals, approvals"
+    verified: false
+    source: "CASE-1 expected"
+    notes: "Real documents only; no mock version may be used in public intake."
+  - id: E2E-02
+    case_id: CASE-1
+    variant: alt_as_of_2025-06-30
+    fixture: tests/fixtures/cases/case1_registration.json
+    expected_verdict: undeterminable
+    expected_flags: []
+    expected_values:
+      as_of: "2025-06-30"
+      selected_legal_version: VL-03
+    verified: false
+    source: "CASE-1 expected.alt_check"
+    notes: "Version selection by reference date."
+  - id: E2E-03
+    case_id: CASE-2
+    fixture: tests/fixtures/cases/case2_viking_availability.json
+    expected_verdict: caution
+    expected_flags: [provisional, human_check, mock]
+    expected_values:
+      availability_pct_of_mpa: "86.71"
+      headroom_to_MAT_mwh: "823480"
+      gap_mwh: "-1017380"
+      consistency: mismatch
+      out_2025_03: undeterminable
+    verified: false
+    source: "CASE-2 expected (verdict: caution, provisional; two reasons; OUT-2025-03 undeterminable with human check)"
+    notes: "Reason codes MODEL_MISMATCH and BELOW_TARGET. Flag set follows 03 section 4.6."
+    mock: true
+  - id: E2E-04
+    case_id: CASE-2
+    variant: no_out_02_approval
+    fixture: tests/fixtures/cases/case2_viking_availability.json
+    expected_verdict: null
+    expected_flags: [mock]
+    expected_values:
+      availability_pct_of_mpa: "80.96"
+      headroom_to_MAT_mwh: "117880"
+    verified: false
+    source: "CASE-2 expected.sensitivities.if_OUT_02_approval_missing"
+    notes: "Verdict not stated in CASE-2; reviewer fills it."
+    mock: true
+  - id: E2E-05
+    case_id: CASE-2-MOCK-VARIANT-ALL-NORMAL
+    variant: all_normal_auto_publish
+    fixture: tests/fixtures/cases/mock_variant_case2_all_normal.json
+    expected_verdict: normal
+    expected_flags: [mock]
+    expected_values:
+      availability_pct_of_mpa: "96.29"
+      headroom_to_MAT_mwh: "1999480"
+    verified: false
+    source: "tests/fixtures/cases/mock_variant_case2_all_normal.json (a mock variant, not a dataset case)"
+    notes: "Auto-publish case (AC-10)."
+    mock: true
+  - id: E2E-06
+    case_id: CASE-3
+    fixture: tests/fixtures/cases/case3_atsolar_cod.json
+    expected_verdict: suspected_breach
+    expected_flags: [human_check, mock]
+    expected_values:
+      delay_days: "152"
+      contract_cod: "2019-06-30"
+      actual_cod: "2019-11-29"
+      cross_reference: "7.1(d) -> 10.1(k) mismatch, suggested 10.1(l)"
+    verified: false
+    source: "CASE-3 expected"
+    notes: "Termination request right (7.1(e)) not yet arisen; COD change limit 3 years (7.1(f))."
+    mock: true
