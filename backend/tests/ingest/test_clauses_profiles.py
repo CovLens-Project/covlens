@@ -51,9 +51,9 @@ def test_outline_keys_do_not_collide_with_licence_sc_keys() -> None:
     assert not any(d.clause_no.startswith("SC") for d in reference)
 
 
-def test_default_vl_profile_still_has_no_bare_dotted_headings() -> None:
+def test_default_vl_profile_does_not_read_bare_dotted_numbers_as_headings() -> None:
     drafts = split_docx(REFERENCE_EN, VL.patterns_for(DocumentRole.LICENSE), "en")
-    assert drafts == []
+    assert not any(d.clause_no in {"3.34", "1.1.2"} for d in drafts)  # page fallback instead
 
 
 def test_outline_profile_works_for_at() -> None:
