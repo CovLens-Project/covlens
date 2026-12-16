@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Badge } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { fill } from "../../../../lib/format";
@@ -53,6 +54,9 @@ function Overview({ pid }: { pid: string }) {
           </dd>
         </div>
       </dl>
+      <p>
+        <Link href={`/runs/new?project_id=${pid}`}>{t("start_run")}</Link>
+      </p>
     </section>
   );
 }
