@@ -1234,7 +1234,8 @@
     "interpretation_missing": "해석을 고르지 않았습니다.",
     "interpretation_out_of_range": "없는 해석입니다.",
     "document_version_not_offered": "제시하지 않은 문서 판입니다.",
-    "requested_items_invalid": "필요한 자료 목록의 형식이 맞지 않습니다."
+    "requested_items_invalid": "필요한 자료 목록의 형식이 맞지 않습니다.",
+    "target_not_found": "결정 대상이 없습니다. 화면을 새로 고쳐 주세요."
   },
   "audit_event": {
     "review_submitted": "검토 결정 제출",
