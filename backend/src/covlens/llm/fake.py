@@ -1,5 +1,6 @@
 """Fake LLM backend: fixed replies per task, scriptable failures. No network, no API key."""
 
+import datetime as dt
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
@@ -8,8 +9,8 @@ from pydantic import BaseModel
 from covlens.llm import schemas
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 
-# One fixed reply per output schema. E-02 filled the prep tasks, E-03 the rule tasks;
-# E-04 does the rest.
+# One fixed reply per output schema. E-02 filled the prep tasks, E-03 the rule tasks,
+# E-04 the explain tasks. Explain replies keep the mock marker (rule 3).
 FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
     schemas.ClauseLabels: schemas.ClauseLabels(
         labels=[schemas.ClauseLabel(clause_id="c1", label="not_applicable", confidence="high")]
@@ -58,9 +59,41 @@ FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
             ),
         ]
     ),
-    schemas.HypothesisSet: schemas.HypothesisSet(),
-    schemas.QuestionSet: schemas.QuestionSet(),
-    schemas.DraftParagraphs: schemas.DraftParagraphs(paragraphs=["모의 문단"]),
+    schemas.HypothesisSet: schemas.HypothesisSet(
+        hypotheses=[
+            schemas.Hypothesis(
+                statement="모의: 승인되지 않은 정전이 가용률을 낮췄을 수 있다.",
+                check=schemas.QueryActualsCheck(
+                    tool="query_actuals",
+                    args=schemas.QueryActualsArgs(
+                        metric="availability_pct",
+                        period_from=dt.date(2025, 1, 1),
+                        period_to=dt.date(2025, 12, 31),
+                    ),
+                ),
+                evidence_ids=["c1"],
+            )
+        ]
+    ),
+    schemas.QuestionSet: schemas.QuestionSet(
+        questions=[
+            schemas.Question(
+                to_role="om_contractor",
+                text="모의: 승인 기록이 없는 정전의 사유와 승인 여부를 알려 주실 수 있습니까?",
+                reason="모의: 승인되지 않은 정전 가설을 조회로 확인하지 못했다.",
+            )
+        ]
+    ),
+    schemas.DraftParagraphs: schemas.DraftParagraphs(
+        paragraphs=[
+            [
+                schemas.DraftSentence(
+                    sentence="모의 자료 기준으로 가용률은 기준값 93.4%와 비교해 주의 단계다.",
+                    evidence_ids=["c1"],
+                )
+            ]
+        ]
+    ),
 }
 
 

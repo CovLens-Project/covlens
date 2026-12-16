@@ -1,10 +1,10 @@
 """LLM output schemas (03 §6).
 
-Prep-stage (E-02) and rule (E-03) shapes are final. Explain tasks (E-04) keep minimal
-shapes with defaults until they land.
+Prep-stage (E-02), rule (E-03) and explain (E-04) shapes.
 """
 
-from typing import Literal
+import datetime as dt
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -143,18 +143,90 @@ class InterpretationSet(LlmOutput):
     interpretations: list[Interpretation] = Field(min_length=2)
 
 
+# --- explain (03 §4.7) -------------------------------------------------------------------------
+# Hypotheses carry a check the code runs; the model never states the outcome (supported,
+# refuted, ...). Only these three tools may be named, and each has its own argument model so
+# an unknown tool or an unknown argument fails at the schema, not in the executor.
+
+
+class QueryActualsArgs(LlmOutput):
+    metric: str = Field(min_length=1)  # business metric key; code checks it against the project
+    period_from: dt.date
+    period_to: dt.date
+
+
+class ClauseFilterArgs(LlmOutput):
+    """Smallest useful filter for `search_clauses`; more fields wait for a documented need."""
+
+    clause_type: ClauseTypeKey | None = None
+
+
+class SearchClausesArgs(LlmOutput):
+    query: str = Field(min_length=1, max_length=300)
+    # Result count, not a business number: bounded so a model cannot ask for the whole corpus.
+    k: int = Field(default=5, ge=1, le=10)
+    filters: ClauseFilterArgs = Field(default_factory=ClauseFilterArgs)
+
+
+class GetClauseArgs(LlmOutput):
+    evidence_id: str = Field(min_length=1)
+
+
+class QueryActualsCheck(LlmOutput):
+    tool: Literal["query_actuals"]
+    args: QueryActualsArgs
+
+
+class SearchClausesCheck(LlmOutput):
+    tool: Literal["search_clauses"]
+    args: SearchClausesArgs
+
+
+class GetClauseCheck(LlmOutput):
+    tool: Literal["get_clause"]
+    args: GetClauseArgs
+
+
+HypothesisCheck = Annotated[
+    QueryActualsCheck | SearchClausesCheck | GetClauseCheck, Field(discriminator="tool")
+]
+
+
 class Hypothesis(LlmOutput):
-    statement: str
+    # Key of the project's cause dictionary; None when the dictionary has no fitting entry.
+    cause_key: str | None = None
+    # Korean; a possibility to check, never a conclusion.
+    statement: str = Field(min_length=1)
+    check: HypothesisCheck
+    # Only ids that were in the input; may be empty.
     evidence_ids: list[str] = Field(default_factory=list)
 
 
 class HypothesisSet(LlmOutput):
-    hypotheses: list[Hypothesis] = Field(default_factory=list)
+    hypotheses: list[Hypothesis] = Field(min_length=1, max_length=5)
+
+
+# "현지 AM·O&M" of 04_AGENT_WORKFLOW 05 step 9. The two user roles (operator, reviewer) are
+# internal people and never question recipients, so they are not reused here.
+QuestionRole = Literal["asset_manager", "om_contractor"]
+
+
+class Question(LlmOutput):
+    to_role: QuestionRole
+    text: str = Field(min_length=1)
+    # Why this is asked (Korean); shown next to the question.
+    reason: str = Field(min_length=1)
 
 
 class QuestionSet(LlmOutput):
-    questions: list[str] = Field(default_factory=list)
+    questions: list[Question] = Field(default_factory=list, max_length=10)
+
+
+class DraftSentence(LlmOutput):
+    sentence: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
 
 
 class DraftParagraphs(LlmOutput):
-    paragraphs: list[str] = Field(default_factory=list)
+    # A paragraph is a list of sentences (03 §4.8); code checks every sentence.
+    paragraphs: list[Annotated[list[DraftSentence], Field(min_length=1)]] = Field(min_length=1)
