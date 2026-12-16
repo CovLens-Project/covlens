@@ -16,8 +16,8 @@ const ref = (pid: string): ProjectRef => {
 function summary(rid: string): RunSummary {
   const run = readRun(rid);
   if (!run) throw new Error(`unknown mock run ${rid}`);
-  const { id, run_no, project, mode, is_mock, period, reference_date, status, current_node, counts, created_at, updated_at } = run;
-  return { id, run_no, project, mode, is_mock, period, reference_date, status, current_node, counts, created_at, updated_at };
+  const { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at } = run;
+  return { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at };
 }
 
 // Mirrors wireframe v3's dashboard: one decision on a follow-up, then preparation work per asset.
