@@ -52,9 +52,13 @@ _KEYWORD_REFS = [
     r"(?P<kw>(?i:art[ií]culos?))\s*(?P<nums>" + _list_of(r"\d+", r"\d+") + ")",
     r"(?P<kw>(?i:anexos?))\s+(?P<nums>" + _list_of(_ROMAN, _ROMAN) + ")",
 ]
+# "Condition 80%" and "Condition 93.4 per cent" are quantities, not clause numbers. The
+# `\.\d` guard stops backtracking from reading "Condition 93.4%" as clause "93".
+_NOT_PERCENT = r"(?!%|\s+per\s?cent\b|\s+percent\b|\.\d)"
 # "Special Condition 4" is read by `_SC_PATTERN`, not as a plain "Condition 4".
 _REF_PATTERNS = [
-    re.compile(r"(?<![\w.])(?<!(?i:special) )" + p + r"(?![\w])") for p in _KEYWORD_REFS
+    re.compile(r"(?<![\w.])(?<!(?i:special) )" + p + r"(?![\w])" + _NOT_PERCENT)
+    for p in _KEYWORD_REFS
 ]
 # "SC4", "SC4.18(a)" and "Special Condition 4" all point into the special condition keys.
 _SC_PATTERN = re.compile(
@@ -459,7 +463,7 @@ def check_reference_consistency(
                 peers[peer.resolved_no] = peers.get(peer.resolved_no, 0) + 1
 
         own_score = _overlap_score(own_keywords, body_keywords.get(ref.resolved_no, set()))
-        best: tuple[float, int, str] | None = None  # (score, peer count, clause_no)
+        best: tuple[int, float, str] | None = None  # (peer count, score, clause_no)
         for scope in _alternative_scopes(ref.resolved_no, keys):
             for alt in scope:
                 count = peers.get(alt, 0)
@@ -469,14 +473,17 @@ def check_reference_consistency(
                 # R itself counts for its own target.
                 if score <= own_score or count < peers.get(ref.resolved_no, 0) + 1:
                     continue
-                if best is None or (score, count) > best[:2]:
-                    best = (score, count, alt)
+                # Peer evidence outranks overlap: even length-normalized, overlap still leans
+                # toward long bodies (a long clause won with 1.48 over a 2-peer clause with
+                # 1.17). Ties keep the earlier candidate: narrower scope, then sorted order.
+                if best is None or (count, score) > best[:2]:
+                    best = (count, score, alt)
             if best is not None:
                 break
         if best is None:
             checked.append(ref)
             continue
-        score, count, alt = best
+        count, score, alt = best
         note = (
             f"cites_other_clause_than_peers; content_overlap {own_score:.2f} vs {score:.2f}; "
             f"peers_for_suggested {count}"
