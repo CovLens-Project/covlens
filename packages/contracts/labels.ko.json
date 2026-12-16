@@ -297,5 +297,10 @@
     "page_load_error": "쪽 그림을 불러오지 못했습니다.",
     "close": "닫기",
     "evidence_box": "근거 위치"
+  },
+  "mock_mode": {
+    "banner": "모의 데이터로 동작하는 화면입니다. 실제 계약·실적 데이터가 아닙니다.",
+    "accounts_title": "모의 계정",
+    "accounts_password": "비밀번호"
   }
 }

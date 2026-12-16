@@ -44,8 +44,15 @@ export class ApiError extends Error {
 
 const LOGIN_PATH = "/v1/auth/login";
 
+// Set by the browser mock server (mocks/start-browser.ts) so api.ts never imports mock code.
+let mockApiBase = "";
+export function setMockApiBase(base: string): void {
+  mockApiBase = base;
+}
+
 function baseUrl(): string {
-  return (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+  return (configured === "" ? mockApiBase : configured).replace(/\/$/, "");
 }
 
 function isErrorBody(value: unknown): value is ErrorBody {
