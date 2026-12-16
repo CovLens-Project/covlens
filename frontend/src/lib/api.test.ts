@@ -42,7 +42,7 @@ describe("api client", () => {
 
   it("keeps the session when the login request itself gets 401", async () => {
     setSession({ token: "still-valid", user: MOCK_USERS.operator });
-    server.use(http.post(`${MOCK_API_BASE}/v1/auth/login`, () => HttpResponse.json(errorBody("invalid_credentials", "x"), { status: 401 })));
+    server.use(http.post(`${MOCK_API_BASE}/v1/auth/login`, () => HttpResponse.json(errorBody("INVALID_CREDENTIALS", "x"), { status: 401 })));
     await expect(api.post("/v1/auth/login", { body: { email: "a", password: "b" } })).rejects.toBeInstanceOf(ApiError);
     expect(getToken()).toBe("still-valid");
   });

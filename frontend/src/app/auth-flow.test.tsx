@@ -1,8 +1,10 @@
 import { LABELS_KO } from "@covlens/contracts";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MOCK_PASSWORD, MOCK_USERS } from "../mocks/handlers";
+import { http, HttpResponse } from "msw";
+import { MOCK_API_BASE, MOCK_PASSWORD, MOCK_USERS, errorBody } from "../mocks/handlers";
+import { server } from "../mocks/server";
 import { api } from "../lib/api";
 import { clearSession, getSession, resetAuthForTests, setSession } from "../lib/auth";
 import AppLayout from "./(app)/layout";
@@ -44,10 +46,26 @@ describe("login screen", () => {
   it("shows the error text and stores no token on 401", async () => {
     render(wrap(<LoginPage />));
     fillAndSubmit(MOCK_USERS.operator.email, "wrong");
-    expect((await screen.findByRole("alert")).textContent).toBe(LABELS_KO.auth.error_invalid);
+    expect((await screen.findByRole("alert")).textContent).toBe(LABELS_KO.auth_error.INVALID_CREDENTIALS);
     expect(getSession()).toBeNull();
     expect(window.sessionStorage.length).toBe(0);
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("shows the INVALID_CREDENTIALS text for that code and the generic text for an unknown code", async () => {
+    render(wrap(<LoginPage />));
+    fillAndSubmit(MOCK_USERS.operator.email, "wrong");
+    expect((await screen.findByRole("alert")).textContent).toBe(LABELS_KO.auth_error.INVALID_CREDENTIALS);
+    server.use(http.post(`${MOCK_API_BASE}/v1/auth/login`, () => HttpResponse.json(errorBody("SOMETHING_NEW", "x"), { status: 401 })));
+    fillAndSubmit(MOCK_USERS.operator.email, "wrong2");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(LABELS_KO.auth.error_generic));
+  });
+
+  it("explains an expired session on the login screen after a protected 401", async () => {
+    setSession({ token: "expired", user: MOCK_USERS.operator });
+    await api.get("/v1/me").catch(() => undefined);
+    render(wrap(<LoginPage />));
+    expect(screen.getByRole("status").textContent).toBe(LABELS_KO.auth_error.TOKEN_EXPIRED);
   });
 
   it("disables submit while email or password is empty", () => {
@@ -67,7 +85,8 @@ describe("login screen", () => {
 });
 
 describe("app layout (guard, menu, logout)", () => {
-  const menuNames = () => screen.getAllByRole("link").map((a) => a.textContent);
+  const menuItems = () => within(screen.getByRole("navigation", { name: LABELS_KO.shell.menu_label })).getAllByRole("link");
+  const menuNames = () => menuItems().map((a) => a.textContent);
 
   it("redirects to /login without a session", async () => {
     render(wrap(<AppLayout>x</AppLayout>));
@@ -75,20 +94,22 @@ describe("app layout (guard, menu, logout)", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("operator sees quarterly run but not the review queue", () => {
+  it("operator sees every item except the review queue", () => {
     setSession({ token: "t", user: MOCK_USERS.operator });
     render(wrap(<AppLayout>x</AppLayout>));
     expect(menuNames()).toContain(LABELS_KO.nav.quarterly_run);
     expect(menuNames()).not.toContain(LABELS_KO.nav.reviews);
+    expect(menuNames()).toHaveLength(5);
     for (const k of ["dashboard", "assets", "history", "reports"] as const) expect(menuNames()).toContain(LABELS_KO.nav[k]);
     expect(screen.getByText(`${MOCK_USERS.operator.display_name} · ${LABELS_KO.role.operator}`)).toBeTruthy();
   });
 
-  it("reviewer sees the review queue but not quarterly run", () => {
+  it("reviewer sees all six items, including quarterly run and the review queue", () => {
     setSession({ token: "t", user: MOCK_USERS.reviewer });
     render(wrap(<AppLayout>x</AppLayout>));
     expect(menuNames()).toContain(LABELS_KO.nav.reviews);
-    expect(menuNames()).not.toContain(LABELS_KO.nav.quarterly_run);
+    expect(menuNames()).toContain(LABELS_KO.nav.quarterly_run);
+    expect(menuNames()).toHaveLength(6);
   });
 
   it("menu hrefs are fixed", () => {

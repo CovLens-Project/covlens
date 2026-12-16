@@ -167,9 +167,15 @@
     "password": "비밀번호",
     "submit": "로그인",
     "submitting": "로그인 중",
-    "error_invalid": "이메일 또는 비밀번호가 올바르지 않습니다.",
     "error_generic": "로그인하지 못했습니다. 잠시 뒤 다시 시도하세요.",
     "logout": "로그아웃",
     "user_label": "사용자"
+  },
+  "auth_error": {
+    "AUTH_REQUIRED": "로그인이 필요합니다.",
+    "INVALID_TOKEN": "로그인 정보가 올바르지 않습니다. 다시 로그인하세요.",
+    "TOKEN_EXPIRED": "세션이 만료되었습니다. 다시 로그인하세요.",
+    "INVALID_CREDENTIALS": "이메일 또는 비밀번호가 올바르지 않습니다.",
+    "INSUFFICIENT_ROLE": "이 작업을 할 권한이 없습니다."
   }
 }

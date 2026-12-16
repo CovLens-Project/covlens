@@ -1,5 +1,5 @@
 import type { components, paths } from "@covlens/contracts";
-import { clearSession, getToken } from "./auth";
+import { clearSession, getToken, setLogoutReason } from "./auth";
 
 type ErrorBody = components["schemas"]["ErrorBody"];
 type Method = "get" | "post" | "put" | "patch" | "delete";
@@ -105,8 +105,12 @@ async function request<P extends keyof paths, M extends Method>(
 
   if (!res.ok) {
     // The login request's own 401 is a form error, not an expired session.
-    if (res.status === 401 && path !== LOGIN_PATH) clearSession();
-    throw await toApiError(res);
+    const err = await toApiError(res);
+    if (res.status === 401 && path !== LOGIN_PATH) {
+      setLogoutReason(err.code);
+      clearSession();
+    }
+    throw err;
   }
   if (res.status === 204) return undefined as OkResponseOf<Op<P, M>>;
   return (await res.json()) as OkResponseOf<Op<P, M>>;

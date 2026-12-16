@@ -26,14 +26,14 @@ export const handlers = [
     const body = (await request.json()) as LoginRequest;
     const user = Object.values(MOCK_USERS).find((u) => u.email === body.email);
     if (!user || body.password !== MOCK_PASSWORD) {
-      return HttpResponse.json(errorBody("invalid_credentials", "invalid credentials"), { status: 401 });
+      return HttpResponse.json(errorBody("INVALID_CREDENTIALS", "invalid credentials"), { status: 401 });
     }
     const out: LoginResponse = { token: tokenFor(user), user };
     return HttpResponse.json(out);
   }),
   http.get(`${MOCK_API_BASE}/v1/me`, ({ request }) => {
     const user = Object.values(MOCK_USERS).find((u) => request.headers.get("Authorization") === `Bearer ${tokenFor(u)}`);
-    if (!user) return HttpResponse.json(errorBody("unauthorized", "unauthorized"), { status: 401 });
+    if (!user) return HttpResponse.json(errorBody("TOKEN_EXPIRED", "token expired"), { status: 401 });
     const out: UserOut = user;
     return HttpResponse.json(out);
   }),

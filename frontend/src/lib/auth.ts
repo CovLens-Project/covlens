@@ -64,10 +64,24 @@ export function clearSession(): void {
   emit();
 }
 
+// Why the last protected call logged the user out; the login screen shows it once.
+let logoutReason: string | null = null;
+
+export function setLogoutReason(code: string): void {
+  logoutReason = code;
+}
+
+export function takeLogoutReason(): string | null {
+  const code = logoutReason;
+  logoutReason = null;
+  return code;
+}
+
 // Test helper: forget the in-memory copy so the next read goes to sessionStorage again.
 export function resetAuthForTests(): void {
   memory = null;
   loaded = false;
+  logoutReason = null;
   listeners.clear();
 }
 

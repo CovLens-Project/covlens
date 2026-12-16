@@ -9,11 +9,11 @@ import styles from "./AppShell.module.css";
 import { labelFor } from "./labels";
 
 // Hrefs follow the G-03..G-08 routes in 07_WORK_BREAKDOWN. `roles` omitted means both roles see the item;
-// 02 §8: only operators file runs, only reviewers work the review queue.
+// 05 §1: a reviewer holds every operator permission, so only the review queue is role-limited.
 const MENU_ITEMS: readonly { href: string; key: string; roles?: readonly Role[] }[] = [
   { href: "/", key: "dashboard" },
   { href: "/projects", key: "assets" },
-  { href: "/runs/new", key: "quarterly_run", roles: ["operator"] },
+  { href: "/runs/new", key: "quarterly_run" },
   { href: "/reviews", key: "reviews", roles: ["reviewer"] },
   { href: "/history", key: "history" },
   { href: "/reports", key: "reports" },

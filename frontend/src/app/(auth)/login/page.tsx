@@ -6,15 +6,22 @@ import { useState, type FormEvent } from "react";
 import { Button } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
-import { setSession } from "../../../lib/auth";
+import { setSession, takeLogoutReason } from "../../../lib/auth";
 import styles from "./login.module.css";
 
 const t = (key: string) => labelFor("auth", key);
+const KNOWN_AUTH_ERRORS = new Set(["AUTH_REQUIRED", "INVALID_TOKEN", "TOKEN_EXPIRED", "INVALID_CREDENTIALS", "INSUFFICIENT_ROLE"]);
+const authError = (code: string) => (KNOWN_AUTH_ERRORS.has(code) ? labelFor("auth_error", code) : t("error_generic"));
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // Read once on mount: a protected call's 401 sent us here (api.ts).
+  const [notice] = useState(() => {
+    const code = takeLogoutReason();
+    return code === null ? null : authError(code);
+  });
 
   const login = useMutation({
     mutationFn: () => api.post("/v1/auth/login", { body: { email, password } }),
@@ -26,7 +33,7 @@ export default function LoginPage() {
 
   const canSubmit = email.trim() !== "" && password !== "" && !login.isPending;
   const error = login.error;
-  const errorText = error === null ? null : error instanceof ApiError && error.status === 401 ? t("error_invalid") : t("error_generic");
+  const errorText = error === null ? null : error instanceof ApiError && error.status === 401 ? authError(error.code) : t("error_generic");
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -62,6 +69,7 @@ export default function LoginPage() {
             {t("password")}
             <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </label>
+          {notice !== null && errorText === null ? <p role="status">{notice}</p> : null}
           {errorText !== null ? (
             <p role="alert" className={styles.error}>
               {errorText}
