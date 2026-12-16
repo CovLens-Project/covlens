@@ -36,13 +36,18 @@ def _mentions(query: str, ko: str) -> bool:
     return ko in query
 
 
+def _mentions_entry(query: str, entry: GlossaryEntry) -> bool:
+    # D-36: aliases widen search expansion only; the same short-term rule applies to them.
+    return any(_mentions(query, name) for name in (entry.ko, *entry.aliases))
+
+
 def expand_for_vector(query: str, entries: Sequence[GlossaryEntry]) -> str:
-    """`query` plus the source terms of glossary entries whose Korean form it contains."""
+    """`query` plus the source terms of glossary entries whose Korean form or alias it contains."""
     if _HANGUL.search(query) is None:
         return query
     terms: list[str] = []
     for entry in entries:
-        if entry.term not in terms and _mentions(query, entry.ko):
+        if entry.term not in terms and _mentions_entry(query, entry):
             terms.append(entry.term)
     if not terms:
         return query

@@ -18,6 +18,9 @@ class GlossaryEntry(BaseModel):
     lang: Literal["en", "es"]
     source: str
     status: Literal["confirmed", "draft"]
+    # D-36: Korean practice wordings used only to widen search expansion. Translation prompts and
+    # the translation check read `ko` alone, since a translation must use one fixed rendering.
+    aliases: list[str] = []
 
 
 class Glossary(BaseModel):
