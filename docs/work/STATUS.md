@@ -32,7 +32,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-06 | done | #42 | 평가 데이터셋(10_EVALUATION) |
 | D-01 | done | #38 | A-02, E-01 |
 | D-02 | done | #89 (CASE-1 버전 선택 xfail 해제) | D-01, C-04 |
-| D-03 | todo | | D-02, B-03, B-05~B-08, E-02 |
+| D-03 | done | #91 (check_xref LLM·실제 COD 출처·재분류는 후속) | D-02, B-03, B-05~B-08, E-02 |
 | D-04 | todo | | D-03, E-03 |
 | D-05 | todo | | D-04, C-05 |
 | D-06 | todo | | D-05, E-04 |
@@ -40,7 +40,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-08 | todo | | D-07, E-04 |
 | F-01 | done | PR #5 (2112351) | |
 | F-02 | done | #47; 자산 메타데이터 #73(D-34) | F-01, A-03, A-04 |
-| F-03 | in_progress | 조회 #76, 이력·감사 #81 병합. 쓰기(접수·미리보기·재개)는 D-02 뒤 | F-01, D-02 |
+| F-03 | done | 조회 #76, 이력·감사 #81, 미리보기·접수 #90 (보완 후 재개는 F-04) | F-01, D-02 |
 | F-04 | todo | | F-03, D-07 |
 | F-05 | todo | | F-04, D-08 |
 | F-06 | in_progress | 대시보드·접수할 점검 #78, 후속 조치 #80(D-35). publish 연결은 F-05 뒤 | F-05 |
