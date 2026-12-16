@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import ColumnElement, any_, func, literal, select
+from sqlalchemy import ColumnElement, any_, exists, func, literal, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -48,7 +48,7 @@ from covlens.db.models.documents import Document, DocumentVersion
 from covlens.db.models.findings import Finding
 from covlens.db.models.review import Publication, ReportDraft
 from covlens.db.models.review import WatchlistProposal as WatchlistProposalRow
-from covlens.db.models.rules import RuleVersion
+from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run, RunInputExclusion
 from covlens.db.models.runs import RunInput as RunInputRow
 from covlens.db.models.runs import RunStep as RunStepRow
@@ -162,6 +162,74 @@ async def _next_test_dates(db: AsyncSession, runs: list[Run]) -> dict[UUID, dt.d
     return {run_id: day for run_id, day in rows.all() if day is not None}
 
 
+async def rule_version_numbers(db: AsyncSession, ids: set[UUID]) -> dict[UUID, int]:
+    """Version number of a rule: 1 for the first proposal, +1 per `supersedes_id` step back.
+
+    `rule_versions` has no number column; the chain length is the only stored signal (04 §2.4).
+    """
+    if not ids:
+        return {}
+    walk = (
+        select(
+            RuleVersion.id.label("root"),
+            RuleVersion.supersedes_id.label("parent"),
+            literal(1).label("depth"),
+        )
+        .where(RuleVersion.id.in_(ids))
+        .cte("walk", recursive=True)
+    )
+    older = aliased(RuleVersion)
+    walk = walk.union_all(
+        select(walk.c.root, older.supersedes_id, walk.c.depth + 1).where(older.id == walk.c.parent)
+    )
+    rows = await db.execute(select(walk.c.root, func.max(walk.c.depth)).group_by(walk.c.root))
+    return {root: depth for root, depth in rows.all()}
+
+
+async def _previous_run_nos(db: AsyncSession, runs: list[Run]) -> dict[UUID, str]:
+    parents = {r.parent_run_id for r in runs if r.parent_run_id is not None}
+    if not parents:
+        return {}
+    rows = await db.execute(select(Run.id, Run.run_no).where(Run.id.in_(parents)))
+    return {run_id: run_no for run_id, run_no in rows.all()}
+
+
+async def _rules_labels(db: AsyncSession, runs: list[Run]) -> dict[UUID, str]:
+    """ "v{n} ({k})": newest version number and count of approved rules the current round used.
+
+    Language-neutral on purpose; the screen adds the words. A run whose findings pin no
+    approved rule has no label (nothing to state).
+    """
+    approved = exists().where(
+        Approval.target_kind == "rule",
+        Approval.target_id == Finding.rule_version_id,
+        Approval.revoked_reason.is_(None),
+    )
+    rows = (
+        await db.execute(
+            select(Finding.run_id, Finding.rule_version_id)
+            .join(
+                Run,
+                (Run.id == Finding.run_id) & (Run.current_input_set_id == Finding.input_set_id),
+            )
+            .where(
+                Run.id.in_([r.id for r in runs]),
+                Finding.rule_version_id.is_not(None),
+                approved,
+            )
+            .distinct()
+        )
+    ).all()
+    numbers = await rule_version_numbers(db, {rv for _, rv in rows if rv is not None})
+    used: dict[UUID, set[UUID]] = defaultdict(set)
+    for run_id, rv in rows:
+        if rv is not None:
+            used[run_id].add(rv)
+    return {
+        run_id: f"v{max(numbers[rv] for rv in rvs)} ({len(rvs)})" for run_id, rvs in used.items()
+    }
+
+
 async def run_summaries(db: AsyncSession, runs: list[Run]) -> list[RunSummary]:
     if not runs:
         return []
@@ -170,6 +238,8 @@ async def run_summaries(db: AsyncSession, runs: list[Run]) -> list[RunSummary]:
     updated = await _updated_at(db, runs)
     revisions = await _revisions(db, runs)
     next_dates = await _next_test_dates(db, runs)
+    previous = await _previous_run_nos(db, runs)
+    labels = await _rules_labels(db, runs)
     return [
         RunSummary(
             id=r.id,
@@ -192,6 +262,8 @@ async def run_summaries(db: AsyncSession, runs: list[Run]) -> list[RunSummary]:
             reason=r.reason,
             revision=revisions[r.id],
             next_test_date=next_dates.get(r.id),
+            rules_label=labels.get(r.id),
+            previous_run_no=previous.get(r.parent_run_id) if r.parent_run_id else None,
         )
         for r in runs
     ]
