@@ -42,7 +42,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | F-02 | done | #47; 자산 메타데이터 #73(D-34) | F-01, A-03, A-04 |
 | F-03 | done | 조회 #76, 이력·감사 #81, 미리보기·접수 #90 (보완 후 재개는 F-04) | F-01, D-02 |
 | F-04 | done | #97 (D-41) | F-03, D-07 |
-| F-05 | in_progress | | F-04, D-08 |
+| F-05 | done | #98 (D-42) | F-04, D-08 |
 | F-06 | in_progress | 대시보드·접수할 점검 #78, 후속 조치 #80(D-35). publish 연결은 F-05 뒤 | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
 | G-02 | done | PR #19 (4534889) | F-01, G-01 |
