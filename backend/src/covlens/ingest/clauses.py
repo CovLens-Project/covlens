@@ -78,6 +78,34 @@ _SPECIAL_CONDITION = re.compile(r"special\s+condition\s*([0-9].*)$", re.I)
 _TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
 
 
+# D-31: a clause whose text beyond its heading has at most this many non-space characters is a
+# title-only parent. Its one-line text loses semantic queries to the paragraphs below it.
+HEADING_ONLY_MAX_EXTRA_CHARS = 0
+_KEY_BOUNDARY = ".(:"
+
+
+def is_heading_only(heading: str | None, text: str) -> bool:
+    """True when the clause text holds nothing beyond its heading (D-31)."""
+    heading = (heading or "").strip()
+    rest = text.strip().replace(heading, "", 1) if heading else text.strip()
+    return len("".join(rest.split())) <= HEADING_ONLY_MAX_EXTRA_CHARS
+
+
+def parent_key(key: str, keys: set[str]) -> str | None:
+    """Longest other key that `key` extends at a `.`, `(` or `:` boundary (SC4 is not SC40)."""
+    best: str | None = None
+    for other in keys:
+        n = len(other)
+        if (
+            0 < n < len(key)
+            and key.startswith(other)
+            and key[n] in _KEY_BOUNDARY
+            and (best is None or n > len(best))
+        ):
+            best = other
+    return best
+
+
 class ClauseDraft(BaseModel):
     clause_no: str  # normalized, e.g. "10.1(k)", "SC4"; unique within a document
     display_no: str  # as written in the source, e.g. "cláusula10.1(k)"

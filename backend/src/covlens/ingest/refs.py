@@ -19,10 +19,11 @@ from covlens.db.models.documents import Clause, ClauseRef
 from covlens.ingest.clauses import (
     ClauseDraft,
     find_paragraph_refs,
+    is_heading_only,
     normalize_clause_no,
+    parent_key,
     special_condition_of,
 )
-from covlens.search.chunks import HEADING_ONLY_MAX_EXTRA_CHARS, _parent_key
 
 logger = logging.getLogger(__name__)
 
@@ -368,13 +369,6 @@ def link_references(clauses: Sequence[ClauseDraft]) -> list[ResolvedRef]:
     return resolved
 
 
-def _is_title_only(clause: ClauseDraft) -> bool:
-    # Same criterion as D-31 (`search.chunks._is_heading_only`): nothing beyond the heading.
-    heading = clause.heading.strip()
-    rest = clause.text.strip().replace(heading, "", 1) if heading else clause.text.strip()
-    return len("".join(rest.split())) <= HEADING_ONLY_MAX_EXTRA_CHARS
-
-
 def _article_root(key: str) -> str:
     return re.split(r"[.(:]", key, maxsplit=1)[0]
 
@@ -386,13 +380,13 @@ def _evidence_keywords(clauses: Sequence[ClauseDraft]) -> dict[str, set[str]]:
     keys = {c.clause_no for c in clauses}
     by_parent: dict[str, list[ClauseDraft]] = {}
     for clause in clauses:
-        parent = _parent_key(clause.clause_no, keys)
+        parent = parent_key(clause.clause_no, keys)
         if parent is not None:
             by_parent.setdefault(parent, []).append(clause)
     result: dict[str, set[str]] = {}
     for clause in clauses:
         words = _keywords(clause.text)
-        if _is_title_only(clause):
+        if is_heading_only(clause.heading, clause.text):
             for child in by_parent.get(clause.clause_no, []):
                 words |= _keywords(child.text)
         result[clause.clause_no] = words
@@ -405,9 +399,9 @@ def _alternative_scopes(target: str, keys: set[str]) -> list[list[str]]:
     article. Definition keys ("1.1:term") and clauses of other articles are never candidates:
     a whole-document search is drawn to long clauses and common words.
     """
-    parent = _parent_key(target, keys)
+    parent = parent_key(target, keys)
     siblings = (
-        sorted(k for k in keys if k != target and _parent_key(k, keys) == parent)
+        sorted(k for k in keys if k != target and parent_key(k, keys) == parent)
         if parent is not None
         else []
     )
