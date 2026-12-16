@@ -27,7 +27,7 @@ from eval.manifest import Manifest, SourceEntry
 logger = logging.getLogger("eval.indexing")
 
 # Bump when splitting or chunking changes so cached rows are rebuilt.
-PIPELINE_VERSION = "3"
+PIPELINE_VERSION = "4"
 NOTE_PREFIX = "eval-index"
 
 
@@ -169,7 +169,7 @@ async def _index_one(
             project = load_project(entry.project)
             drafts = split_clauses(
                 extraction,
-                project.clause_patterns,
+                project.patterns_for(entry.role),
                 entry.language,
                 project.definition_patterns,
             )
