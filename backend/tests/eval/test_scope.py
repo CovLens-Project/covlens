@@ -288,3 +288,28 @@ def test_reference_metrics_never_count_as_a_drop() -> None:
     ref: Metric = make_metric("ref_x", "x", 0.1, n=1, reference=True)
     main: Metric = make_metric("main_x", "x", 0.1, n=1)
     assert drops({"ref_x": 0.9, "main_x": 0.9}, [ref, main]) == [(main, 0.9)]
+
+
+def _held(item_id: str, first: int | None, *, holdout: bool) -> QueryOutcome:
+    o = _outcome(item_id, first=first, unscoped=first)
+    o.holdout = holdout
+    return o
+
+
+def test_holdout_items_stay_out_of_the_gate_metrics_and_are_scored_apart() -> None:
+    gate = [_held("RET-01", 1, holdout=False), _held("RET-02", 1, holdout=False)]
+    held = [_held("RET-32", 1, holdout=True), _held("RET-33", None, holdout=True)]
+    with_holdout = {m.name: m for m in compute_metrics(gate + held)}
+    without = {m.name: m for m in compute_metrics(gate)}
+    for name in (
+        "recall_at_8",
+        "mrr",
+        "recall_lang_en",
+        "recall_hybrid",
+        "ref_recall_at_8_unscoped",
+    ):
+        assert with_holdout[name].n == 2
+        assert with_holdout[name].value == without[name].value
+    ref = with_holdout["ref_recall_at_8_holdout"]
+    assert (ref.n, ref.value, ref.reference, ref.target) == (2, 0.5, True, None)
+    assert without["ref_recall_at_8_holdout"].n == 0
