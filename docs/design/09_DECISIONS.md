@@ -289,3 +289,10 @@
 - **근거.** 03 §4.8·§2.4, 05 §2.6, 절대 규칙 1(Watchlist 날짜·숫자를 LLM에 맡기지 않음). 04_AGENT_WORKFLOW의 "Watchlist·질의서: Haiku"와 다르다.
 - **남은 것.** 게이트에서 두 번 이상 재개되면 `published_by`가 처음 재개한 검토자로 남을 수 있다(API가 409로 먼저 막으므로 방어 경로에서만). 문제 코드의 한국어 라벨은 F-05에서 `labels.ko.json`에 추가.
 - **관련.** 03 §4.8, 05 §2.6, 07 D-08·F-05, D-32.
+
+## D-41. 검토 API의 제출 검증과 보완 대기 기록
+
+- **결정.** (1) 결정 제출은 그래프의 허용 표(`review_apply.ALLOWED_DECISIONS`)와 같은 payload 검사(`RuleRevision`, `interpretation_index`, 판 충돌 options)로 먼저 거른다. 어긋나면 422 `INVALID_DECISION`이고, `details`는 `{index, reason}`이다. (2) 일반 보완(`action=supplement`)이 하나라도 있으면 실행을 `waiting_supplement`로 두고 작업을 넣지 않는다. 판 충돌 승인만으로 route가 `supplement`가 된 경우는 기다릴 자료가 없으므로 바로 `run.resume`을 넣는다. 작업을 넣을 때는 상태를 `queued`로 바꿔 두 번째 제출을 409로 막는다. (3) 대기 중인 제출의 결정 id는 감사 이벤트 `review_submitted`(`{route, decision_ids}`)에 남긴다. `:resume-after-supplement`는 가장 최근 이벤트의 id로 재개한다. 기록이 없으면 409 `SUPPLEMENT_NOT_RECORDED`를 낸다. 재개 API는 보완 자료가 실제로 등록됐는지 검사하지 않는다(화면 흐름에 맡김). (4) `checklist_items`에 확인 시각 칸이 없으므로, 응답의 `checked_at`은 마지막 `checklist_checked` 감사 이벤트 시각으로 채운다. (5) `requested_items`는 빈 목록을 허용한다. (6) 감사 data에는 사유·메모 본문을 넣지 않는다. 본문은 `review_decisions`와 `checklist_items`에만 있다.
+- **근거.** 05 §2.5, 03 §2.3, D-39 (6). 확인 시각 칸을 추가하려면 마이그레이션이 필요해 이번에는 감사 이력을 원본으로 썼다.
+- **후속.** 결정 대상(규칙·매핑 행)이 실제로 있는지 확인하는 422 추가(Verifier 참고). `graph.nodes.compare._clause_evidence`를 공개 이름으로 바꾸기. 문서 새 판 등록 시 `waiting_review` 실행을 무효화하는 기능(03 §2.3)은 아직 없다. 이 기능을 만들 때 `waiting_supplement`는 예외로 둔다. 새 오류 코드의 화면 라벨.
+- **관련.** 05 §2.5, 03 §2.3, 07 F-04, D-39.
