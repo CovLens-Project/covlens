@@ -17,10 +17,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from covlens.domain.types import JobKind
-from covlens.graph.handlers import make_run_handlers
+from covlens.graph.deps import NodeDeps
 from covlens.graph.runner import GraphRunner
 from covlens.settings import get_settings
+from covlens.worker.__main__ import build_handlers
 from covlens.worker.loop import Worker
 from covlens.worker.queue import ClaimedJob, JobQueue
 
@@ -52,6 +52,7 @@ class Pipe:
         tokens: dict[str, str],
         users: dict[str, uuid.UUID],
         storage: Any,
+        deps: NodeDeps,
     ) -> None:
         self.client = client
         self.engine = engine
@@ -62,11 +63,8 @@ class Pipe:
         self.users = users
         self.storage = storage
         self.queue = JobQueue(sessions)
-        handlers: dict[JobKind, Any] = {
-            **make_run_handlers(runner),
-            JobKind.DOCUMENT_INGEST: _no_ingest,
-        }
-        self.worker = Worker(self.queue, get_settings(), handlers)
+        # The same registration as the real worker, so ingest jobs index at registration.
+        self.worker = Worker(self.queue, get_settings(), build_handlers(runner, sessions, deps))
         self.processed: list[str] = []
         self._upload_n = 0
 
@@ -311,11 +309,6 @@ class Pipe:
         """The current round's findings by item key, as the API serves them."""
         body = self.call("GET", f"/runs/{run_id}/findings")
         return {f["item_key"]: f for f in body["items"]}
-
-
-async def _no_ingest(job: ClaimedJob) -> None:
-    """The worker has no `document.ingest` handler yet (HANDOFF). `index_clauses` indexes the
-    same version inside the run, so the queued ingest job is accepted and does nothing."""
 
 
 Check = Callable[[], bool]

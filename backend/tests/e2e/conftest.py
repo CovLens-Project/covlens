@@ -151,6 +151,7 @@ async def pipe(
                 tokens=tokens,
                 users=users,
                 storage=e2e_storage,
+                deps=deps,
             )
     finally:
         _delete_objects(e2e_engine, e2e_storage)
