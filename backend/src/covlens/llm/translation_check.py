@@ -9,7 +9,7 @@ returned as a list. Retrying once and marking `check_failed` is B-09's job.
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Literal
@@ -26,6 +26,7 @@ IssueKind = Literal[
     "currency_missing",
     "clause_ref_missing",
     "glossary_violation",
+    "original_term_missing",
 ]
 
 
@@ -164,6 +165,52 @@ def _squash(text: str) -> str:
     return re.sub(r"\s+", "", text).lower()
 
 
+def source_mentions(source: str, entry: GlossaryEntry) -> bool:
+    # Acronyms match case-sensitively with a plain "s" plural only; otherwise the entry
+    # "COD" would fire on the ordinary word "Codes".
+    if entry.term.isalpha() and entry.term.isupper() and len(entry.term) <= 5:
+        pattern = rf"(?<!\w){re.escape(entry.term)}s?(?!\w)"
+        flags = 0
+    else:
+        pattern = rf"(?<!\w){re.escape(entry.term)}(?:s|es)?(?!\w)"
+        flags = re.IGNORECASE
+    return re.search(pattern, source, flags) is not None
+
+
+def check_original_term_annotation(
+    pairs: Sequence[tuple[str, str | None]], glossary: Iterable[GlossaryEntry]
+) -> list[list[TranslationIssue]]:
+    """Each confirmed term must carry its source wording in parentheses where it first appears.
+
+    `pairs` is (source, translation) in the order the clauses were sent; the prompt asks for the
+    annotation on the first appearance within one request, so the check is per request, not per
+    clause. A missing translation (None) is skipped: it fails for another reason. Returns one
+    issue list per pair. Draft entries are never enforced.
+    """
+    issues: list[list[TranslationIssue]] = [[] for _ in pairs]
+    for entry in glossary:
+        if entry.status != "confirmed":
+            continue
+        for i, (source, translated) in enumerate(pairs):
+            if translated is None or not source_mentions(source, entry):
+                continue
+            annotated = re.search(
+                rf"{re.escape(entry.ko)}\s*[(（][^)）]*{re.escape(entry.term)}",
+                translated,
+                re.IGNORECASE,
+            )
+            if not annotated:
+                issues[i].append(
+                    TranslationIssue(
+                        kind="original_term_missing",
+                        source_text=entry.term,
+                        detail=f"{entry.ko}({entry.term})",
+                    )
+                )
+            break  # only the first clause that uses the term must annotate it
+    return issues
+
+
 def check_translation(
     source: str, translated: str, glossary: Iterable[GlossaryEntry] = ()
 ) -> list[TranslationIssue]:
@@ -236,15 +283,7 @@ def check_translation(
     for entry in glossary:
         if entry.status != "confirmed":
             continue  # draft renderings are recommendations; enforcing them would invent policy
-        # Acronyms match case-sensitively with a plain "s" plural only; otherwise the entry
-        # "COD" would fire on the ordinary word "Codes".
-        if entry.term.isalpha() and entry.term.isupper() and len(entry.term) <= 5:
-            pattern = rf"(?<!\w){re.escape(entry.term)}s?(?!\w)"
-            flags = 0
-        else:
-            pattern = rf"(?<!\w){re.escape(entry.term)}(?:s|es)?(?!\w)"
-            flags = re.IGNORECASE
-        if re.search(pattern, source, flags) and re.sub(r"\s+", "", entry.ko) not in squashed_ko:
+        if source_mentions(source, entry) and re.sub(r"\s+", "", entry.ko) not in squashed_ko:
             issues.append(
                 TranslationIssue(kind="glossary_violation", source_text=entry.term, detail=entry.ko)
             )
