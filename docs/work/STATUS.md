@@ -18,7 +18,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-01 | done | PR #23 (fc7743d) | A-01, A-03 |
 | B-02 | done | PR #29 (39e0d55); 후속 #54, #68, #85(역할별 프로필·쪽 단위, D-36) | B-01, C-04 |
 | B-03 | done | #37; 후속 #67, #82(제안 동료 우선) | B-02 |
-| B-04 | done | PR #24 (9921fb5); 후속 #64, #79, #83, #84, #87(D-33, D-36) | A-01 |
+| B-04 | done | PR #24 (9921fb5); 후속 #64, #79, #83, #84, #87, #88(D-33, D-36) | A-01 |
 | B-05 | done | #35 | B-04 |
 | B-06 | done | PR #22 (34569e0) | A-01, C-04 |
 | B-07 | done | PR #25 (c946453) | A-01, C-04 |
@@ -31,7 +31,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-05 | done | #46; 후속 #65, #86(holdout 질의) | B-05, E-02, E-03 |
 | E-06 | done | #42 | 평가 데이터셋(10_EVALUATION) |
 | D-01 | done | #38 | A-02, E-01 |
-| D-02 | todo | | D-01, C-04 |
+| D-02 | done | #89 (CASE-1 버전 선택 xfail 해제) | D-01, C-04 |
 | D-03 | todo | | D-02, B-03, B-05~B-08, E-02 |
 | D-04 | todo | | D-03, E-03 |
 | D-05 | todo | | D-04, C-05 |
