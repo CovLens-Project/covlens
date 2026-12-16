@@ -1,0 +1,332 @@
+meta:
+  format_version: 1
+  source_principle: >-
+    Draft from repository evidence only (CASE JSON, project config, design and planning docs).
+    Original documents are not in the container. Every item stays verified false until a reviewer
+    confirms it against the original text (10_EVALUATION section 5). Quotes are at most one short
+    sentence and are left empty when the original wording is not known.
+  changelog:
+    - {date: 2026-12-16, reason: "E-06 first draft: demo-clause queries in ko/en/es, all unverified candidates"}
+items:
+  - id: RET-01
+    query: "interconnector availability target and minimum availability target (SC4)"
+    lang: en
+    project: vl
+    slot_key: availability_target
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    verified: false
+    source: "vl.yaml slots[availability_target].query; CASE-2 licence_parameters"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-02
+    query: "송전선 가용률 목표와 최소 가용률 기준"
+    lang: ko
+    project: vl
+    slot_key: availability_target
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    verified: false
+    source: "CASE-2 licence_parameters (SC4 93.4% / 80%); korean variant of the slot query"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-03
+    query: "definition of Allowed Outage and written designation by the Authority"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-02 (SC1 Allowed Outage (a),(b))"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-04
+    query: "허용 정전의 정의와 Authority 서면 지정 요건"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-02"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-05
+    query: "Exceptional Event requires Authority determination or direction"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}, {doc: VL-10, version: "2025-07-11", clause: "Paragraph 21"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 (SC1 definition, SC4 paras 21-26)"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-06
+    query: "SC4 paragraph 18 Interconnector Outage after deduction of Allowed Outage"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "Paragraph 18"}]
+    verified: false
+    source: "CASE-2 licence_parameters.formula (SC4 para 18)"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-07
+    query: "실제 가용량 산식에서 허용 정전을 차감하는 항"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "Paragraph 18"}]
+    verified: false
+    source: "CASE-2 licence_parameters.formula; korean variant"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-08
+    query: "Special Condition SC3"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC3"}]
+    verified: false
+    source: "docs/planning/05_MVP_SCENARIO.md stage 1 lists SC3; its subject is not in the repository"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-09
+    query: "Special Condition SC1 definitions"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    verified: false
+    source: "docs/planning/05_MVP_SCENARIO.md stage 1"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-10
+    query: "minimum availability target"
+    lang: en
+    project: vl
+    slot_key: availability_target
+    kind: semantic
+    demo: true
+    as_of: 2025-12-31
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
+    verified: false
+    source: "CASE-1 expected.selected_legal_version; filter check: the 2025-07 version must be chosen"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-11
+    query: "minimum availability target"
+    lang: en
+    project: vl
+    slot_key: availability_target
+    kind: semantic
+    demo: true
+    as_of: 2025-06-30
+    match: any
+    expected: [{doc: VL-03, version: "2023-12-12", clause: "SC4"}]
+    verified: false
+    source: "CASE-1 expected.alt_check; filter check: the 2023-12 version must be chosen"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-12
+    query: "fecha de operación comercial COD cláusula 7.1"
+    lang: es
+    project: at
+    slot_key: cod_obligation
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1"}]
+    verified: false
+    source: "at.yaml slots[cod_obligation].query; CASE-3 clause_checks"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-13
+    query: "derecho de terminación retraso COD doce meses cláusula 7.1(e)"
+    lang: es
+    project: at
+    slot_key: cod_termination_right
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1(e)"}]
+    verified: false
+    source: "at.yaml slots[cod_termination_right].query; CASE-3 clause_checks 7.1(e)"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-14
+    query: "modificación de la fecha COD cláusula 18 tres años cláusula 7.1(f)"
+    lang: es
+    project: at
+    slot_key: cod_change_limit
+    kind: semantic
+    demo: true
+    as_of: null
+    match: all
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1(f)"}, {doc: contract, version: "2016-06-20", clause: "18"}]
+    verified: false
+    source: "at.yaml slots[cod_change_limit].query; CASE-3 clause_checks 7.1(f)"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-15
+    query: "계약 COD를 바꿀 수 있는 사유와 최대 연장 기간"
+    lang: ko
+    project: at
+    slot_key: cod_change_limit
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1(f)"}]
+    verified: false
+    source: "CASE-3 clause_checks 7.1(f); korean cross-language query"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-16
+    query: "준공 지연 시 보증 증액과 월 지급액 벌칙"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1(d)"}, {doc: contract, version: "2016-06-20", clause: "10.1(l)"}]
+    verified: false
+    source: "CASE-3 clause_checks 7.1(d) and cross_reference_finding"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-17
+    query: "준공 확인서의 검증·검사기관 서명 요건"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "7.1(b)"}]
+    verified: false
+    source: "CASE-3 clause_checks 7.1(b)"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-18
+    query: "cláusula 10.1(l)"
+    lang: es
+    project: at
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "10.1(l)"}]
+    verified: false
+    source: "CASE-3 cross_reference_finding.where_penalty_text_is"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-19
+    query: "cláusula 10.1(k)"
+    lang: es
+    project: at
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "10.1(k)"}]
+    verified: false
+    source: "CASE-3 cross_reference_finding.written_reference"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-20
+    query: "보증을 제공하지 않거나 유지하지 않으면 계약 불이행 사유"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "10.1(k)"}]
+    verified: false
+    source: "CASE-3 cross_reference_finding.what_10_1_k_says"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-21
+    query: "cláusula 18 evento extraordinario caso fortuito fuerza mayor"
+    lang: es
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "18"}]
+    verified: false
+    source: "CASE-3 undetermined list and clause_checks 7.1(f); the subject of cláusula 18 is a guess to confirm"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-22
+    query: "Anexo III penalidad garantía"
+    lang: es
+    project: at
+    slot_key: null
+    kind: exact
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "Anexo III"}]
+    verified: false
+    source: "CASE-3 cross_reference_finding.corroboration"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
+  - id: RET-23
+    query: "Anexo III가 같은 벌칙을 인용하는 부분"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: true
+    as_of: null
+    match: any
+    expected: [{doc: contract, version: "2016-06-20", clause: "Anexo III"}]
+    verified: false
+    source: "CASE-3 cross_reference_finding.corroboration"
+    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    mock: false
