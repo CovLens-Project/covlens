@@ -1,0 +1,57 @@
+# Local development stack. `make up`. The web app runs outside compose: `pnpm --filter web dev`.
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: covlens
+      POSTGRES_PASSWORD: covlens
+      POSTGRES_DB: covlens
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U covlens"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["miniodata:/data"]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
+      mc mb --ignore-existing local/covlens-dev;
+      mc anonymous set none local/covlens-dev;
+      "
+
+  api:
+    build: ./services/agent
+    env_file: [.env.example]
+    environment:
+      DATABASE_URL: postgresql+psycopg://covlens:covlens@postgres:5432/covlens
+      S3_ENDPOINT_URL: http://minio:9000
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    build: ./services/agent
+    command: ["python", "-m", "covlens.worker"]
+    env_file: [.env.example]
+    environment:
+      DATABASE_URL: postgresql+psycopg://covlens:covlens@postgres:5432/covlens
+      S3_ENDPOINT_URL: http://minio:9000
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  miniodata:

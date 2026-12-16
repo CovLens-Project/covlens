@@ -1,0 +1,34 @@
+# Deploy the backend image to EC2 (task H-03). Disabled until the AWS setup (H-01, H-02) is done:
+# set the repository variable DEPLOY_ENABLED=true and the AWS_ROLE_ARN / AWS_REGION variables.
+name: deploy-agent
+
+on:
+  push:
+    branches: [main]
+    paths: ["services/agent/**", "infra/**", ".github/workflows/deploy-agent.yml"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Build and push image
+        run: |
+          IMAGE=${{ steps.ecr.outputs.registry }}/covlens-agent
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" services/agent
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+      - name: Migrate and restart on EC2 (SSM Run Command)
+        run: echo "TODO(H-03): aws ssm send-command ... migrate, then docker compose up -d"

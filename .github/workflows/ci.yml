@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/agent/pyproject.toml
+      - run: uv python install 3.12
+      - run: uv sync --extra dev
+      - name: Lint (ruff)
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Type check (mypy)
+        run: uv run mypy src
+      - name: Test (fake LLM, fake embedder)
+        run: uv run pytest
+      - name: Golden tests (CASE-1~3)
+        run: uv run pytest tests/golden -q
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: services/agent/pyproject.toml
+      - run: uv python install 3.12
+      - name: Regenerate OpenAPI and compare with the committed one
+        working-directory: services/agent
+        run: |
+          uv sync --extra dev
+          uv run python -m covlens.api.export_openapi /tmp/openapi.check.json
+          diff -u ../../packages/contracts/openapi.json /tmp/openapi.check.json
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @covlens/contracts generate && git diff --exit-code packages/contracts/src/schema.d.ts
+      - run: pnpm -r --if-present typecheck
+      - run: pnpm -r --if-present lint
+      - run: pnpm -r --if-present test
+      - run: pnpm --filter web build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/v1
+
+  secrets-and-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No raw data or env files in the tree (01 C-04)
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)(dataset|sources)/|_LOCAL_ONLY|\.onnx$|(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)
+          if [ -n "$bad" ]; then echo "Forbidden files tracked:"; echo "$bad"; exit 1; fi

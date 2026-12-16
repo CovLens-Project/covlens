@@ -1,0 +1,109 @@
+"""Shared enums. Values are the English codes used in the DB and the API (04, 05).
+
+Korean display labels live in packages/contracts/labels.ko.json; a test keeps the two in sync.
+"""
+
+from enum import StrEnum
+
+
+class Verdict(StrEnum):
+    """4-level verdict (plan/planning/02_DOMAIN_SPEC.md). `human_check` is a flag, not a verdict."""
+
+    NORMAL = "normal"
+    CAUTION = "caution"
+    SUSPECTED_BREACH = "suspected_breach"
+    UNDETERMINABLE = "undeterminable"
+
+
+class Flag(StrEnum):
+    HUMAN_CHECK = "human_check"
+    PENDING_APPROVAL = "pending_approval"
+    PROVISIONAL = "provisional"
+    MOCK = "mock"
+    UNEXPLAINED = "unexplained"
+
+
+class RunMode(StrEnum):
+    PUBLIC = "public"
+    MOCK = "mock"
+
+
+class RunStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    WAITING_REVIEW = "waiting_review"
+    WAITING_SUPPLEMENT = "waiting_supplement"
+    WAITING_PUBLISH = "waiting_publish"
+    PUBLISHED = "published"
+    REJECTED = "rejected"
+    FAILED = "failed"
+    INVALIDATED = "invalidated"
+
+
+class StepStatus(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+    WAITING = "waiting"
+
+
+class RuleStatus(StrEnum):
+    REUSED = "reused"
+    PENDING_APPROVAL = "pending_approval"
+    NEEDS_HUMAN = "needs_human"
+    RUN_APPROVED = "run_approved"
+    HUMAN_REVISED = "human_revised"
+
+
+class ApprovalScope(StrEnum):
+    LONG_TERM = "long_term"
+    RUN = "run"
+
+
+class DecisionAction(StrEnum):
+    APPROVE = "approve"
+    REVISE = "revise"
+    REJECT = "reject"
+    SUPPLEMENT = "supplement"
+    REJECT_RUN = "reject_run"
+
+
+class ResumeRoute(StrEnum):
+    APPROVE = "approve"
+    REVISE_RULES = "revise_rules"
+    SUPPLEMENT = "supplement"
+    REJECT_RUN = "reject_run"
+    PUBLISH = "publish"
+
+
+class DocumentRole(StrEnum):
+    CONTRACT = "contract"
+    LICENSE = "license"
+    MODEL = "model"
+    REGULATORY_MODEL = "regulatory_model"
+    ACTUALS = "actuals"
+    APPROVAL = "approval"
+    NOTICE = "notice"
+    SIGNED_TERMS = "signed_terms"
+    REFERENCE = "reference"
+
+
+class EvidenceKind(StrEnum):
+    CLAUSE = "clause"
+    DOCUMENT = "document"
+    MODEL_CELL = "model_cell"
+    ACTUAL_ROW = "actual_row"
+    CALC = "calc"
+
+
+class JobKind(StrEnum):
+    RUN_START = "run.start"
+    RUN_RESUME = "run.resume"
+    DOCUMENT_INGEST = "document.ingest"
+
+
+class Role(StrEnum):
+    OPERATOR = "operator"
+    REVIEWER = "reviewer"

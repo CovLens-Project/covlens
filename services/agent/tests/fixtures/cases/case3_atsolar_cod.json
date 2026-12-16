@@ -1,0 +1,118 @@
+{
+  "case_id": "CASE-3",
+  "title": "AT Solar 준공 지연 — 스페인어 계약 조항 추적과 교차참조 불일치",
+  "asset": "AT Solar (I~V, 180 MW)",
+  "check_item": "COD",
+  "as_of": "2019-12-31",
+  "period_checked": {
+    "start": "2019-10-01",
+    "end": "2019-12-31"
+  },
+  "inputs": {
+    "legal": [
+      {
+        "file": "dataset/demo/sources/at_solar/02_입찰기준서_공고/AT-06_압축해제/Bases de Licitacion Finales SLP No.1 2016/Anexos VII Contrato de Cobertura/Anexo VII Modelo de Contrato de Cobertura Eléctrica.docx",
+        "kind": "model_contract",
+        "version": "2016-06-20",
+        "mock": false,
+        "note": "모델계약. 체결본 아님"
+      },
+      {
+        "file": "dataset/demo/sources/at_solar/01_모델계약/AT-05_압축해제/",
+        "kind": "model_contract",
+        "version": "2016-05-24",
+        "mock": false,
+        "note": "이 폴더 안의 PDF(122쪽). ZIP 내부 폴더명의 악센트 문자가 깨져 있어 폴더 단위로 표기. 판 비교용"
+      },
+      {
+        "file": "dataset/demo/sources/at_solar/03_낙찰결과/AT-13_압축해제/41 EXTRACTO DEL ACTA DEL FALLO v2016 09 29/EXTRACTO DEL ACTA DEL FALLO.pdf",
+        "kind": "auction_result",
+        "mock": false,
+        "note": "p.4 제안 COD 30/06/2019"
+      },
+      {
+        "file": "dataset/demo/mock/at_solar/01_체결계약_요약/MOCK_at_signed_ppa_terms.json",
+        "kind": "signed_contract_terms",
+        "mock": true
+      },
+      {
+        "file": "dataset/demo/mock/at_solar/01_체결계약_요약/MOCK_at_ppa_key_terms.pdf",
+        "kind": "signed_contract_terms",
+        "mock": true
+      }
+    ],
+    "fin_model": {
+      "file": "dataset/demo/mock/at_solar/02_재무모델/MOCK_at_financial_model_v1.0.xlsx",
+      "cell": "Assumptions!C6",
+      "value": "2019-06-30",
+      "mock": true
+    },
+    "actuals": [
+      {
+        "file": "dataset/demo/mock/at_solar/03_준공증빙_운영실적/MOCK_at_dictamen_tecnico_operacion_comercial.pdf",
+        "cod_date": "2019-11-29",
+        "mock": true
+      },
+      {
+        "file": "dataset/demo/mock/at_solar/03_준공증빙_운영실적/MOCK_at_operator_milestones.csv",
+        "mock": true
+      }
+    ]
+  },
+  "expected": {
+    "contract_cod": "2019-06-30",
+    "model_planned_cod": "2019-06-30",
+    "actual_cod": "2019-11-29",
+    "delay_days": 152,
+    "three_way": {
+      "consistency": "재무모델 예정 COD = 계약 COD → 일치",
+      "compliance": "실제 COD가 계약 COD보다 152일 늦음 → 7.1(a) 미충족, 7.1(d) 적용 대상",
+      "deviation": "모델 대비 152일 지연"
+    },
+    "clause_checks": [
+      {
+        "clause": "7.1(b)",
+        "check": "인정 요건: 검증·검사기관 서명 dictamen técnico",
+        "result": "가상 확인서 있음(전체 용량)"
+      },
+      {
+        "clause": "7.1(d)",
+        "check": "지연 효과: 보증 증액(cláusula 10) + 월 지급액 벌칙",
+        "result": "적용 대상. 금액 계산은 시연 범위 밖"
+      },
+      {
+        "clause": "7.1(e)",
+        "check": "계약 COD 후 12개월(2020-06-30) 경과 여부",
+        "result": "미경과 → 해지 요청권 미발생"
+      },
+      {
+        "clause": "7.1(f)",
+        "check": "COD 변경: cláusula 18 사유에 한정, 최대 3년(2022-06-30까지)",
+        "result": "변경합의 없음 → 계약 COD는 2019-06-30 그대로"
+      },
+      {
+        "clause": "7.1(g)",
+        "check": "부분 운전 확인서 여부",
+        "result": "해당 없음(전체 용량 확인)"
+      }
+    ],
+    "cross_reference_finding": {
+      "location": "7.1(d)",
+      "written_reference": "cláusula 10.1(k)",
+      "what_10_1_k_says": "보증 미제공·미유지는 계약 불이행 사유",
+      "where_penalty_text_is": "cláusula 10.1(l)",
+      "corroboration": "Anexo III가 같은 벌칙을 10.1(l)로 인용",
+      "versions_affected": [
+        "2016-05-24",
+        "2016-06-20"
+      ],
+      "real_finding": true,
+      "action": "사람 확인"
+    },
+    "undetermined": [
+      "지연 사유가 Evento Extraordinario·Caso Fortuito·Fuerza Mayor에 해당하는지(증빙 없음)",
+      "체결 계약이 모델계약과 같은지(체결본 미확보, 가상 요약으로 대체)"
+    ],
+    "verdict": "COD 위반 의심(준공 지연 확인) + 교차참조 불일치는 사람 확인(규칙 확인 사항. COD 판정은 막지 않음)"
+  }
+}

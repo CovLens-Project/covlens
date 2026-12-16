@@ -1,0 +1,73 @@
+[project]
+name = "covlens-agent"
+version = "0.1.0"
+description = "CovLens backend: FastAPI api + LangGraph worker"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+  "psycopg[binary,pool]>=3.2",
+  "pgvector>=0.3",
+  "langgraph>=0.2",
+  "langgraph-checkpoint-postgres>=2.0",
+  "anthropic>=0.40",
+  "pandas>=2.2",
+  "openpyxl>=3.1",
+  "pymupdf>=1.24",
+  "python-docx>=1.1",
+  "boto3>=1.34",
+  "argon2-cffi>=23.1",
+  "pyjwt>=2.9",
+  "pyyaml>=6.0",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+# bge-m3 ONNX embedder (B-04). Heavy, only the worker needs it.
+embed = ["onnxruntime>=1.18", "tokenizers>=0.19", "numpy>=1.26"]
+dev = [
+  "pytest>=8.2",
+  "pytest-asyncio>=0.23",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "types-PyYAML",
+  "boto3-stubs[s3]",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/covlens"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ASYNC", "S"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # Korean/Spanish text in strings and comments
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["langgraph.*", "fitz.*", "docx.*", "pgvector.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-ra"

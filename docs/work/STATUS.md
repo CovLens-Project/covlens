@@ -1,0 +1,59 @@
+# 작업 상태
+
+Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md`. 상태 값은 `docs/dev/ORCHESTRATION.md` 참고.
+
+| ID | 상태 | 브랜치 · PR | 비고 |
+| --- | --- | --- | --- |
+| S-01 | done | initial commit | 저장소 골격 |
+| C-01 | ready | | |
+| C-02 | ready | | |
+| C-03 | ready | | |
+| C-04 | ready | | |
+| C-05 | todo | | C-01~C-04 |
+| A-01 | ready | | |
+| A-02 | todo | | A-01 |
+| A-03 | ready | | |
+| A-04 | todo | | A-01 |
+| A-05 | ready | | |
+| B-01 | todo | | A-01, A-03 |
+| B-02 | todo | | B-01, C-04 |
+| B-03 | todo | | B-02 |
+| B-04 | todo | | A-01 |
+| B-05 | todo | | B-04 |
+| B-06 | todo | | A-01, C-04 |
+| B-07 | todo | | A-01, C-04 |
+| B-08 | todo | | A-03 |
+| E-01 | todo | | A-01 |
+| E-02 | todo | | E-01 |
+| E-03 | todo | | E-01 |
+| E-04 | todo | | E-01 |
+| E-05 | todo | | B-05, E-02, E-03 |
+| D-01 | todo | | A-02, E-01 |
+| D-02 | todo | | D-01, C-04 |
+| D-03 | todo | | D-02, B-03, B-05~B-08, E-02 |
+| D-04 | todo | | D-03, E-03 |
+| D-05 | todo | | D-04, C-05 |
+| D-06 | todo | | D-05, E-04 |
+| D-07 | todo | | D-06 |
+| D-08 | todo | | D-07, E-04 |
+| F-01 | ready | | |
+| F-02 | todo | | F-01, A-03, A-04 |
+| F-03 | todo | | F-01, D-02 |
+| F-04 | todo | | F-03, D-07 |
+| F-05 | todo | | F-04, D-08 |
+| F-06 | todo | | F-05 |
+| G-01 | ready | | |
+| G-02 | todo | | F-01, G-01 |
+| G-03 | todo | | G-02 |
+| G-04 | todo | | G-02 |
+| G-05 | todo | | G-02 |
+| G-06 | todo | | G-05 |
+| G-07 | todo | | G-06 |
+| G-08 | todo | | G-07 |
+| G-09 | todo | | G-08, F-06 |
+| H-01 | ready | | 하루 상한 |
+| H-02 | todo | | H-01 |
+| H-03 | todo | | H-02 |
+| I-01 | todo | | A-03, F-02 |
+| I-02 | todo | | D-08, G-08, I-01, E-05 |
+| I-03 | todo | | I-02 |

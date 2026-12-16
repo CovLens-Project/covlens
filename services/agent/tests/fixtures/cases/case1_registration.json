@@ -1,0 +1,89 @@
+{
+  "case_id": "CASE-1",
+  "title": "분기 점검 접수 (Viking Link, 실제 자료만)",
+  "asset": "Viking Link",
+  "check_item": "availability",
+  "as_of": "2025-12-31",
+  "relevant_year": {
+    "start": "2025-04-01",
+    "end": "2026-03-31"
+  },
+  "period_checked": {
+    "start": "2025-04-01",
+    "end": "2025-12-31",
+    "tz": "UTC"
+  },
+  "registered_documents": [
+    {
+      "file": "dataset/demo/sources/viking_link/01_인가조건/VL-03_Ofgem_2023-12-12_Schedule2_Special_Conditions.pdf",
+      "kind": "legal_doc",
+      "sha256": "f2bb5603c0dee2d590ba3a4d98a41eb22e459a6bfd43f46946f941e11d12c1af",
+      "mock": false,
+      "version": "2023-12 special conditions",
+      "effective_from": "2024-02-07",
+      "effective_to": "2025-09-04"
+    },
+    {
+      "file": "dataset/demo/sources/viking_link/01_인가조건/VL-10_Ofgem_2025-07-11_Schedule1_Modified_special_conditions.pdf",
+      "kind": "legal_doc",
+      "sha256": "e57e5ebf1af160d931ec92ff696eb45c7229133b1b35ffd77fafaa0faa691874",
+      "mock": false,
+      "version": "2025-07 modified special conditions",
+      "effective_from": "2025-09-05",
+      "effective_to": null
+    },
+    {
+      "file": "dataset/demo/sources/viking_link/02_결정문_개정통지/VL-09_Ofgem_2025-07-11_Appendix2_Direction_to_modify_special_conditions.pdf",
+      "kind": "legal_doc_support",
+      "sha256": "187ac7af9a9763525c8086286a58acb8a8db6e7686e53cdfc68b4554c72bc48b",
+      "mock": false,
+      "note": "효력일 2025-09-05 근거"
+    },
+    {
+      "file": "dataset/demo/sources/viking_link/02_결정문_개정통지/VL-01_Ofgem_2023-12-12_Cover_letter.pdf",
+      "kind": "legal_doc_support",
+      "sha256": "0f51277350690f595a2b7c3a2abdd04f9810d97ffc05a44ef2657d1f637c96f9",
+      "mock": false,
+      "note": "효력일 2024-02-07 근거"
+    },
+    {
+      "file": "dataset/demo/sources/viking_link/03_지침_핸드북/VL-05_Ofgem_2023-12-12_Schedule4_Licence_Guidance.pdf",
+      "kind": "guidance",
+      "sha256": "a99e5ee7d461580b649529a806a0c94900b60045c085c658ff670bf3b5401d1c",
+      "mock": false
+    },
+    {
+      "file": "dataset/demo/sources/viking_link/04_규제모델/VL-12_Ofgem_2025-07-11_Appendix4_VLCFFM2.xlsm",
+      "kind": "regulatory_model",
+      "sha256": "fec947fca84d084efdd1e3e4b636f78e0049ce5d74ebe22ff71daecfc939578d",
+      "mock": false,
+      "note": "산식 구조 참조용. 사업자 재무모델 아님"
+    }
+  ],
+  "required_for_item": [
+    "legal_doc(유효판)",
+    "fin_model(가용률 가정)",
+    "actuals(정전 기록 또는 가용률)",
+    "approvals(정전 제외 승인)"
+  ],
+  "expected": {
+    "selected_legal_version": "VL-10_Ofgem_2025-07-11_Schedule1_Modified_special_conditions.pdf",
+    "excluded_versions": [
+      {
+        "file": "VL-03_Ofgem_2023-12-12_Schedule2_Special_Conditions.pdf",
+        "reason": "기준일 2025-12-31에는 2025-09-05 개정본이 유효"
+      }
+    ],
+    "note_on_versions": "가용률 조항(SC4)은 두 판이 동일. 바뀐 것은 Floor Start Date·Full Commissioning Date 정의",
+    "missing": [
+      "fin_model",
+      "actuals",
+      "approvals"
+    ],
+    "item_status": "판단 불가",
+    "alt_check": {
+      "as_of": "2025-06-30",
+      "selected_legal_version": "VL-03_Ofgem_2023-12-12_Schedule2_Special_Conditions.pdf"
+    }
+  }
+}

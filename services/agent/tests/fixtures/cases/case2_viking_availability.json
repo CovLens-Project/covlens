@@ -1,0 +1,171 @@
+{
+  "case_id": "CASE-2",
+  "title": "Viking Link 가용률 — 긴 정전 2건, 승인 문서는 1건만",
+  "asset": "Viking Link",
+  "check_item": "availability",
+  "as_of": "2025-12-31",
+  "relevant_year": {
+    "start": "2025-04-01",
+    "end": "2026-03-31"
+  },
+  "inputs": {
+    "legal": [
+      {
+        "file": "dataset/demo/sources/viking_link/01_인가조건/VL-10_Ofgem_2025-07-11_Schedule1_Modified_special_conditions.pdf",
+        "kind": "legal_doc",
+        "sha256": "e57e5ebf1af160d931ec92ff696eb45c7229133b1b35ffd77fafaa0faa691874",
+        "mock": false
+      }
+    ],
+    "fin_model": {
+      "file": "dataset/demo/mock/viking_link/01_재무모델/MOCK_vl_seller_model_v1.0.xlsx",
+      "cell": "Assumptions!C8",
+      "value": 0.95,
+      "mock": true
+    },
+    "actuals": [
+      {
+        "file": "dataset/demo/mock/viking_link/02_운영실적/MOCK_vl_outage_log.csv",
+        "mock": true
+      },
+      {
+        "file": "dataset/demo/mock/viking_link/02_운영실적/MOCK_vl_availability_ytd_operator_report.csv",
+        "mock": true
+      }
+    ],
+    "approvals": [
+      {
+        "file": "dataset/demo/mock/viking_link/03_승인_통지문서/MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf",
+        "outage_id": "OUT-2025-02",
+        "mock": true
+      }
+    ],
+    "other": [
+      {
+        "file": "dataset/demo/mock/viking_link/03_승인_통지문서/MOCK_vl_outage_notification_OUT-2025-03.pdf",
+        "note": "사업자 통지일 뿐 승인 아님",
+        "mock": true
+      }
+    ]
+  },
+  "licence_parameters": {
+    "source": "Ofgem special conditions SC4 (real)",
+    "rated_capacity_mw": 1400,
+    "hours_per_relevant_year": 8766,
+    "max_possible_availability_mwh": 12272400,
+    "availability_target_mwh": 11462422,
+    "availability_target_pct": 93.4,
+    "minimum_availability_target_mwh": 9817920,
+    "minimum_availability_target_pct": 80,
+    "formula": "AA = MPA - sum(IO), IO = Interconnector Outage after deduction of Allowed Outage (SC4 para 18)"
+  },
+  "outages": [
+    {
+      "outage_id": "OUT-2025-01",
+      "start_utc": "2025-05-19T03:00Z",
+      "end_utc": "2025-06-01T16:00Z",
+      "duration_h": 325.0,
+      "unavailable_mw": 1400,
+      "outage_mwh": 455000,
+      "claimed_exclusion": "none",
+      "approval_doc": ""
+    },
+    {
+      "outage_id": "OUT-2025-02",
+      "start_utc": "2025-08-04T00:00Z",
+      "end_utc": "2025-08-25T00:00Z",
+      "duration_h": 504.0,
+      "unavailable_mw": 1400,
+      "outage_mwh": 705600,
+      "claimed_exclusion": "allowed_outage",
+      "approval_doc": "MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf"
+    },
+    {
+      "outage_id": "OUT-2025-03",
+      "start_utc": "2025-10-06T00:00Z",
+      "end_utc": "2025-12-15T00:00Z",
+      "duration_h": 1680.0,
+      "unavailable_mw": 700,
+      "outage_mwh": 1176000,
+      "claimed_exclusion": "exceptional_event",
+      "approval_doc": ""
+    }
+  ],
+  "expected": {
+    "total_outage_mwh": 2336600,
+    "allowed_outage_deducted_mwh": 705600,
+    "coefficient_note": "APC·AIC·APF·AIF는 계산 확인용 참고 값이다. 앱 판정·보고서에는 넣지 않는다(2026-12-12 정리)",
+    "result_as_computed": {
+      "sum_io_mwh": 1631000,
+      "actual_availability_mwh": 10641400,
+      "availability_pct_of_mpa": 86.71,
+      "APC": 0.92837,
+      "AIC": 0.98,
+      "APF": 1.08388,
+      "AIF": 1.0,
+      "headroom_to_MAT_mwh": 823480,
+      "headroom_full_outage_hours": 588.2
+    },
+    "treatment": [
+      {
+        "outage_id": "OUT-2025-01",
+        "deducted": false,
+        "reason": "계획 정비. 제외 사유 없음"
+      },
+      {
+        "outage_id": "OUT-2025-02",
+        "deducted": true,
+        "reason": "계통운영자 지시에 따른 정전 + Authority 서면 지정 있음 (SC1 Allowed Outage (a),(b))"
+      },
+      {
+        "outage_id": "OUT-2025-03",
+        "deducted": false,
+        "status": "판단 불가",
+        "reason": "Exceptional Event는 Authority 판단·지시가 필요(SC1 정의, SC4 paras 21-26). 승인 증빙 없음. 사업자 통지만 존재",
+        "note": "Exceptional Event 정의 (a)는 실제가용량이 최소 기준 아래로 떨어지는 경우를 전제로 함(SC1). 이 시나리오는 86.71%로 최소 기준 이상이므로 글자 그대로는 정의 (a)에도 맞지 않음. 해석 확정은 사람 검토"
+      }
+    ],
+    "three_way": {
+      "consistency": {
+        "model_assumption_pct": 95.0,
+        "licence_target_pct": 93.4,
+        "finding": "재무모델 가정(가상 95.0%)이 인가조건 목표 93.4%와 다름 → 불일치"
+      },
+      "compliance": {
+        "minimum_met_if_no_further_outage": true,
+        "finding": "추가 정전이 없으면 86.71%로 최소 기준 80% 이상. 여유 823,480 MWh (전면 정전 약 588.2시간분)"
+      },
+      "deviation": {
+        "model_mwh": 11658780,
+        "best_case_actual_mwh": 10641400,
+        "gap_mwh": -1017380,
+        "finding": "연말까지 정전이 없어도 재무모델 가정과 목표 93.4%에 미달"
+      }
+    },
+    "verdict": "가용률 주의(잠정. 최소 기준은 충족, 주의 조건 ① 모델 반영 불일치 ② 목표 미달에 해당) + 세부 항목 OUT-2025-03 제외 여부는 판단 불가·사람 확인",
+    "sensitivities": {
+      "if_OUT_02_approval_missing": {
+        "sum_io_mwh": 2336600,
+        "actual_availability_mwh": 9935800,
+        "availability_pct_of_mpa": 80.96,
+        "APC": 0.86682,
+        "AIC": 0.98,
+        "APF": 1.01201,
+        "AIF": 1.0,
+        "headroom_to_MAT_mwh": 117880,
+        "headroom_full_outage_hours": 84.2
+      },
+      "if_OUT_03_were_excluded_NOT_APPLIED": {
+        "sum_io_mwh": 455000,
+        "actual_availability_mwh": 11817400,
+        "availability_pct_of_mpa": 96.29,
+        "APC": 1.03097,
+        "AIC": 1.02,
+        "APF": 1.20366,
+        "AIF": 1.0,
+        "headroom_to_MAT_mwh": 1999480,
+        "headroom_full_outage_hours": 1428.2
+      }
+    }
+  }
+}

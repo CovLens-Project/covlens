@@ -1,0 +1,26 @@
+{
+  "verdict": {
+    "normal": "정상",
+    "caution": "주의",
+    "suspected_breach": "위반 의심",
+    "undeterminable": "판단 불가"
+  },
+  "flag": {
+    "human_check": "사람 확인",
+    "pending_approval": "승인 대기",
+    "provisional": "잠정",
+    "mock": "모의",
+    "unexplained": "원인 미확정"
+  },
+  "run_status": {
+    "queued": "대기",
+    "running": "실행 중",
+    "waiting_review": "검토 대기",
+    "waiting_supplement": "보완 대기",
+    "waiting_publish": "발행 대기",
+    "published": "발행 완료",
+    "rejected": "반려",
+    "failed": "실행 실패",
+    "invalidated": "무효"
+  }
+}
