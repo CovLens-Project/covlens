@@ -1,11 +1,15 @@
+import logging
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import Request
+from fastapi import Request, Response
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from covlens.api.errors import ApiError, raise_not_implemented
-from covlens.api.routes.projects import Db, Limit, Offset
+from covlens.api.routes.projects import PROJECT_NOT_FOUND, Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
+from covlens.api.routes.uploads import OperatorUser
 from covlens.api.run_view import (
     finding_detail,
     finding_rows_from,
@@ -20,15 +24,24 @@ from covlens.api.schemas.review import ResumeResponse
 from covlens.api.schemas.runs import (
     RunCreateResponse,
     RunDetail,
+    RunExclusion,
+    RunInput,
     RunPreviewResponse,
     RunRequest,
     RunSummary,
+    VersionConflict,
 )
+from covlens.db.models import Document, DocumentVersion, Project
 from covlens.db.models.findings import Finding
-from covlens.db.models.runs import Run
-from covlens.domain.types import Flag, RunStatus, Verdict
+from covlens.db.models.runs import ACTIVE_RUN_STATUSES, Job, Run
+from covlens.domain.types import DocumentRole, Flag, JobKind, RunStatus, Verdict
+from covlens.graph.intake_plan import plan_intake
+
+logger = logging.getLogger(__name__)
 
 RUN_NOT_FOUND = "RUN_NOT_FOUND"
+INVALID_PERIOD = "INVALID_PERIOD"
+INVALID_TIMEZONE = "INVALID_TIMEZONE"
 FINDING_NOT_FOUND = "FINDING_NOT_FOUND"
 # `type` filters on which comparison a finding holds a result for (05 §2.4, wireframe 31).
 _TYPE_COLUMNS = {
@@ -70,11 +83,83 @@ async def list_runs(
     return ListResponse[RunSummary](items=await run_summaries(db, list(runs)), total=total)
 
 
+def _validate_period(body: RunRequest) -> None:
+    if body.period.start > body.period.end:
+        raise ApiError(422, INVALID_PERIOD, "period.start must not be after period.end")
+    try:
+        ZoneInfo(body.period.tz)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ApiError(
+            422, INVALID_TIMEZONE, "period.tz is not an IANA time zone", {"tz": body.period.tz}
+        ) from None
+
+
+async def _require_project(db: Db, project_id: UUID) -> None:
+    if await db.scalar(select(Project.id).where(Project.id == project_id)) is None:
+        raise ApiError(404, PROJECT_NOT_FOUND, "Project not found")
+
+
 @router.post(
-    "/runs:preview", response_model=RunPreviewResponse, tags=["runs"], responses={501: ERR}
+    "/runs:preview",
+    response_model=RunPreviewResponse,
+    tags=["runs"],
+    responses={404: ERR, 422: ERR},
 )
-async def preview_run(body: RunRequest, request: Request) -> RunPreviewResponse:
-    raise_not_implemented(request)
+async def preview_run(body: RunRequest, db: Db, user: OperatorUser) -> RunPreviewResponse:
+    _validate_period(body)
+    await _require_project(db, body.project_id)
+    # Same function the intake node uses, so the screen and the run pick the same versions.
+    plan = await plan_intake(db, body.project_id, body.reference_date)
+
+    # One query for every version named in the plan, not one per document.
+    ids = {i.document_version_id for i in plan.inputs} | {
+        e.document_version_id for e in plan.exclusions
+    }
+    rows = (
+        await db.execute(
+            select(DocumentVersion, Document.title)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .where(DocumentVersion.id.in_(ids))
+        )
+    ).all()
+    versions = {v.id: (v, title) for v, title in rows}
+    return RunPreviewResponse(
+        inputs=[
+            RunInput(
+                role=DocumentRole(i.role),
+                title=versions[i.document_version_id][1],
+                version_label=versions[i.document_version_id][0].version_label,
+                is_mock=versions[i.document_version_id][0].is_mock,
+                sha256=i.sha256,
+            )
+            for i in plan.inputs
+        ],
+        exclusions=[
+            RunExclusion(
+                title=versions[e.document_version_id][1],
+                version_label=versions[e.document_version_id][0].version_label,
+                reason=e.reason,
+            )
+            for e in plan.exclusions
+        ],
+        missing=plan.missing_roles,
+        version_conflicts=[
+            VersionConflict(role=DocumentRole(c.role), candidate_version_ids=c.version_ids)
+            for c in plan.conflicts
+        ],
+        warnings=[],
+    )
+
+
+async def _active_run(db: Db, body: RunRequest) -> Run | None:
+    return await db.scalar(
+        select(Run).where(
+            Run.project_id == body.project_id,
+            Run.period_start == body.period.start,
+            Run.period_end == body.period.end,
+            Run.status.in_([s.value for s in ACTIVE_RUN_STATUSES]),
+        )
+    )
 
 
 @router.post(
@@ -82,10 +167,78 @@ async def preview_run(body: RunRequest, request: Request) -> RunPreviewResponse:
     response_model=RunCreateResponse,
     status_code=201,
     tags=["runs"],
-    responses={200: {"model": RunCreateResponse, "description": "Active run exists"}, 501: ERR},
+    responses={
+        200: {"model": RunCreateResponse, "description": "Active run exists"},
+        404: ERR,
+        422: ERR,
+    },
 )
-async def create_run(body: RunRequest, request: Request) -> RunCreateResponse:
-    raise_not_implemented(request)
+async def create_run(
+    body: RunRequest, db: Db, user: OperatorUser, response: Response
+) -> RunCreateResponse:
+    _validate_period(body)
+    await _require_project(db, body.project_id)
+
+    async def existing(run: Run) -> RunCreateResponse:
+        response.status_code = 200
+        return RunCreateResponse(run=await run_detail(db, run), existing=True)
+
+    if (active := await _active_run(db, body)) is not None:
+        return await existing(active)
+
+    try:
+        # Lock the project row so two concurrent intakes cannot take the same run number.
+        project = await db.scalar(
+            select(Project).where(Project.id == body.project_id).with_for_update()
+        )
+        if project is None:
+            raise ApiError(404, PROJECT_NOT_FOUND, "Project not found")
+        count = (
+            await db.scalar(
+                select(func.count()).select_from(Run).where(Run.project_id == project.id)
+            )
+            or 0
+        )
+        parent_id = await db.scalar(
+            select(Run.id)
+            .where(
+                Run.project_id == project.id,
+                Run.period_start == body.period.start,
+                Run.period_end == body.period.end,
+            )
+            .order_by(Run.created_at.desc(), Run.id.desc())
+            .limit(1)
+        )
+        run = Run(
+            project_id=project.id,
+            run_no=f"{project.code}-R{count + 1}",
+            period_start=body.period.start,
+            period_end=body.period.end,
+            tz=body.period.tz,
+            reference_date=body.reference_date,
+            status=RunStatus.QUEUED.value,
+            missing=[],
+            requested_by=user.id,
+            parent_run_id=parent_id,
+            reason=body.reason.value if body.reason else None,
+        )
+        db.add(run)
+        await db.flush()
+        db.add(Job(kind=JobKind.RUN_START.value, run_id=run.id, payload={"run_id": str(run.id)}))
+        await db.commit()
+    except IntegrityError:
+        # Lost the race against another intake of the same period (SR-02).
+        await db.rollback()
+        if (active := await _active_run(db, body)) is None:
+            raise
+        return await existing(active)
+
+    logger.info(
+        "run created",
+        extra={"run_id": str(run.id), "project_id": str(project.id), "run_no": run.run_no},
+    )
+    await db.refresh(run)
+    return RunCreateResponse(run=await run_detail(db, run), existing=False)
 
 
 @router.post(

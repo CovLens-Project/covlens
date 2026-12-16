@@ -26,6 +26,8 @@ class RunRequest(ApiModel):
     project_id: UUID
     period: Period
     reference_date: date
+    # Why the check was started (05 §2.4); stored as given, never inferred.
+    reason: CheckReason | None = None
 
 
 class RunStep(ApiModel):
