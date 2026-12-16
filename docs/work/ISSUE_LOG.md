@@ -268,3 +268,11 @@
 - **이슈.** 경보 정책 API가 계약에 없다. `ClauseEvidence`에 `document_version_id`·`redistributable`이 없어 화면이 `page_image_url` 유무로 재배포 여부를 추정한다. `approved_by`가 사용자 ID뿐이라 이름을 못 보여 준다. 규칙 `threshold`·`deductions`가 자유 형식이다. G-03에서는 쪽 이미지 `bboxes` 단위와 폴더 목록 API가 비었다.
 - **해결·개선.** F-02·F-03 지시서에서 계약을 채우고 화면을 맞춘다. `threshold`는 E-03의 `Threshold`(value, upper, unit) 모양으로 맞추는 것을 우선 검토한다.
 - **상태.** 열림(F-02, F-03)
+
+## I-32. E-04 설명·초안 검증에서 도메인 확인이 필요한 값
+
+- **이슈.** 설계 문서에 정해지지 않은 값을 E-04가 임시로 정했다. `Question.to_role`은 `asset_manager`, `om_contractor` 두 값, `cause_key`는 선택 항목, 금지 표현 사전(`domain/forbidden_phrases.ko.yaml`)은 4개로 시작했다.
+- **검토.** Verifier가 05 권한 표와 04 흐름을 대조했다. 질문 대상과 금지 표현은 시연 장면 문구에 영향을 주지만 판정 결과는 바꾸지 않는다(판정은 결정표 코드).
+- **해결·개선.** 값은 스키마와 YAML 한 곳에만 있어 바꾸기 쉽다. 금지 표현은 공백을 무시해 맞추고 문단마다 모의 표기를 검사한다.
+- **판단 근거.** 정해지지 않은 값은 가장 좁게 시작하고 사람 검토로 넓힌다.
+- **상태.** 해결(PR #33). 질문 대상·금지 표현 목록 확정은 도메인 검토(사람)

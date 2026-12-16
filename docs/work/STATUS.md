@@ -27,7 +27,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-01 | done | PR #17 (5a24ed2) | A-01 |
 | E-02 | done | PR #27 (9802b1c) | E-01 |
 | E-03 | done | PR #30 (de886fc) | E-01 |
-| E-04 | in-review | PR #33 | E-01 |
+| E-04 | done | #33 | E-01 |
 | E-05 | todo | | B-05, E-02, E-03 |
 | D-01 | todo | | A-02, E-01 |
 | D-02 | todo | | D-01, C-04 |
