@@ -27,7 +27,7 @@ from eval.manifest import Manifest, SourceEntry
 logger = logging.getLogger("eval.indexing")
 
 # Bump when splitting or chunking changes so cached rows are rebuilt.
-PIPELINE_VERSION = "2"
+PIPELINE_VERSION = "3"
 NOTE_PREFIX = "eval-index"
 
 

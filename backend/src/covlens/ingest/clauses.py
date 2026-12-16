@@ -68,8 +68,9 @@ _AMBIGUOUS_ROMAN = {"(i)": "h", "(v)": "u", "(x)": "w"}
 _TOC_MIN_LINES = 4
 _INTEGER_ONLY = re.compile(r"\W*[0-9]+\W*$")
 _PAGE_NUMBER_ONLY = re.compile(r"[0-9]{1,4}$")
+# A contents header may carry more words ("Table of Contents - Special conditions").
 _TOC_HEADER = re.compile(
-    r"^(?:contents|table of contents|[ií]ndice|cl[aá]usulas)(?:\s+[0-9]{1,3})?$", re.I
+    r"^(?:(?:table of contents|contents|[ií]ndice)\b.*|cl[aá]usulas(?:\s+[0-9]{1,3})?)$", re.I
 )
 _DIGITS = re.compile(r"[0-9]+")
 _WHITESPACE = re.compile(r"\s+")
@@ -155,6 +156,8 @@ def normalize_clause_no(matched: str) -> str:
 
     if folded == "anexo":
         return f"Anexo {number.upper()}"
+    if re.fullmatch(r"[IVXL]+", keyword) and number.startswith("."):
+        return f"{keyword}{number}"  # annex section "III.1", keyed under its annex
     number = re.sub(r"\(([A-Za-z])\)", lambda m: f"({m.group(1).lower()})", number)
     if not folded or folded in _NUMBER_KEYWORDS:
         return number
@@ -404,9 +407,15 @@ def _is_toc_page(
     if not lines:
         return False
     entries = 0
+    # A title wrapped over two lines has its leader on the second one; that item counts once.
+    open_title = False
     for line in lines:
         starts = any(p.compiled.match(line.text) for p in patterns)
-        leader = starts and _TOC_LINE.search(line.text) is not None
+        has_leader = _TOC_LINE.search(line.text) is not None
+        leader = starts and has_leader
+        if open_title and has_leader and not starts:
+            entries += 1
+        open_title = starts and not has_leader
         bare = starts and _classify(line, patterns, cues) is None
         bare_number = (
             bare
@@ -589,8 +598,9 @@ def split_clauses(
         clause_no = None if hit is None else _absolute_no(hit, anchors)
         if hit is not None and clause_no is not None:
             parent = _parent_anchor(hit, anchors)
-            if parent is not None and hit.number.startswith("("):
-                last_letter[parent] = hit.number[1:-1]
+            if parent is not None:
+                # "(d)" keeps its letter, "17" its digits: the next sibling must follow it
+                last_letter[parent] = hit.number[1:-1] if hit.number.startswith("(") else hit.number
             groups.append((hit.matched, clause_no, [line]))
             for name in below[hit.pattern.name]:
                 anchors.pop(name, None)
@@ -656,6 +666,11 @@ def _absolute_no(hit: _Hit, anchors: dict[str, tuple[int, str]]) -> str | None:
     if parent is None:
         return None  # a "(a)" before any clause it could belong to is plain text
     base = _TRAILING_SUB_ITEMS.sub("", parent[1])
+    own = base.removeprefix("Anexo ")
+    if base != own and hit.number.startswith(f"{own}."):
+        return f"Anexo {hit.number}"  # "III.1" already names its annex
+    if base != own and re.match(r"[IVXLC]+\.", hit.number):
+        return None  # another annex's numeral under this title: no mixed key, stays text
     return base + hit.number if hit.number.startswith("(") else f"{base}.{hit.number}"
 
 
@@ -682,10 +697,10 @@ def _joined_item(
     anchors: dict[str, tuple[int, str]],
     last_letter: dict[tuple[int, str], str],
 ) -> _Hit | None:
-    """ "(m) text" on one line: an item only if it is the next letter at the items' own indent.
+    """ "(m) text" or "17. text" on one line: an item only if it is the next sibling, in line.
 
-    A citation "(m)" in the middle of a paragraph is not at that indent, and it does not follow
-    the previous sibling "(l)" (D-30).
+    A citation in the middle of a paragraph is not at that indent, and it does not follow
+    the previous sibling "(l)" or "16" (D-30, I-44).
     """
     if line.bbox is None or not line.first_in_block:
         return None
@@ -694,13 +709,19 @@ def _joined_item(
         if not (pattern.parent and pattern.cue == "standalone" and match):
             continue
         left = cues.item_left.get(pattern.name)
-        number = normalize_clause_no(match.group(0))
+        number = normalize_clause_no(match.group(0)).rstrip(".")
+        if left is None or abs(line.bbox[0] - left) > _INDENT_TOLERANCE_PT:
+            continue
         letter = re.fullmatch(r"\(([a-z])\)", number)
-        if left is None or letter is None or abs(line.bbox[0] - left) > _INDENT_TOLERANCE_PT:
+        if letter is not None:
+            previous = chr(ord(letter.group(1)) - 1)
+        elif number.isdigit() and int(number) > 1:
+            previous = str(int(number) - 1)
+        else:
             continue
         hit = _Hit(pattern, match.group(0), number)
         parent = _parent_anchor(hit, anchors)
-        if parent is not None and last_letter.get(parent) == chr(ord(letter.group(1)) - 1):
+        if parent is not None and last_letter.get(parent) == previous:
             return hit
     return None
 
