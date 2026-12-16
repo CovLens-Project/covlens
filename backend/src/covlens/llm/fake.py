@@ -8,17 +8,20 @@ from pydantic import BaseModel
 from covlens.llm import schemas
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 
-# One fixed reply per output schema. E-02..E-04 replace these with realistic values
-# when they add the real fields.
+# One fixed reply per output schema. E-02 filled the prep tasks; E-03 and E-04 do the rest.
 FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
     schemas.ClauseLabels: schemas.ClauseLabels(
-        labels=[schemas.ClauseLabel(clause_id="c1", label="other")]
+        labels=[schemas.ClauseLabel(clause_id="c1", label="not_applicable", confidence="high")]
     ),
-    schemas.XrefCheck: schemas.XrefCheck(),
+    schemas.XrefCheck: schemas.XrefCheck(checks=[schemas.XrefCheckItem(ref_id="x1", matches=True)]),
     schemas.ClauseTranslations: schemas.ClauseTranslations(
         translations=[schemas.ClauseTranslation(clause_id="c1", text_ko="모의 번역")]
     ),
-    schemas.MappingProposals: schemas.MappingProposals(),
+    schemas.MappingProposals: schemas.MappingProposals(
+        proposals=[
+            schemas.MappingProposal(metric_key="availability_pct", row_index=0, reason="모의 제안")
+        ]
+    ),
     schemas.RuleDraft: schemas.RuleDraft(quote="mock quote", evidence_ids=["c1"]),
     schemas.InterpretationSet: schemas.InterpretationSet(),
     schemas.HypothesisSet: schemas.HypothesisSet(),
