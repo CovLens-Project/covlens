@@ -1,6 +1,8 @@
-import type { Flag, Verdict } from "@covlens/contracts";
+import type { Flag, RuleStatus, Verdict, components } from "@covlens/contracts";
 import styles from "./Badge.module.css";
 import { labelFor } from "./labels";
+
+type MappingStatus = components["schemas"]["MappingStatus"];
 
 type Tone = "plain" | "muted" | "caution" | "breach" | "mismatch" | "decision";
 
@@ -49,5 +51,28 @@ export function FlagBadges({ flags }: { flags: readonly Flag[] }) {
         <Badge key={flag} flag={flag} />
       ))}
     </>
+  );
+}
+
+// Rule and mapping states reuse the flag badges where a flag exists (pending approval, human check)
+// so the same state never has two looks; the rest get a plain pill from the label dictionary.
+export function RuleStatusBadge({ status }: { status: RuleStatus }) {
+  if (status === "pending_approval") return <Badge flag="pending_approval" />;
+  if (status === "needs_human") return <Badge flag="human_check" />;
+  const tone: Tone = status === "run_approved" ? "caution" : "plain";
+  return (
+    <span className={`${styles.badge} ${styles[tone]}`} data-rule-status={status}>
+      {labelFor("rule_status", status)}
+    </span>
+  );
+}
+
+export function MappingStatusBadge({ status }: { status: MappingStatus }) {
+  if (status === "proposed") return <Badge flag="pending_approval" />;
+  const tone: Tone = status === "run_approved" ? "caution" : "plain";
+  return (
+    <span className={`${styles.badge} ${styles[tone]}`} data-mapping-status={status}>
+      {labelFor("mapping_status", status)}
+    </span>
   );
 }

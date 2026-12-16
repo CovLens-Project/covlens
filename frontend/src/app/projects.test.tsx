@@ -68,7 +68,9 @@ describe("project list and overview", () => {
     render(wrap(<ProjectOverview pid={PID_VL} />));
     expect(await screen.findByText("문서 4건")).toBeTruthy();
     expect(screen.getByText(L.projects.auto_publish_off)).toBeTruthy();
-    expect(screen.getByText(L.projects.tab_rules).getAttribute("aria-disabled")).toBe("true");
+    // G-04 turned the rules tab into a link; the later tabs stay disabled.
+    expect(screen.getByText(L.projects.tab_actuals).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("link", { name: L.projects.tab_rules }).getAttribute("href")).toBe(`/projects/${PID_VL}/rules`);
     expect(screen.getByRole("link", { name: L.projects.tab_documents }).getAttribute("href")).toBe(`/projects/${PID_VL}/documents`);
   });
 });

@@ -13,10 +13,10 @@ export function useProject(pid: string) {
   return useQuery({ queryKey: ["project", pid], queryFn: () => api.get("/v1/projects/{pid}", { params: { pid } }) });
 }
 
-// Tabs owned by later tasks (G-04 and on) stay visible but disabled, as in capture 04.
-const LATER_TABS = ["tab_rules", "tab_actuals", "tab_findings", "tab_history"] as const;
+// Tabs owned by later tasks (G-05 and on) stay visible but disabled, as in capture 04.
+const LATER_TABS = ["tab_actuals", "tab_findings", "tab_history"] as const;
 
-export function ProjectFrame({ pid, active, children }: { pid: string; active: "overview" | "documents"; children: ReactNode }) {
+export function ProjectFrame({ pid, active, children }: { pid: string; active: "overview" | "documents" | "rules"; children: ReactNode }) {
   const project = useProject(pid);
   return (
     <div className={styles.page}>
@@ -36,6 +36,13 @@ export function ProjectFrame({ pid, active, children }: { pid: string; active: "
           aria-current={active === "documents" ? "page" : undefined}
         >
           {t("tab_documents")}
+        </Link>
+        <Link
+          href={`/projects/${pid}/rules`}
+          className={`${styles.tab} ${active === "rules" ? styles.tabActive : ""}`}
+          aria-current={active === "rules" ? "page" : undefined}
+        >
+          {t("tab_rules")}
         </Link>
         {LATER_TABS.map((key) => (
           <span key={key} className={`${styles.tab} ${styles.tabOff}`} aria-disabled="true" title={t("tab_soon")}>
