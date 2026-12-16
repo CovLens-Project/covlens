@@ -13,7 +13,7 @@ LABELS = json.loads(
 )
 
 # UI-only sections: not backed by an enum, so they are excluded from the sync checks.
-NON_ENUM_SECTIONS = {"nav", "shell"}
+NON_ENUM_SECTIONS = {"nav", "shell", "auth", "auth_error"}
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.
 # JobKind is queue-internal and never reaches the API.

@@ -1,62 +1,67 @@
 # 세션 인계
 
-마지막 갱신: 2026-12-16 12:45 KST · Orchestrator 세션(클라우드, Opus · High) · main `d1a9d7f`
+마지막 갱신: 2026-12-16 13:10 KST · Orchestrator 세션(클라우드, Opus · High) · main `30e7d5a`
 
 ## 지금 어디까지
 
-1단계 묶음 1-a·1-b·1-c(A-01·C-01·F-01, C-02·C-03·C-04, A-03·A-05·G-01)가 모두 main에 병합됐다. main 기준 백엔드 테스트 215개, 웹 테스트 24개가 통과하고, typecheck·lint도 통과한다. 다음은 묶음 1-d다.
+1단계 묶음 1-a~1-e가 끝났다. 남은 것은 H-01(PR #20, infra라 상훈 병합)뿐이다. 관문 1 중 코드로 확인할 수 있는 것은 통과했다(13:05 확인): `make golden` 16 passed·4 xfailed(4건은 D-02·D-04 대기), 빈 DB에서 마이그레이션 성공(표 39개), 계약 재추출이 커밋본과 같음. Vercel 미리보기는 0단계 Vercel 연결이 안 돼 확인하지 못했다.
 
 ## 진행 중인 작업
 
-없음
+| 작업 | 브랜치 · worktree | 상태 | 다음 행동 |
+| --- | --- | --- | --- |
+| H-01 | `docs/H-01-aws-setup` · `/home/claude/wt/H-01` | Verifier 통과, CI 통과 | 상훈 병합 뒤 worktree 정리, STATUS done |
 
 ## 열린 PR
 
 | PR | 작업 | 라벨 | 기다리는 것 |
 | --- | --- | --- | --- |
-| #11 | automerge concurrency를 PR별로(I-16) | needs-human | 상훈 병합(`.github` 변경) |
-
-#11이 병합되기 전에는 여러 PR이 같이 CI를 마치면 automerge 실행이 취소될 수 있다(I-16). 그런 PR은 main을 브랜치에 병합해 다시 푸시하면 CI가 다시 돌고 병합된다.
+| #20 | H-01 AWS 준비 문서·스크립트 | verified, needs-human | 상훈 병합(`infra/` 변경) |
 
 ## 사람에게서 기다리는 것
 
-- PR #11 병합
-- F-01 라벨 사전(`labels.ko.json`)의 새 한국어 문구 확인. C-03의 `reason_code` 절과 G-01의 `nav`·`shell` 절도 같이 봐 주시면 좋다
-- 0단계 남은 것: Vercel 연결, 로컬 `make up` 한 번, AWS·도메인 준비 여부
+- PR #20 병합
+- 라벨 사전(`labels.ko.json`) 새 문구 확인: `reason_code`, `nav`, `shell`, F-01 문구, G-02의 `auth`·`auth_error`
+- 0단계 남은 것: Vercel 연결(관문 1의 미리보기 확인), 로컬 `make up` 한 번, AWS 계정·도메인 준비 여부(H-01 스크립트 실행은 사람)
+- 로그인 캡처 01의 "시연 코드" 칸: API에 없어 만들지 않음. 필요하면 알려 달라고 함
 
 ## 다음에 할 일 (순서대로)
 
-1. 정리 PR(chore): `frontend/tsconfig.tsbuildinfo`를 `.gitignore`에 넣고 추적 해제(I-18)
-2. 묶음 1-d: C-05(골든 하네스), A-02(워커), E-01. **A-02 지시서에 `sqlalchemy[asyncio]` 추가와 async 세션 테스트를 넣는다(I-09)**
-3. 묶음 1-e: A-04, G-02, H-01. G-02는 메뉴 href 확정, `page.tsx` 중첩 `<main>`과 한국어 문구 정리(G-01 Verifier 참고)
-4. F-02 지시서에 업로드 크기 검사를 넣는다. 등록 때 `head().size`로 보고, 넘으면 삭제 + 413(I-17). F-03 지시서에는 재시도 409를 넣는다(I-11)
+1. 정리 PR(chore, 작업 ID 없음): `frontend/tsconfig.tsbuildinfo`를 `.gitignore`에 넣고 추적 해제(I-18), Makefile의 `uv run`을 `uv run --extra dev`로(I-24). Verifier를 거쳐 `verified`
+2. 2단계 묶음 2-a: B-01 텍스트 추출, B-04 임베더, B-06 엑셀 읽기(`IMPLEMENTATION_PLAN.md` §4). 지시서는 `common.md`의 분기 커밋만 바꾸고 새로 쓴다
+3. 2-b부터: B-07·B-08·E-02. B-08은 Elexon 경로를 공식 문서로 확인
+4. 미뤄 둔 지시서 메모
+   - F-02: 업로드 크기는 등록 때 `head().size`로 검사, 넘으면 삭제 + 413(I-17). 재시도 409는 F-03(I-11). `alg: none` 토큰 거부 회귀 테스트 한 줄(I-24)
+   - D-01: 워커 슬롯 DB 오류 처리와 회수된 작업 no-op 경고(I-21), `llm_calls` 기록을 async로 바꿀지(I-22)
+   - H-02: `JWT_SECRET` 32바이트 이상 검사(I-24), SSM 경로 읽기와 S3 CORS 헤더는 첫 실행으로 확인(PR #20 설명)
+   - 2단계 `make eval` 전: `pricing.py` 단가 확인(I-22), 상훈 PC에 `.env` 생성 후 알림
 
 ## 최근 결정·이슈
 
-- D-23: 시연 경보 정책 값(VL 여유 5%, 중요 괴리 10%, 모의 정책), 정책 버전 = `alert_policy` 절 해시, `judge(JudgeInput)` 입력 모양
-- I-12: CI가 lint까지 못 간 채 A-01이 수동 병합됨 → PR #7. Verifier는 전체 검사 결과 줄을 붙인다
-- I-13: 산식 결과 타입에 date 추가(C-02)
-- I-14: 경보 임계값 이름·단위를 비율로 통일(C-04 ↔ C-03)
-- I-15: 병렬 작업이 테스트 DB를 공유 → 작업별 DB `covlens_test_<id>`
-- I-16: automerge 실행 취소 → PR #11
-- I-17: 서명 PUT은 크기 상한 불가 → F-02에서 검사
-- I-18: worktree 프론트 링크 끊김, `tsbuildinfo` 추적
+- D-24: 구조화 출력은 `beta.messages.create` + 직접 Pydantic 검증(E-01)
+- I-09 해결(A-02의 `sqlalchemy[asyncio]`), I-16 해결(#11 병합)
+- I-19: 승인 문서를 뺀 CASE-2 재실행의 사유는 4개(MATERIAL_DEVIATION 포함)
+- I-20: E-01 지시서가 D-12와 반대로 예산 초과를 막게 함 → 경고만으로 고침
+- I-21: 워커 슬롯이 DB 일시 오류에 조용히 줄어듦(D-01에서)
+- I-22: E-01 동기 기록·단가 가정
+- I-23: G-02 지시서가 05 §1 역할 위계를 빠뜨림 → 검토자 메뉴 6개로 고침
+- I-24: A-04 뒤 확인할 것(JWT 비밀 길이, `uv run --extra dev`, alg none 테스트, tests/api가 DB 필요)
 
 ## 환경 메모
 
-- **Docker 없음.** PostgreSQL 16 + pgvector 0.6.0을 apt로 설치했다. 컨테이너가 재시작되면 꺼지므로 `pg_ctlcluster 16 main start`로 다시 켠다(사용자 covlens/covlens SUPERUSER).
-  - DB: `covlens`, `covlens_test`, 작업별 `covlens_test_<id>`
-  - 컨테이너가 새로 뜨면 `apt-get install -y postgresql-16-pgvector`부터 다시 한다.
-- **로컬 S3.** MinIO 다운로드가 막혀 있어서 `uvx --from 'moto[server]' moto_server -p 9000`을 백그라운드로 띄워 대신한다. 테스트 환경 변수는 `S3_ENDPOINT_URL=http://localhost:9000`, `AWS_ACCESS_KEY_ID=minioadmin`, `AWS_SECRET_ACCESS_KEY=minioadmin`이다. CI는 진짜 MinIO다.
-- **worktree.** `/home/claude/wt/<작업ID>`에 둔다. 만든 뒤 `uv sync --extra dev`, F·G 트랙은 `pnpm install`까지 하고 `frontend/node_modules/@covlens/contracts` 링크를 확인한다(I-18). lockfile은 고쳐졌지만 예전에 설치한 `node_modules`에는 잘못된 링크가 남아 있을 수 있다. 그때는 `ln -sfn ../../../packages/contracts frontend/node_modules/@covlens/contracts`로 고친다.
-- **지시서.** `/home/claude/briefs/`에 있다. 컨테이너 디스크라 사라질 수 있다. 양식은 `.claude/skills/orchestrate/TASK_BRIEF_TEMPLATE.md`.
-- **git 작성자.** 박상훈 `133759257+noohsss@users.noreply.github.com`(저장소 설정). push는 `git -c push.negotiate=true push`.
-- **병합.** GitHub 병합 API 직접 호출은 막힌다(I-03). Verifier 통과 뒤에만 `verified` 라벨을 단다. Verifier를 거치지 않은 PR에 라벨을 달려고 하면 auto mode가 막는다. 그런 PR은 상훈에게 병합을 요청한다.
-- **`.env`.** 아직 없다. 2단계 첫 `make eval` 전에 Claude가 상훈 PC 로컬 폴더에 만들고 알린다.
+- **Docker 없음.** PostgreSQL 16 + pgvector를 apt로 설치했다. 컨테이너가 재시작되면 `pg_ctlcluster 16 main start`(사용자 covlens/covlens). 새 컨테이너면 `apt-get install -y postgresql-16-pgvector`부터.
+  - DB: `covlens`, `covlens_test`, 작업별 `covlens_test_<id>`(이미 있는 것: a03 a05 g01 c05 a02 e01 a04)
+- **로컬 S3.** `uvx --from 'moto[server]' moto_server -p 9000`을 백그라운드로 띄운다. 환경 변수 `S3_ENDPOINT_URL=http://localhost:9000 AWS_ACCESS_KEY_ID=minioadmin AWS_SECRET_ACCESS_KEY=minioadmin`. CI는 진짜 MinIO.
+- **worktree.** `/home/claude/wt/<작업ID>`. 만든 뒤 `uv sync --extra dev`, 프론트 작업은 `pnpm install`과 `frontend/node_modules/@covlens/contracts` 링크 확인(`../../../packages/contracts`).
+- **`uv run`.** `--extra dev` 없이 부르면 dev 도구가 빠진다(I-24). `uv run --extra dev ...`로 부른다.
+- **지시서.** `/home/claude/briefs/`(컨테이너 디스크라 사라질 수 있음). 양식은 `.claude/skills/orchestrate/TASK_BRIEF_TEMPLATE.md`. 권한·예산처럼 여러 문서에 걸친 규칙은 05 §1과 09를 대조해 적는다(I-20, I-23).
+- **git.** 작성자 박상훈 `133759257+noohsss@users.noreply.github.com`(저장소 설정). push는 `git -c push.negotiate=true push`.
+- **병합.** 병합 API 직접 호출은 막힌다. Verifier 통과 뒤에만 `verified` 라벨. automerge가 PR별 concurrency라 여러 PR이 같이 끝나도 된다.
+- **`.env`.** 아직 없다. 2단계 첫 `make eval` 전에 상훈 PC 로컬 폴더에 만들고 알린다.
 
 ## 주의
 
-- `tests/db`는 `TEST_DATABASE_URL`의 `public` 스키마를 비운다. 개발 DB(`covlens`)를 가리키게 하지 않는다.
-- 나란히 도는 작업이 같은 값을 주고받으면 두 지시서에 같은 필드 이름과 단위를 적는다(I-14).
-- Implementer 커밋 꼬리말의 모델 이름(Opus·Sonnet)이 섞일 수 있다. 문제 아님.
-- 문서만 바꾸는 커밋은 main 직접 푸시, 코드·설정은 브랜치 + PR(상훈 규칙). `.github`·`.claude`·`CLAUDE.md`·`infra/`·`09_DECISIONS.md`를 건드린 PR은 needs-human이다.
+- `tests/db`와 이제 `tests/api`도 `TEST_DATABASE_URL`의 `public` 스키마를 비운다. 개발 DB(`covlens`)를 가리키게 하지 않는다.
+- 골든의 strict xfail 4개는 D-02·D-04가 구현되면 실패로 바뀐다. 그때 가정한 함수 이름(`graph.nodes.intake.select_versions` 등)을 실제 API에 맞춰 xfail을 뗀다.
+- typecheck·build 뒤 `frontend/tsconfig.tsbuildinfo`가 바뀌면 `git checkout --`로 되돌린다(정리 PR 전까지).
+- 문서만 바꾸는 커밋은 main 직접 푸시, 코드·설정은 브랜치 + PR. `.github`·`.claude`·`CLAUDE.md`·`infra/`·`09_DECISIONS.md`를 건드린 PR은 needs-human.

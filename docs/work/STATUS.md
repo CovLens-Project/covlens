@@ -13,7 +13,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | A-01 | done | PR #3, lint 후속 PR #7 | |
 | A-02 | done | PR #16 (c452f46) | A-01 |
 | A-03 | done | PR #12 (c23ccf8) | |
-| A-04 | in-progress | feat/A-04-auth | A-01 |
+| A-04 | done | PR #18 (30e7d5a) | A-01 |
 | A-05 | done | PR #14 (db74455) | |
 | B-01 | todo | | A-01, A-03 |
 | B-02 | todo | | B-01, C-04 |
@@ -44,7 +44,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | F-05 | todo | | F-04, D-08 |
 | F-06 | todo | | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
-| G-02 | in-progress | feat/G-02-web-api-login | F-01, G-01 |
+| G-02 | done | PR #19 (4534889) | F-01, G-01 |
 | G-03 | todo | | G-02 |
 | G-04 | todo | | G-02 |
 | G-05 | todo | | G-02 |
@@ -52,7 +52,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-07 | todo | | G-06 |
 | G-08 | todo | | G-07 |
 | G-09 | todo | | G-08, F-06 |
-| H-01 | in-progress | docs/H-01-aws-setup | 하루 상한 |
+| H-01 | in-review | PR #20 (상훈 병합) | 하루 상한 |
 | H-02 | todo | | H-01 |
 | H-03 | todo | | H-02 |
 | I-01 | todo | | A-03, F-02 |

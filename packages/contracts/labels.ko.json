@@ -154,5 +154,28 @@
     "crumbs_label": "경로",
     "menu_label": "주 메뉴",
     "skip_to_content": "본문으로 건너뛰기"
+  },
+  "auth": {
+    "brand_sub": "COVENANT + LENS",
+    "hero_title_1": "계약의 언어를,",
+    "hero_title_2": "판단의 언어로.",
+    "hero_sub": "계약 · 재무모델 · 실적을 한 번에 대조합니다.",
+    "hero_footer": "투자자산 계약 검토 워크스페이스",
+    "login_title": "업무공간 로그인",
+    "login_hint": "모의 계정으로 로그인하세요.",
+    "email": "이메일",
+    "password": "비밀번호",
+    "submit": "로그인",
+    "submitting": "로그인 중",
+    "error_generic": "로그인하지 못했습니다. 잠시 뒤 다시 시도하세요.",
+    "logout": "로그아웃",
+    "user_label": "사용자"
+  },
+  "auth_error": {
+    "AUTH_REQUIRED": "로그인이 필요합니다.",
+    "INVALID_TOKEN": "로그인 정보가 올바르지 않습니다. 다시 로그인하세요.",
+    "TOKEN_EXPIRED": "세션이 만료되었습니다. 다시 로그인하세요.",
+    "INVALID_CREDENTIALS": "이메일 또는 비밀번호가 올바르지 않습니다.",
+    "INSUFFICIENT_ROLE": "이 작업을 할 권한이 없습니다."
   }
 }

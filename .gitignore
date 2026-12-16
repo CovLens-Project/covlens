@@ -38,3 +38,6 @@ build/
 
 # AWS setup config (infra/aws/README.md)
 infra/aws/config.sh
+
+# TypeScript incremental build info
+*.tsbuildinfo
