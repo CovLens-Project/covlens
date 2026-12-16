@@ -162,7 +162,9 @@ class CellMapping(IdMixin, Base):
 
 class ActualSeries(IdMixin, Base):
     __tablename__ = "actual_series"
-    __table_args__ = (Index("ix_actual_series_version_metric_ts", "document_version_id", "metric", "ts"),)
+    __table_args__ = (
+        Index("ix_actual_series_version_metric_ts", "document_version_id", "metric", "ts"),
+    )
 
     document_version_id: Mapped[uuid.UUID] = fk("document_versions")
     metric: Mapped[str]
