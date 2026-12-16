@@ -149,3 +149,19 @@
   - 워크플로는 그룹을 PR 브랜치마다 따로 쓰도록 고쳤다(PR #11). `.github` 변경이라 상훈 병합 대상이다.
 - **판단 근거.** 같은 PR 안에서는 겹치지 않게 막아야 하지만, PR끼리는 막을 이유가 없다. squash 병합은 GitHub가 PR마다 따로 처리한다.
 - **상태.** #11 병합 대기
+
+## I-17. 서명 PUT URL로는 업로드 크기 상한을 강제할 수 없음
+
+- **이슈.** A-03 지시서는 `presign_put`에 선택 인자 `max_bytes`를 두라고 했다. 그런데 S3 서명 PUT은 크기 상한을 서명에 넣을 수 없다. `Content-Length`를 서명하면 정확한 크기만 강제한다.
+- **검토.** 상한을 서명 단계에서 강제하려면 presigned POST(`content-length-range`)로 바꿔야 한다. D-15는 PUT 방식이다. 받기만 하고 강제하지 못하는 인자를 두면 쓰는 쪽을 속인다.
+- **해결·개선.** A-03은 인자를 두지 않았다(PR #12). F-02(문서 등록 API) 지시서에 다음을 넣는다. 등록 때 `head().size`로 상한을 검사하고, 넘으면 객체를 지운 뒤 413 오류를 낸다.
+- **판단 근거.** 업로드는 브라우저가 S3에 직접 하므로(D-15) API가 크기를 볼 수 있는 첫 지점은 등록 단계다.
+- **상태.** 열림(F-02)
+
+## I-18. worktree에서 프론트 패키지 링크가 끊기고, 빌드 산출물이 추적됨
+
+- **이슈.** G-01 worktree의 `frontend/node_modules/@covlens/contracts` 심볼릭 링크가 한 단계 위를 가리켜 끊겨 있었다. 그래서 tsc와 next build가 모듈을 못 찾았다. 또 `frontend/tsconfig.tsbuildinfo`가 git에 추적되고 있어서 typecheck 때마다 바뀐 파일로 나온다.
+- **검토.** 링크 문제는 저장소 밖(`node_modules`)이고 worktree 설치 방식 때문이다. CI는 새로 checkout하므로 영향이 없다. `tsbuildinfo`는 빌드 산출물이라 추적하면 안 된다(CLAUDE.md "커밋하지 않는 것").
+- **해결·개선.** worktree에서 링크를 고쳐 진행했다. Orchestrator는 F·G 트랙 worktree를 만들 때 `pnpm install` 뒤 링크를 확인한다. `tsbuildinfo`는 `.gitignore`에 넣고 추적을 끊는 작은 정리 PR을 따로 만든다.
+- **판단 근거.** 작업 PR에 섞으면 범위가 흐려진다.
+- **상태.** 열림(정리 PR)

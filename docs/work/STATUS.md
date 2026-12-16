@@ -6,15 +6,15 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | --- | --- | --- | --- |
 | S-01 | done | initial commit | 저장소 골격 |
 | C-01 | done | PR #4 (d2e6112) | |
-| C-02 | in-review | feat/C-02-at-formulas · PR #8 | 검증 통과, CI 뒤 자동 병합 |
-| C-03 | in-review | feat/C-03-judge · PR #9 | 검증 통과, CI 뒤 자동 병합 |
-| C-04 | in-review | feat/C-04-project-config · PR #10 | 검증 통과, CI 뒤 자동 병합 |
+| C-02 | done | PR #8 (4bb655e) | |
+| C-03 | done | PR #9 (70a37b7) | |
+| C-04 | done | PR #10 (5d1b067) | |
 | C-05 | todo | | C-01~C-04 |
 | A-01 | done | PR #3, lint 후속 PR #7 | |
 | A-02 | todo | | A-01 |
-| A-03 | ready | | |
+| A-03 | in-review | feat/A-03-s3-storage · PR #12 | 검증 통과, CI 뒤 자동 병합 |
 | A-04 | todo | | A-01 |
-| A-05 | ready | | |
+| A-05 | in-review | feat/A-05-settings-logging · PR #14 | 검증 통과, CI 뒤 자동 병합 |
 | B-01 | todo | | A-01, A-03 |
 | B-02 | todo | | B-01, C-04 |
 | B-03 | todo | | B-02 |
@@ -43,7 +43,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | F-04 | todo | | F-03, D-07 |
 | F-05 | todo | | F-04, D-08 |
 | F-06 | todo | | F-05 |
-| G-01 | ready | | |
+| G-01 | in-review | feat/G-01-design-shell · PR #13 | 검증 통과, CI 뒤 자동 병합 |
 | G-02 | todo | | F-01, G-01 |
 | G-03 | todo | | G-02 |
 | G-04 | todo | | G-02 |
