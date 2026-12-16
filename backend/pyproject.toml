@@ -56,6 +56,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # Korean/Spanish text in strings and co
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+"migrations/versions/*" = ["E501"]  # generated CHECK/WHERE strings
 
 [tool.mypy]
 python_version = "3.12"
