@@ -2,10 +2,9 @@
 
 from covlens.llm.backend import LlmPayload
 from covlens.llm.client import LlmContext, call
-from covlens.llm.errors import LlmBudgetExceeded, LlmError, LlmFailed, LlmRefused
+from covlens.llm.errors import LlmError, LlmFailed, LlmRefused
 
 __all__ = [
-    "LlmBudgetExceeded",
     "LlmContext",
     "LlmError",
     "LlmFailed",

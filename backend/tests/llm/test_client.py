@@ -1,9 +1,10 @@
+import logging
 import uuid
 from decimal import Decimal
 
 import pytest
 
-from covlens.llm import LlmBudgetExceeded, LlmFailed, LlmPayload, LlmRefused, call
+from covlens.llm import LlmFailed, LlmPayload, LlmRefused, call
 from covlens.llm.backend import Usage
 from covlens.llm.fake import FakeReply
 from covlens.llm.schemas import RuleDraft
@@ -139,34 +140,57 @@ async def test_record_holds_no_prompt_or_response_text(make_ctx, fake, log) -> N
         assert text not in dumped
 
 
-async def test_budget_exceeded_rejects_before_calling(make_ctx, fake, log) -> None:  # type: ignore[no-untyped-def]
+def _budget_warnings(caplog) -> list[logging.LogRecord]:  # type: ignore[no-untyped-def]
+    return [r for r in caplog.records if r.getMessage() == "llm budget exceeded"]
+
+
+async def test_budget_overrun_warns_but_still_calls_and_records(
+    make_ctx, fake, log, caplog
+) -> None:  # type: ignore[no-untyped-def]
     run_id = uuid.uuid4()
     fake.queue("compare_interpretations", FakeReply(usage=Usage(input_tokens=1_000_000)))
     ctx = make_ctx(run_id=run_id, budget_usd=1.0)
-    await call("compare_interpretations", LlmPayload("x"), ctx=ctx)  # spends 2.00
+    await call("compare_interpretations", LlmPayload(SECRET_TEXT), ctx=ctx)  # spends 2.00
+    assert not _budget_warnings(caplog)  # under budget before the first call
     calls_before = len(fake.requests)
-    with pytest.raises(LlmBudgetExceeded) as exc:
+    with caplog.at_level(logging.WARNING, logger="covlens.llm.client"):
+        out = await call("classify_clauses", LlmPayload(SECRET_TEXT), ctx=ctx)
+    assert out is not None
+    assert len(fake.requests) == calls_before + 1  # D-12: the model was still called
+    assert log.records[-1].task == "classify_clauses" and log.records[-1].outcome == "ok"
+    assert all(r.outcome != "budget_exceeded" for r in log.records)
+    (warning,) = _budget_warnings(caplog)
+    assert warning.levelno == logging.WARNING
+    assert (warning.run_id, warning.task) == (str(run_id), "classify_clauses")  # type: ignore[attr-defined]
+    assert warning.spent_usd == "2.00" and warning.budget_usd == "1.0"  # type: ignore[attr-defined]
+    assert SECRET_TEXT not in caplog.text
+
+
+async def test_no_budget_warning_under_budget(make_ctx, fake, caplog) -> None:  # type: ignore[no-untyped-def]
+    run_id = uuid.uuid4()
+    ctx = make_ctx(run_id=run_id, budget_usd=1.0)
+    with caplog.at_level(logging.WARNING, logger="covlens.llm.client"):
         await call("classify_clauses", LlmPayload("x"), ctx=ctx)
-    assert len(fake.requests) == calls_before  # the model was not called
-    assert exc.value.needs_human is True and exc.value.escalate_to is None
-    assert log.records[-1].outcome == "budget_exceeded"
-    assert log.records[-1].cost_usd is None
+        await call("classify_clauses", LlmPayload("x"), ctx=ctx)
+    assert not _budget_warnings(caplog)
 
 
-async def test_budget_is_per_run(make_ctx, fake) -> None:  # type: ignore[no-untyped-def]
+async def test_budget_is_per_run(make_ctx, fake, caplog) -> None:  # type: ignore[no-untyped-def]
     fake.queue("compare_interpretations", FakeReply(usage=Usage(input_tokens=1_000_000)))
-    await call(
-        "compare_interpretations",
-        LlmPayload("x"),
-        ctx=make_ctx(run_id=uuid.uuid4(), budget_usd=1.0),
-    )
-    # Another run starts with a clean budget.
-    await call(
-        "classify_clauses", LlmPayload("x"), ctx=make_ctx(run_id=uuid.uuid4(), budget_usd=1.0)
-    )
+    with caplog.at_level(logging.WARNING, logger="covlens.llm.client"):
+        await call(
+            "compare_interpretations",
+            LlmPayload("x"),
+            ctx=make_ctx(run_id=uuid.uuid4(), budget_usd=1.0),
+        )
+        # Another run starts with a clean budget: no warning.
+        await call(
+            "classify_clauses", LlmPayload("x"), ctx=make_ctx(run_id=uuid.uuid4(), budget_usd=1.0)
+        )
+    assert not _budget_warnings(caplog)
 
 
-async def test_budget_defaults_from_settings(make_ctx, fake, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+async def test_budget_defaults_from_settings(make_ctx, fake, monkeypatch, caplog) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv("LLM_BUDGET_USD_PER_RUN", "1.5")
     from covlens.settings import get_settings
 
@@ -175,8 +199,10 @@ async def test_budget_defaults_from_settings(make_ctx, fake, monkeypatch) -> Non
         run_id = uuid.uuid4()
         fake.queue("compare_interpretations", FakeReply(usage=Usage(input_tokens=1_000_000)))
         await call("compare_interpretations", LlmPayload("x"), ctx=make_ctx(run_id=run_id))
-        with pytest.raises(LlmBudgetExceeded):
+        with caplog.at_level(logging.WARNING, logger="covlens.llm.client"):
             await call("classify_clauses", LlmPayload("x"), ctx=make_ctx(run_id=run_id))
+        (warning,) = _budget_warnings(caplog)
+        assert warning.budget_usd == "1.5"  # type: ignore[attr-defined]
     finally:
         get_settings.cache_clear()
 

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from covlens.llm.backend import LlmBackend, LlmPayload, LlmRequest, LlmResponse, Usage
 from covlens.llm.calllog import CallLog, CallRecord
-from covlens.llm.errors import LlmBudgetExceeded, LlmFailed, LlmRefused
+from covlens.llm.errors import LlmFailed, LlmRefused
 from covlens.llm.fake import FakeBackend
 from covlens.llm.pricing import cost_usd
 from covlens.llm.prompts import prompt_for
@@ -55,7 +55,7 @@ def make_backend(settings: Settings) -> LlmBackend:
 async def call(task: str, payload: LlmPayload, *, ctx: LlmContext) -> BaseModel:
     """Run one LLM task and return its validated output model.
 
-    Raises LlmRefused, LlmFailed or LlmBudgetExceeded; each carries `escalate_to` /
+    Raises LlmRefused or LlmFailed; each carries `escalate_to` /
     `needs_human` for the caller to act on. Every attempt leaves one `llm_calls` row.
     """
     spec = get_task(task)
@@ -75,15 +75,18 @@ async def call(task: str, payload: LlmPayload, *, ctx: LlmContext) -> BaseModel:
         )
 
     if ctx.run_id is not None:
+        # D-12: overrun only warns. Blocking would make the same input's verdict table
+        # depend on the budget.
         spent = await ctx.log.spent_usd(ctx.run_id)
         if spent >= budget:
-            await ctx.log.record(record("budget_exceeded"))
             logger.warning(
                 "llm budget exceeded",
-                extra={"task": spec.name, "run_id": str(ctx.run_id), "spent_usd": str(spent)},
-            )
-            raise LlmBudgetExceeded(
-                f"run budget {budget} USD reached before calling {spec.name}", task=spec
+                extra={
+                    "run_id": str(ctx.run_id),
+                    "task": spec.name,
+                    "spent_usd": str(spent),
+                    "budget_usd": str(budget),
+                },
             )
 
     backend = ctx.backend or _default_backend()

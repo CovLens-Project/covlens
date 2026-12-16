@@ -26,15 +26,3 @@ class LlmFailed(LlmError):
     def __init__(self, message: str, *, task: TaskSpec | None = None, outcome: str = "error"):
         super().__init__(message, task=task)
         self.outcome = outcome
-
-
-class LlmBudgetExceeded(LlmError):
-    """Per-run cost reached the limit; raised before calling the model."""
-
-    outcome = "budget_exceeded"
-
-    def __init__(self, message: str, *, task: TaskSpec | None = None) -> None:
-        super().__init__(message, task=task)
-        # Escalating would spend more, so no model escalation is offered.
-        self.escalate_to = None
-        self.needs_human = True

@@ -1,5 +1,6 @@
 """`SqlCallLog` against the real test DB (rolled back after each test)."""
 
+import logging
 import uuid
 from decimal import Decimal
 
@@ -7,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from covlens.db.models import LlmCall
-from covlens.llm import LlmBudgetExceeded, LlmContext, LlmPayload, LlmRefused, call
+from covlens.llm import LlmContext, LlmPayload, LlmRefused, call
 from covlens.llm.backend import Usage
 from covlens.llm.calllog import SqlCallLog
 from covlens.llm.fake import FakeBackend, FakeReply
@@ -49,7 +50,7 @@ async def test_rows_are_written_to_llm_calls(session_scope) -> None:  # type: ig
     assert first["node"] == "n" and len(first["prompt_version"]) == 16
 
 
-async def test_budget_sums_cost_from_the_table(session_scope) -> None:  # type: ignore[no-untyped-def]
+async def test_budget_sums_cost_from_the_table(session_scope, caplog) -> None:  # type: ignore[no-untyped-def]
     run_id = new_run_id(session_scope)
     fake = FakeBackend()
     fake.queue("compare_interpretations", FakeReply(usage=Usage(input_tokens=1_000_000)))
@@ -58,5 +59,8 @@ async def test_budget_sums_cost_from_the_table(session_scope) -> None:  # type: 
     await call("compare_interpretations", LlmPayload("x"), ctx=ctx)
     assert await log.spent_usd(run_id) == Decimal("2.00")
     assert await log.spent_usd(uuid.uuid4()) == 0
-    with pytest.raises(LlmBudgetExceeded):
-        await call("questions", LlmPayload("x"), ctx=ctx)
+    with caplog.at_level(logging.WARNING, logger="covlens.llm.client"):
+        await call("questions", LlmPayload("x"), ctx=ctx)  # D-12: warns, still runs
+    (warning,) = [r for r in caplog.records if r.getMessage() == "llm budget exceeded"]
+    assert warning.spent_usd == "2.00"  # type: ignore[attr-defined]
+    assert await log.spent_usd(run_id) > Decimal("2.00")
