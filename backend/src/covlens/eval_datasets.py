@@ -127,6 +127,9 @@ class RetrievalItem(Item):
     # `<doc>@<version>` list that stands in for the versions intake would select (D-31).
     # Used only when `as_of` is empty; no scope and no as_of searches the whole project.
     scope: list[str] = []
+    # Written before a fix and kept out of the gate metrics, to see whether the fix
+    # generalizes (I-46). Scored apart as a reference value.
+    holdout: bool = False
     expected: list[EvidenceRef] = Field(min_length=1)
 
     @field_validator("scope")

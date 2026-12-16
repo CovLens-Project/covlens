@@ -202,3 +202,13 @@ def test_mock_document_queries_are_marked_and_mix_languages(datasets: EvalDatase
 def test_signed_terms_rule_cites_a_key_the_mock_summary_has(datasets: EvalDatasets) -> None:
     rule = next(r for r in datasets.rules.items if r.id == "RULE-05")
     assert [(e.doc, e.clause) for e in rule.evidence] == [("signed_terms", "3")]
+
+
+def test_round5_holdout_items_are_loaded_once_and_flagged(datasets: EvalDatasets) -> None:
+    ids = [i.id for i in datasets.retrieval.items]
+    assert len(ids) == len(set(ids))
+    held = [i for i in datasets.retrieval.items if i.holdout]
+    assert [i.id for i in held] == [f"RET-{n}" for n in range(32, 41)]
+    assert all(i.lang == "ko" and not i.verified for i in held)
+    assert all(not i.holdout for i in datasets.retrieval.items if i.id not in {h.id for h in held})
+    assert {r.doc for i in held for r in i.expected} == {"AT-06", "VL-10"}

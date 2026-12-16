@@ -53,6 +53,7 @@ class QueryOutcome(BaseModel):
     demo: bool
     verified: bool
     mock: bool
+    holdout: bool = False
     status: str  # ok | no_source
     expected: list[str]
     expected_langs: list[str]
@@ -123,6 +124,7 @@ async def run_query(
         kind=item.kind,
         demo=item.demo,
         verified=item.verified,
+        holdout=item.holdout,
         mock=item.mock or mock_expected or any(v.is_mock for v in scope_versions or []),
         status="ok" if evaluable else "no_source",
         expected=labels,
@@ -281,8 +283,11 @@ def _reference_metrics(ok: list[QueryOutcome]) -> list[Metric]:
 
 def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
     """10 §3.1 table. Targets are the starting criteria, not statistical claims (10 §1)."""
-    ok = [o for o in outcomes if o.status == "ok"]
-    no_source = [o for o in outcomes if o.status != "ok"]
+    # Holdout items stay out of every gate value so rounds remain comparable (I-46).
+    held = [o for o in outcomes if o.holdout and o.status == "ok"]
+    no_source = [o for o in outcomes if o.status != "ok"]  # holdout included: never hide a gap
+    gate = [o for o in outcomes if not o.holdout]
+    ok = [o for o in gate if o.status == "ok"]
     out: list[Metric] = []
 
     out.append(_recall("recall_at_8", "Recall@8 (전체, hybrid)", ok, "hybrid", target=0.90))
@@ -383,6 +388,19 @@ def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
         )
     )
     out.extend(_reference_metrics(ok))
+    hv, hm = _counts(held)
+    out.append(
+        make_metric(
+            "ref_recall_at_8_holdout",
+            "참고: Recall@8 (5회차 새 질의, 용어집 별칭 추가 전에 작성)",
+            ratio(sum(1 for o in held if o.modes["hybrid"].satisfied), len(held)),
+            n=len(held),
+            verified_n=hv,
+            mock_n=hm,
+            reference=True,
+            note="I-46: 게이트 지표에서 제외",
+        )
+    )
     out.append(
         make_metric(
             "items_no_source",
@@ -421,7 +439,7 @@ def failures(outcomes: list[QueryOutcome], top: int = 50) -> list[dict[str, obje
 
 def by_mode_summary(outcomes: list[QueryOutcome]) -> dict[str, dict[str, float | None]]:
     out: dict[str, dict[str, float | None]] = defaultdict(dict)
-    ok = [o for o in outcomes if o.status == "ok"]
+    ok = [o for o in outcomes if o.status == "ok" and not o.holdout]
     for mode in MODES:
         out[mode]["recall"] = ratio(sum(1 for o in ok if o.modes[mode].satisfied), len(ok))
         out[mode]["mrr"] = mean_reciprocal_rank([o.modes[mode].first_rank for o in ok])

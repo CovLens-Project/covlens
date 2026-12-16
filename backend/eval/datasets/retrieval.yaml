@@ -11,6 +11,7 @@ meta:
     - {date: 2026-12-16, reason: "D-31 version scope: every query with as_of null now carries scope (document@version of the expected clause) so the search sees one version per document, as intake does. Expected clauses and verified flags unchanged"}
     - {date: 2026-12-16, reason: "Mock-document queries RET-24..31 added for the mock signed terms, allowed-outage designation and outage notice PDFs; all unverified"}
     - {date: 2026-12-16, reason: "D-33/I-44: RET-03 and RET-04 ask for the Allowed Outage definition, which D-30 moved to the per-term key SC1.5:Allowed Outage; expected changed from SC1. RET-16 and RET-30 unchanged. verified stays false"}
+    - {date: 2026-12-16, reason: "Round-5 holdout RET-32..40: Korean queries written before glossary aliases were added (I-46); keys checked on the PC against the original; verified stays false; scored separately"}
 items:
   - id: RET-01
     query: "interconnector availability target and minimum availability target (SC4)"
@@ -475,3 +476,157 @@ items:
     source: "CASE-3 expected.contract_cod (no amendment as of 2019-12-31)"
     notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
     mock: true
+  - id: RET-32
+    query: "불가항력으로 계약 의무를 못 지킬 때 상대방에게 알려야 하는 기한"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected: [{doc: AT-06, version: "2016-06-20", clause: "18.2(c)"}]
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Glossary headword (불가항력). Notice deadline for force majeure is in 18.2(c)."
+    mock: false
+    holdout: true
+  - id: RET-33
+    query: "이행보증을 실행하거나 돌려받는 조건"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected:
+      - {doc: AT-06, version: "2016-06-20", clause: "10.3(a)"}
+      - {doc: AT-06, version: "2016-06-20", clause: "10.3(b)"}
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Glossary headword (이행보증). 10.3(a) execution, 10.3(b) release."
+    mock: false
+    holdout: true
+  - id: RET-34
+    query: "발전사업자 채무불이행 때 구매자가 계약을 해지하는 절차"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected:
+      - {doc: AT-06, version: "2016-06-20", clause: "20.2(a)"}
+      - {doc: AT-06, version: "2016-06-20", clause: "20.2(b)"}
+      - {doc: AT-06, version: "2016-06-20", clause: "19.2(a)"}
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Glossary headword (해지), but the contract says rescisión (20.2) while the glossary maps 해지 to Terminación (20.1, no-fault). Watches whether expansion pulls toward 20.1."
+    mock: false
+    holdout: true
+  - id: RET-35
+    query: "대금 지급이 늦어질 때 붙는 지연이자율"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected: [{doc: AT-06, version: "2016-06-20", clause: "8.5"}]
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Practitioner wording, no glossary headword. 8.5 has no sub-items."
+    mock: false
+    holdout: true
+  - id: RET-36
+    query: "준공 뒤 발전소 운영과 정비 책임은 누구에게 있나"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected: [{doc: AT-06, version: "2016-06-20", clause: "7.2(a)"}]
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Alias 준공 (for Operación Comercial). Seller's operation and maintenance duty from commercial operation."
+    mock: false
+    holdout: true
+  - id: RET-37
+    query: "판매자 대주주 지분이 바뀌면 구매자 사전 동의가 필요한지"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["AT-06@2016-06-20"]
+    match: any
+    expected:
+      - {doc: AT-06, version: "2016-06-20", clause: "9.1(a)"}
+      - {doc: AT-06, version: "2016-06-20", clause: "9.1(b)"}
+      - {doc: AT-06, version: "2016-06-20", clause: "9.1(c)"}
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Practitioner wording for Cambio de Control; no glossary headword."
+    mock: false
+    holdout: true
+  - id: RET-38
+    query: "가용률이 최소 기준에 못 미치면 사업자가 내야 하는 서면 설명"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11"]
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4.20"}]
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Glossary headword (가용률). Written statement when Actual Availability is below the Minimum Availability Target."
+    mock: false
+    holdout: true
+  - id: RET-39
+    query: "통제할 수 없는 운영비가 기준치를 넘으면 증빙을 내야 하는지"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11"]
+    match: any
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC7.11"}]
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Practitioner wording for Non-Controllable Operational Costs (outturn above baseline); no glossary headword."
+    mock: false
+    holdout: true
+  - id: RET-40
+    query: "수익 상한을 넘은 초과 수익을 계산하는 항"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11"]
+    match: any
+    expected:
+      - {doc: VL-10, version: "2025-07-11", clause: "SC3.5"}
+      - {doc: VL-10, version: "2025-07-11", clause: "SC3.6"}
+    verified: false
+    source: "round-5 holdout, keys checked on PC against the original"
+    notes: "Practitioner wording for revenue above the cap (RRACap / RECap terms); no glossary headword."
+    mock: false
+    holdout: true
