@@ -17,7 +17,8 @@ MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 05 §3
 class UploadRequest(ApiModel):
     project_id: UUID
     filename: str = Field(min_length=1)
-    size: int = Field(ge=1, le=MAX_UPLOAD_BYTES)
+    # The upper bound is checked in the route so it answers 413, not 422 (I-17).
+    size: int = Field(ge=1)
     mime: str
 
 

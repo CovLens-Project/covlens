@@ -5,9 +5,11 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
+import boto3
 import pytest
 from alembic import command
 from alembic.config import Config
+from botocore.exceptions import ClientError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
@@ -17,10 +19,11 @@ from sqlalchemy.pool import NullPool
 
 from covlens.api.auth import hash_password, issue_token
 from covlens.api.main import create_app
-from covlens.db.models.accounts import User
+from covlens.db.models.accounts import Project, User
 from covlens.db.session import make_sync_engine
 from covlens.domain.types import Role
 from covlens.settings import get_settings
+from covlens.storage.s3 import S3Storage
 
 DEFAULT_TEST_URL = "postgresql+psycopg://covlens:covlens@localhost:5432/covlens_test"
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -115,3 +118,40 @@ def auth(users: dict[Role, User]) -> dict[str, str]:
     """Valid operator Authorization header."""
     token = issue_token(get_settings(), users[Role.OPERATOR].id, Role.OPERATOR)
     return {"Authorization": f"Bearer {token}"}
+
+
+# --- F-02: S3 and projects --------------------------------------------------------------------
+
+S3_TEST_BUCKET = "covlens-test"
+
+
+@pytest.fixture(scope="session")
+def storage() -> S3Storage:
+    """Real S3-compatible server (MinIO in CI, moto locally). No skipping."""
+    endpoint = os.environ.get("S3_ENDPOINT_URL")
+    if not endpoint:
+        pytest.fail(
+            "S3_ENDPOINT_URL is not set. Point it at a local MinIO/moto server, e.g. "
+            "S3_ENDPOINT_URL=http://localhost:9000 AWS_ACCESS_KEY_ID=minioadmin "
+            "AWS_SECRET_ACCESS_KEY=minioadmin"
+        )
+    client = boto3.client("s3", endpoint_url=endpoint, region_name="us-east-1")
+    try:
+        client.head_bucket(Bucket=S3_TEST_BUCKET)
+    except ClientError:
+        client.create_bucket(Bucket=S3_TEST_BUCKET)
+    return S3Storage(bucket=S3_TEST_BUCKET, endpoint_url=endpoint, region="us-east-1")
+
+
+@pytest.fixture
+def reviewer_auth(users: dict[Role, User]) -> dict[str, str]:
+    token = issue_token(get_settings(), users[Role.REVIEWER].id, Role.REVIEWER)
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def project(db: Session) -> Project:
+    row = Project(code="VL", name="Viking Link", language="en", config_key="vl")
+    db.add(row)
+    db.commit()
+    return row
