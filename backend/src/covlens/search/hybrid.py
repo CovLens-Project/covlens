@@ -183,6 +183,22 @@ def _clause_scope(f: ClauseFilter) -> Select[tuple[uuid.UUID]]:
     return _restrict(stmt, f)
 
 
+def _doc_order() -> list[Any]:
+    """Tie-break keys that depend on the document, not on ids minted at index time.
+
+    Ids are fresh UUIDs on every index run, so ordering ties by them made the same corpus rank
+    differently in two databases (3rd evaluation round). Ids stay only as the last key.
+    """
+    return [
+        Document.title,
+        Document.role,
+        DocumentVersion.version_label,
+        DocumentVersion.valid_from.asc().nulls_last(),
+        Clause.page_from.asc().nulls_last(),
+        Clause.clause_no,
+    ]
+
+
 def _first_seen(ids: Sequence[uuid.UUID]) -> list[uuid.UUID]:
     """Clause ranking from chunk ranking: a clause keeps the rank of its best chunk."""
     return list(dict.fromkeys(ids))
@@ -195,7 +211,7 @@ async def _vector_branch(
     stmt = (
         _clause_scope(f)
         .join(ClauseChunk, ClauseChunk.clause_id == Clause.id)
-        .order_by(distance, Clause.id, ClauseChunk.seq)
+        .order_by(distance, *_doc_order(), ClauseChunk.seq, Clause.id)
         .limit(BRANCH_LIMIT)
     )
     return _first_seen(list(await session.scalars(stmt)))
@@ -211,7 +227,7 @@ async def _keyword_branch(session: AsyncSession, query: str, f: ClauseFilter) ->
         _clause_scope(f)
         .join(ClauseChunk, ClauseChunk.clause_id == Clause.id)
         .where(ClauseChunk.tsv.op("@@")(tsq))
-        .order_by(rank.desc(), Clause.id, ClauseChunk.seq)
+        .order_by(rank.desc(), *_doc_order(), ClauseChunk.seq, Clause.id)
         .limit(BRANCH_LIMIT)
     )
     return _first_seen(list(await session.scalars(stmt)))
@@ -226,7 +242,7 @@ async def _clause_no_branch(
     stmt = (
         _clause_scope(f)
         .where(Clause.clause_no.in_(numbers))
-        .order_by(*[o.desc() for o in order], Clause.document_version_id, Clause.id)
+        .order_by(*[o.desc() for o in order], *_doc_order(), Clause.id)
         .limit(BRANCH_LIMIT)
     )
     return list(await session.scalars(stmt))
@@ -239,7 +255,12 @@ async def _number_branch(
         return []
     hits = [func.strpos(Clause.text, n) > 0 for n in numbers]
     count = sum((cast(h, Integer) for h in hits[1:]), start=cast(hits[0], Integer))
-    stmt = _clause_scope(f).where(or_(*hits)).order_by(count.desc(), Clause.id).limit(BRANCH_LIMIT)
+    stmt = (
+        _clause_scope(f)
+        .where(or_(*hits))
+        .order_by(count.desc(), *_doc_order(), Clause.id)
+        .limit(BRANCH_LIMIT)
+    )
     return list(await session.scalars(stmt))
 
 
@@ -272,7 +293,35 @@ async def hybrid_search(
     exact = set(rankings.get("exact_clause_no", []))
     # Exact clause-number matches are a tier above the fused score: a reader who typed
     # "7.1(d)" wants that clause, whatever the embedding thinks (07 B-05 criterion).
-    ordered = sorted(scores, key=lambda cid: (cid not in exact, -scores[cid], str(cid)))[:k]
+    rows = (
+        await session.execute(
+            select(
+                Clause.id,
+                Clause.document_version_id,
+                Clause.clause_no,
+                func.left(Clause.text, EXCERPT_MAX_CHARS),
+                Document.title,
+                Document.role,
+                DocumentVersion.version_label,
+                DocumentVersion.valid_from,
+                Clause.page_from,
+            )
+            .join(DocumentVersion, DocumentVersion.id == Clause.document_version_id)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .where(Clause.id.in_(list(scores)))
+        )
+    ).all()
+    by_id = {r[0]: r for r in rows}
+
+    def tie_key(cid: uuid.UUID) -> tuple[Any, ...]:
+        _, _, clause_no, _, title, role, label, valid_from, page = by_id[cid]
+        # Same keys as `_doc_order`, NULLs last; ids only as the final key.
+        return (
+            title, role, label, valid_from is None, valid_from or dt.date.min,
+            page is None, page or 0, clause_no, str(cid),
+        )  # fmt: skip
+
+    ordered = sorted(scores, key=lambda cid: (cid not in exact, -scores[cid], *tie_key(cid)))[:k]
     if not ordered:
         return []
 
@@ -285,17 +334,6 @@ async def hybrid_search(
         )
         for cid in ordered
     }
-    rows = (
-        await session.execute(
-            select(
-                Clause.id,
-                Clause.document_version_id,
-                Clause.clause_no,
-                func.left(Clause.text, EXCERPT_MAX_CHARS),
-            ).where(Clause.id.in_(ordered))
-        )
-    ).all()
-    by_id = {r[0]: r for r in rows}
     hits = [
         ClauseHit(
             clause_id=cid,
