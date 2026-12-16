@@ -161,7 +161,7 @@
 ## I-18. worktree에서 프론트 패키지 링크가 끊기고, 빌드 산출물이 추적됨
 
 - **이슈.** G-01 worktree의 `frontend/node_modules/@covlens/contracts` 심볼릭 링크가 한 단계 위를 가리켜 끊겨 있었다. 그래서 tsc와 next build가 모듈을 못 찾았다. 또 `frontend/tsconfig.tsbuildinfo`가 git에 추적되고 있어서 typecheck 때마다 바뀐 파일로 나온다.
-- **검토.** 링크 문제는 저장소 밖(`node_modules`)이고 worktree 설치 방식 때문이다. CI는 새로 checkout하므로 영향이 없다. `tsbuildinfo`는 빌드 산출물이라 추적하면 안 된다(CLAUDE.md "커밋하지 않는 것").
-- **해결·개선.** worktree에서 링크를 고쳐 진행했다. Orchestrator는 F·G 트랙 worktree를 만들 때 `pnpm install` 뒤 링크를 확인한다. `tsbuildinfo`는 `.gitignore`에 넣고 추적을 끊는 작은 정리 PR을 따로 만든다.
+- **검토.** 처음에는 worktree 설치 문제로 봤다. 그런데 PR #13 CI의 `web` 작업에서 같은 오류(`Cannot find module '@covlens/contracts'`)가 났다. 원인은 `pnpm-lock.yaml`이었다. 옛 `apps/web` 구조의 링크 경로(`link:../../packages/contracts`)가 남아 있어서 `--frozen-lockfile` 설치가 없는 폴더를 가리켰다. 또 `next-env.d.ts`가 gitignore라 빌드 전 `tsc`가 CSS 모듈 타입을 몰랐다. main은 지금까지 프론트가 contracts·CSS 모듈을 import하지 않아 드러나지 않았다. `tsbuildinfo`는 빌드 산출물이라 추적하면 안 된다(CLAUDE.md "커밋하지 않는 것").
+- **해결·개선.** PR #13에 커밋 두 개를 넣었다. 하나는 lockfile 링크를 `link:../packages/contracts`로 고친 것이고, 다른 하나는 `src/next-types.d.ts`에서 Next 타입을 참조하게 한 것이다. 새 checkout에서 frozen 설치, typecheck, lint, test가 모두 통과하는 것을 확인했다. Orchestrator는 F·G 트랙 worktree를 만들 때 `pnpm install` 뒤 링크를 확인한다. `tsbuildinfo`는 `.gitignore`에 넣고 추적을 끊는 작은 정리 PR을 따로 만든다.
 - **판단 근거.** 작업 PR에 섞으면 범위가 흐려진다.
 - **상태.** 열림(정리 PR)
