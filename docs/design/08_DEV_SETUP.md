@@ -99,6 +99,7 @@ make lint && make test
 | `.claude/skills/orchestrate/SKILL.md` | `/orchestrate` skill. 세 역할, 한 작업의 흐름, 병렬 규칙, 사람에게 묻는 것, 개입 지점 |
 | `.claude/skills/orchestrate/TASK_BRIEF_TEMPLATE.md` | Orchestrator가 Implementer에게 주는 지시서 양식(skill 폴더에 함께 둠) |
 | `.claude/agents/*.md` | Implementer·Verifier 정의와 보고 형식 |
+| `.claude/skills/handoff/`, `.claude/skills/resume/` | 세션 인계: `/handoff`가 `docs/work/HANDOFF.md`를 다시 쓰고, `/resume`이 새 세션에서 그것을 실제 상태와 대조해 이어받는다. `SessionStart` 훅이 시작·요약 직후 HANDOFF를 보여 준다 |
 
 ### 왜 이렇게 나눴나
 

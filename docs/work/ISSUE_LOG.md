@@ -65,3 +65,44 @@
 - **해결·개선.** 로컬 PostgreSQL 16을 띄우고 `postgresql-16-pgvector`(0.6.0)를 설치해 `compose.yml`과 같은 접속 정보(covlens/covlens, 5432)로 맞췄다. 테스트 전용 DB `covlens_test`를 두고 `TEST_DATABASE_URL`로 가리킨다. CI에는 compose와 같은 이미지(pgvector/pgvector:pg16, minio)를 서비스로 띄운다(PR #2).
 - **판단 근거.** DB 제약(부분 유일 색인, CHECK)은 가짜 DB나 SQLite로는 검증할 수 없다. 실제 Postgres + pgvector로 돌려야 A-01 완료 기준을 확인할 수 있다. `make up` 자체의 확인은 상훈 PC에서 한 번 한다(계획서 0-4).
 - **상태.** 우회(로컬 `make up` 확인 남음)
+
+## I-07. CI의 MinIO 이미지가 사라짐
+
+- **이슈.** 첫 묶음 PR #3·#4·#5의 `agent` CI가 모두 MinIO 시작 단계에서 실패했다(`pull access denied for minio/minio`). 로컬 `compose.yml`도 같은 이미지(`minio/minio`, `minio/mc`)를 쓴다.
+- **검토.** Docker Hub API에서 `minio/minio`, `minio/mc` 저장소가 404였다. MinIO가 Docker Hub 이미지 배포를 멈춘 것이다. 대안으로 Bitnami 이미지(`bitnami/minio`는 태그 없음, `bitnamilegacy/minio`는 2025-07 판이 남아 있음), SeaweedFS(`chrislusf/seaweedfs`, 최신 유지), LocalStack을 확인했다.
+- **해결·개선.** CI와 `compose.yml`을 `bitnamilegacy/minio:2025.7.23-debian-12-r5`로 바꿨다. 서비스 컨테이너로 바로 뜨고 `MINIO_DEFAULT_BUCKETS`로 버킷을 만들어 `minio-init`이 필요 없다(PR #6).
+- **판단 근거.** 운영은 AWS S3이고 MinIO는 로컬·CI용 S3 대용일 뿐이라 갱신이 멈춘 이미지여도 된다. MinIO API를 그대로 쓰므로 설계(02)와 A-03 지시서를 바꿀 필요가 없다. SeaweedFS는 유지되지만 설정과 서명 URL 동작이 달라 확인할 것이 늘어난다. Bitnami legacy도 사라지면 SeaweedFS로 옮긴다.
+- **상태.** 해결 대기(PR #6 사람 병합 필요)
+
+## I-08. `.gitignore`의 `models/`가 DB 모델 폴더를 가림
+
+- **이슈.** A-01 구현 중 `backend/src/covlens/db/models/`의 새 파일이 git에 잡히지 않아 `git add -f`로 올렸다.
+- **검토.** `.gitignore` 31행 `models/`(내려받은 임베딩 모델 폴더용)가 경로 어디의 `models/`든 무시했다.
+- **해결·개선.** `/models/`로 저장소 루트에만 걸리게 고쳤다(PR #6).
+- **판단 근거.** 모델 파일(`*.onnx`)은 별도 규칙으로도 막혀 있어 루트 고정으로 충분하다.
+- **상태.** 해결 대기(PR #6)
+
+## I-09. SQLAlchemy 비동기 엔진에 필요한 `greenlet`이 없음
+
+- **이슈.** A-01의 `session.py`는 async 엔진 팩토리를 두지만, `create_async_engine`에 필요한 `greenlet`이 의존성(`uv.lock`)에 없다.
+- **검토.** `sqlalchemy`가 `[asyncio]` extra 없이 들어가 있었다. A-01은 새 의존성 금지라 추가하지 않고 asyncio import를 함수 안으로 미뤘다. 마이그레이션과 동기 테스트는 영향 없다.
+- **해결·개선.** A-02(워커)·A-04(인증 API) 지시서에 `sqlalchemy[asyncio]` 추가와 async 세션 테스트를 넣는다.
+- **판단 근거.** 비동기 DB를 실제로 처음 쓰는 작업에서 추가해야 그 작업의 테스트로 바로 확인된다.
+- **상태.** 열림(A-02)
+
+## I-10. 04에 값 목록이 없던 칸
+
+- **이슈.** `document_versions.ingest_status`의 값이 04에 없어서 A-01(DB CHECK)과 F-01(API enum)이 각자 정해야 했다. `projects.code` 유일 여부도 04에 없었다.
+- **검토.** 두 작업 모두 `queued·running·done·failed`로 같은 값을 골랐다(05 §3의 세 값 + 처리 중). `projects.code`는 사업 설정 YAML을 가리키는 키라 중복되면 안 된다.
+- **해결·개선.** 04에 두 가지를 적었다. A-01은 그 밖에도 04에 값이 없는 칸(`review_requests.status` 등)에는 CHECK를 걸지 않았다. 해당 칸을 쓰는 작업(D-07 등)이 값을 정하면 04와 마이그레이션에 함께 넣는다.
+- **판단 근거.** 같은 값을 두 곳이 따로 정하는 일이 반복되지 않게 04를 원본으로 둔다.
+- **상태.** 해결
+
+## I-11. `failed` 실행을 다시 돌릴 때 활성 실행 유일 색인과 부딪힐 수 있음
+
+- **이슈.** A-01 검증에서 나온 메모. 활성 실행 유일 색인에서 `failed`는 활성이 아니다. `failed` 실행을 `:retry`로 `running`으로 되돌리는 사이 같은 사업·방식·기간에 새 실행이 접수돼 있으면 유일 위반이 난다.
+- **검토.** 04 설계대로 구현된 동작이다. 재시도 API에서 처리해야 한다.
+- **해결·개선.** F-03(실행 API) 지시서에 "재시도 전에 활성 실행이 있으면 409 `RUN_ALREADY_ACTIVE`와 그 실행 ID를 돌려준다"를 넣는다.
+- **판단 근거.** 색인은 그대로 두는 편이 낫다. 같은 범위에 활성 실행이 둘이 되는 것을 DB가 막는 것이 이 색인의 목적이다.
+- **상태.** 열림(F-03)
+
