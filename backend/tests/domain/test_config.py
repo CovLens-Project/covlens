@@ -1,0 +1,225 @@
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+from pydantic import ValidationError
+
+from covlens.domain import config
+from covlens.domain.config import (
+    ConfigError,
+    ProjectConfig,
+    load_clause_types,
+    load_clause_types_from,
+    load_project,
+    load_project_from,
+)
+
+_DOMAIN = Path(config.__file__).parent
+_SECTION_KEYS = {
+    "slots",
+    "slots_version",
+    "required_inputs",
+    "metrics",
+    "formulas",
+    "alert_policy",
+    "factor_tree",
+    "cause_dictionary",
+    "mock_defaults",
+    "clause_patterns",
+}
+_ALWAYS = {
+    "termination_event",
+    "event_of_default",
+    "reporting_obligation",
+    "change_in_law",
+    "cure_period",
+}
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache() -> None:
+    config.clear_caches()
+
+
+def _raw(code: str) -> dict[str, object]:
+    return yaml.safe_load((_DOMAIN / "projects" / f"{code}.yaml").read_text(encoding="utf-8"))
+
+
+def _load_dict(tmp_path: Path, data: dict[str, object]) -> ProjectConfig:
+    path = tmp_path / "p.yaml"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    return load_project_from(path, load_clause_types())
+
+
+@pytest.mark.parametrize("code", ["vl", "at"])
+def test_project_loads_with_all_section_keys(code: str) -> None:
+    raw = _raw(code)
+    assert raw.keys() >= _SECTION_KEYS
+    assert load_project(code).code == code
+
+
+def test_market_indicators_only_for_vl() -> None:
+    assert load_project("vl").market_indicators == ["MID", "SYSTEM_PRICE"]
+    assert "market_indicators" not in _raw("at")
+    assert load_project("at").market_indicators is None
+
+
+def test_clause_types_eleven_plus_not_applicable() -> None:
+    types = load_clause_types()
+    assert len(types.types) == 12
+    assert types.keys[-1] == "not_applicable"
+    assert [t.name_ko for t in types.types][:11] == [
+        "준공 의무",
+        "배당 조건",
+        "송전망 제약",
+        "송전선 가용률",
+        "생산 부족",
+        "계약 가격",
+        "해지 사유",
+        "기한이익상실 사유",
+        "보고 의무·기한",
+        "법 변경 조항",
+        "치유 기간",
+    ]
+    assert types.types[-1].name_ko == "해당 없음"
+
+
+def test_always_extract_is_exactly_the_five() -> None:
+    assert set(load_clause_types().always_extract) == _ALWAYS
+
+
+def test_alert_policy_values_follow_d23() -> None:
+    vl = load_project("vl").alert_policy
+    assert (vl.mock, vl.margin_pct_of_mpa, vl.material_deviation_pct) == (True, 5, 10)
+    at = load_project("at").alert_policy
+    assert at.margin_pct_of_mpa is None
+    assert at.material_deviation_pct is None
+
+
+def test_slots_use_known_clause_types() -> None:
+    known = set(load_clause_types().keys)
+    for code in ("vl", "at"):
+        assert all(s.clause_type in known for s in load_project(code).slots)
+
+
+@pytest.mark.parametrize("code", ["vl", "at"])
+def test_mock_defaults_all_marked_mock(code: str) -> None:
+    items = _raw(code)["mock_defaults"]
+    assert items
+    assert all(item["mock"] is True for item in items)  # type: ignore[index]
+
+
+def test_mock_default_cells_match_case_fixtures() -> None:
+    cells = {d.cell: d.value for p in ("vl", "at") for d in load_project(p).mock_defaults}
+    assert cells["Assumptions!C8"] == "0.95"
+    assert cells["Assumptions!C6"] == "2019-06-30"
+
+
+def test_mock_default_without_mock_flag_is_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["mock_defaults"][0]["mock"] = False  # type: ignore[index]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_unknown_key_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["surprise"] = 1
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_missing_key_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    del data["formulas"]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_unknown_clause_type_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["slots"][0]["clause_type"] = "nonsense"  # type: ignore[index]
+    with pytest.raises(ConfigError):
+        _load_dict(tmp_path, data)
+
+
+def test_formula_prefix_mismatch_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["formulas"]["availability_mwh"] = "at.availability"  # type: ignore[index]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_malformed_formula_id_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["formulas"]["availability_mwh"] = "availability"  # type: ignore[index]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_unknown_role_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["required_inputs"] = {"availability": ["license", "spreadsheet"]}
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_bad_regex_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["clause_patterns"][0]["regex"] = "(unclosed"  # type: ignore[index]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_unknown_clause_types_file_key_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "t.yaml"
+    path.write_text("types:\n  - {key: a, name_ko: b, always_extract: false, extra: 1}\n")
+    with pytest.raises(ValidationError):
+        load_clause_types_from(path)
+
+
+def test_unknown_project_code() -> None:
+    with pytest.raises(ConfigError):
+        load_project("zz")
+
+
+def test_alert_policy_version_changes_only_with_alert_policy(tmp_path: Path) -> None:
+    base = _raw("vl")
+    base_version = _load_dict(tmp_path, base).alert_policy_version
+    assert re.fullmatch(r"[0-9a-f]{12}", base_version)
+
+    other = _raw("vl")
+    other["slots_version"] = 99
+    other["metrics"][0]["unit"] = "percent"  # type: ignore[index]
+    assert _load_dict(tmp_path, other).alert_policy_version == base_version
+
+    changed = _raw("vl")
+    changed["alert_policy"]["margin_pct_of_mpa"] = 6  # type: ignore[index]
+    assert _load_dict(tmp_path, changed).alert_policy_version != base_version
+
+
+def test_alert_policy_versions_differ_between_projects() -> None:
+    assert load_project("vl").alert_policy_version != load_project("at").alert_policy_version
+
+
+def _matches(code: str, text: str) -> bool:
+    return any(p.compiled.fullmatch(text) for p in load_project(code).clause_patterns)
+
+
+@pytest.mark.parametrize("text", ["SC4", "paragraph 18", "Clause 7.1(d)", "Condition 3"])
+def test_vl_clause_patterns_match_english_labels(text: str) -> None:
+    assert _matches("vl", text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["cláusula 10.1(k)", "cláusula10.1(k)", "Cláusula 18", "7.1(d)", "Artículo 5", "Anexo III"],
+)
+def test_at_clause_patterns_match_spanish_labels(text: str) -> None:
+    assert _matches("at", text)
+
+
+def test_clause_patterns_reject_plain_prose() -> None:
+    assert not _matches("vl", "the licensee shall")
+    assert not _matches("at", "el contratista")

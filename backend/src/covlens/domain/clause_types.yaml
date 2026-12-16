@@ -1,0 +1,39 @@
+# Common clause type list (04 §4, 04_AGENT_WORKFLOW 2a). Order follows docs/planning/04_AGENT_WORKFLOW.md.
+# always_extract: the five "always extract" types (03 §4.5, 10_EVALUATION §3). Display labels beyond name_ko live in labels.ko.json.
+types:
+  - key: completion_obligation
+    name_ko: 준공 의무
+    always_extract: false
+  - key: dividend_condition
+    name_ko: 배당 조건
+    always_extract: false
+  - key: grid_constraint
+    name_ko: 송전망 제약
+    always_extract: false
+  - key: interconnector_availability
+    name_ko: 송전선 가용률
+    always_extract: false
+  - key: production_shortfall
+    name_ko: 생산 부족
+    always_extract: false
+  - key: contract_price
+    name_ko: 계약 가격
+    always_extract: false
+  - key: termination_event
+    name_ko: 해지 사유
+    always_extract: true
+  - key: event_of_default
+    name_ko: 기한이익상실 사유
+    always_extract: true
+  - key: reporting_obligation
+    name_ko: 보고 의무·기한
+    always_extract: true
+  - key: change_in_law
+    name_ko: 법 변경 조항
+    always_extract: true
+  - key: cure_period
+    name_ko: 치유 기간
+    always_extract: true
+  - key: not_applicable
+    name_ko: 해당 없음
+    always_extract: false

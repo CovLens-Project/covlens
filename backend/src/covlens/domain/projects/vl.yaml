@@ -1,0 +1,65 @@
+# Viking Link (VL). Keys follow 04 §4. Values are limited to what docs and CASE fixtures support;
+# empty lists mean "no documented basis yet".
+code: vl
+check_item: availability   # CASE-2 check_item
+
+# 04 §4 slots. Version is recorded in the coverage report (03 §4.5).
+slots_version: 1
+slots:
+  - slot_key: availability_target
+    clause_type: interconnector_availability   # CASE-2 licence_parameters: Ofgem SC4, availability target 93.4%
+    query: interconnector availability target and minimum availability target (SC4)
+    expected_metric: availability_pct
+
+# 03 §4.1 / CASE-2 inputs: legal -> license, fin_model -> model, actuals -> actuals.
+# approval is optional: a missing approval only leaves the outage undetermined (CASE-2 OUT-2025-03).
+required_inputs:
+  availability: [license, model, actuals]
+
+metrics:
+  - key: availability_pct
+    name_ko: 가용률
+    unit: ratio                 # CASE-2 fin_model Assumptions!C8 = 0.95
+    label_synonyms: []          # no row-label evidence in docs/fixtures (mock model rows unavailable)
+
+formulas:                       # C-01 registry ids
+  availability_mwh: vl.availability
+  margin_to_min: vl.margin_to_min
+  target_gap: vl.target_gap
+  model_deviation: vl.model_deviation
+
+alert_policy:                   # D-23 (mock policy)
+  mock: true
+  margin_pct_of_mpa: 5
+  material_deviation_pct: 10
+
+factor_tree:                    # 05_MVP_SCENARIO: decompose the gap to the model assumption per outage
+  - metric: availability_pct
+    decompose_by: outage_event
+    residual_threshold_pct: 10  # 04_AGENT_WORKFLOW 05 step 4, 03 §4.7
+
+cause_dictionary: []            # no documented cause entries yet
+
+market_indicators: [MID, SYSTEM_PRICE]   # 04 §4, 03_DATA_PLAN (Elexon only)
+
+mock_defaults:                  # run-scoped only, never long-term memory (03 §4.5, rule 3)
+  - key: model_availability_assumption
+    slot_key: availability_target
+    mock: true
+    cell: Assumptions!C8        # CASE-2 inputs.fin_model, mock
+    value: "0.95"
+    source: CASE-2 inputs.fin_model
+
+clause_patterns:                # 03 §4.2; B-02 splits clauses with these
+  - name: special_condition
+    lang: en
+    regex: '(?i:\bSC\s?\d+[A-Z]?\b)'            # SC4
+  - name: paragraph
+    lang: en
+    regex: '(?i:\bparagraphs?\s+\d+(?:\.\d+)*)'  # paragraph 18
+  - name: clause
+    lang: en
+    regex: '(?i:\bClause\s+\d+(?:\.\d+)*(?:\([a-z]\))?)'  # Clause 7.1(d)
+  - name: condition
+    lang: en
+    regex: '(?i:\bCondition\s+\d+)'              # Condition 3

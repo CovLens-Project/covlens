@@ -1,0 +1,77 @@
+# AT Solar (AT). Keys follow 04 §4. No market_indicators (AT collects no market prices, 04_AGENT_WORKFLOW 2c).
+code: at
+check_item: cod             # CASE-3 check_item COD
+
+slots_version: 1
+slots:
+  - slot_key: cod_obligation
+    clause_type: completion_obligation          # CASE-3 clause_checks 7.1(a)
+    query: fecha de operación comercial COD cláusula 7.1
+    expected_metric: contract_cod
+  - slot_key: cod_termination_right
+    clause_type: termination_event              # CASE-3 7.1(e): termination request after 12 months
+    query: derecho de terminación retraso COD doce meses cláusula 7.1(e)
+    expected_metric: termination_right_date
+  - slot_key: cod_change_limit
+    clause_type: completion_obligation          # CASE-3 7.1(f): COD change limited to cláusula 18 causes, max 3 years
+    query: modificación de la fecha COD cláusula 18 tres años cláusula 7.1(f)
+    expected_metric: cod_change_limit
+
+# 03 §4.4: contract COD from signed_terms, actual COD from the commissioning confirmation (actuals).
+required_inputs:
+  cod: [contract, signed_terms, model, actuals]
+
+metrics:
+  - key: contract_cod
+    name_ko: 계약 COD
+    unit: date
+    label_synonyms: []
+  - key: planned_cod
+    name_ko: 모델 예정 COD
+    unit: date                  # CASE-3 fin_model Assumptions!C6 = 2019-06-30
+    label_synonyms: []
+  - key: actual_cod
+    name_ko: 실제 COD
+    unit: date
+    label_synonyms: []
+
+formulas:                       # ids fixed by C-02
+  cod_delay_days: at.cod_delay_days
+  termination_right_date: at.termination_right_date
+  cod_change_limit: at.cod_change_limit
+
+alert_policy:                   # D-23: date comparison, no margin or deviation thresholds
+  mock: false
+  margin_pct_of_mpa: null
+  material_deviation_pct: null
+
+factor_tree: []                 # no documented decomposition for COD delay
+cause_dictionary: []            # no documented cause entries yet
+
+mock_defaults:
+  - key: model_planned_cod
+    slot_key: cod_obligation
+    mock: true
+    cell: Assumptions!C6        # CASE-3 inputs.fin_model, mock
+    value: "2019-06-30"
+    source: CASE-3 inputs.fin_model
+  - key: signed_contract_cod
+    slot_key: cod_obligation
+    mock: true
+    cell: null
+    value: "2019-06-30"         # CASE-3 expected.contract_cod, from MOCK_at_signed_ppa_terms.json
+    source: CASE-3 expected.contract_cod
+
+clause_patterns:
+  - name: clausula
+    lang: es
+    regex: '(?i:cl[aá]usula\s*\d+(?:\.\d+)*(?:\([a-z]\))?)'  # cláusula 10.1(k), cláusula10.1(k)
+  - name: subclause
+    lang: es
+    regex: '\b\d+\.\d+(?:\([a-z]\))?'          # 7.1(d)
+  - name: articulo
+    lang: es
+    regex: '(?i:art[ií]culo\s+\d+)'            # Artículo 5
+  - name: anexo
+    lang: es
+    regex: '(?i:anexo\s+[IVXL]+)'              # Anexo III
