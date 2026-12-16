@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     embedder: Literal["fake", "bge-m3"] = "fake"
     bge_m3_path: str | None = None
     worker_concurrency: int = 2
+    worker_poll_interval_seconds: float = 1.0
+    worker_stale_lock_seconds: int = 900
+    worker_reclaim_interval_seconds: float = 60.0
+    worker_shutdown_grace_seconds: float = 30.0
 
     @model_validator(mode="after")
     def _check_required(self) -> "Settings":
