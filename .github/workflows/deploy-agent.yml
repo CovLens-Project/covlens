@@ -31,4 +31,4 @@ jobs:
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
       - name: Migrate and restart on EC2 (SSM Run Command)
-        run: echo "TODO(H-03): aws ssm send-command ... migrate, then docker compose up -d"
+        run: echo 'TODO H-03 - aws ssm send-command to migrate, then docker compose up -d'
