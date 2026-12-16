@@ -62,7 +62,15 @@ STAGE = 2
 MODEL_METRIC = "availability_pct"
 _PERCENT_UNITS = {"%", "pct", "percent"}
 
-__all__ = ["run", "run_outage_treatment"]
+__all__ = [
+    "calc_row",
+    "check_context",
+    "read_availability_facts",
+    "read_cod_facts",
+    "rule_spec",
+    "run",
+    "run_outage_treatment",
+]
 
 
 @dataclass
@@ -95,7 +103,7 @@ def run_outage_treatment(case: dict[str, Any], outage_id: str) -> OutageTreatmen
 # --- reading inputs --------------------------------------------------------------------------
 
 
-def _spec(row: RuleVersion) -> RuleSpec:
+def rule_spec(row: RuleVersion) -> RuleSpec:
     threshold = row.threshold if isinstance(row.threshold, dict) else {}
     return RuleSpec(
         rule_id=str(row.id),
@@ -128,7 +136,7 @@ async def _has_actuals(session: AsyncSession, run_id: uuid.UUID, input_set: uuid
     return bool(await run_input_versions(session, run_id, input_set, [ACTUALS_ROLE]))
 
 
-async def _availability(
+async def read_availability_facts(
     session: AsyncSession,
     *,
     group: RuleGroup,
@@ -174,7 +182,7 @@ async def _availability(
     return facts, summary, cell
 
 
-async def _cod(
+async def read_cod_facts(
     session: AsyncSession,
     *,
     group: RuleGroup,
@@ -284,7 +292,7 @@ def _primary_number(result: CalcResult) -> float:
     return float(value)
 
 
-def _calc_row(finding_id: uuid.UUID, record: CalcResult) -> CalcRecord:
+def calc_row(finding_id: uuid.UUID, record: CalcResult) -> CalcRecord:
     numeric: list[dict[str, Any]] = []
     for name, raw in record.inputs.items():
         if raw is None or isinstance(raw, bool | list | dict):
@@ -350,7 +358,7 @@ async def _store(
             )
             await session.execute(delete(CalcRecord).where(CalcRecord.finding_id == finding.id))
         for record in a.calcs.values():
-            session.add(_calc_row(finding.id, record))
+            session.add(calc_row(finding.id, record))
         ids.append(finding.id)
     for old in existing.values():  # items that no longer exist in this round
         await session.execute(
@@ -376,7 +384,7 @@ def _item_keys(groups: list[RuleGroup]) -> dict[int, str]:
     return keys
 
 
-def _context(config: ProjectConfig, state: RunState) -> CheckContext:
+def check_context(config: ProjectConfig, state: RunState) -> CheckContext:
     policy = config.alert_policy
     return CheckContext(
         as_of=dt.date.fromisoformat(state["reference_date"]),
@@ -404,7 +412,7 @@ async def run(state: RunState) -> dict[str, Any]:
         if project is None:
             raise LookupError(f"project {state['project_id']} not found")
         config = load_project(project.config_key)
-        ctx = _context(config, state)
+        ctx = check_context(config, state)
         rule_ids = [uuid.UUID(i) for i in state.get("rule_version_ids") or []]
         rows = (
             list(await session.scalars(select(RuleVersion).where(RuleVersion.id.in_(rule_ids))))
@@ -414,7 +422,7 @@ async def run(state: RunState) -> dict[str, Any]:
         by_spec_id = {str(r.id): r for r in rows}
         # Stable order: the slot order of the rule list in the state.
         order = {str(i): n for n, i in enumerate(rule_ids)}
-        specs = sorted((_spec(r) for r in rows), key=lambda s: order[s.rule_id])
+        specs = sorted((rule_spec(r) for r in rows), key=lambda s: order[s.rule_id])
 
         items: list[Item] = []
         excluded: list[dict[str, Any]] = []
@@ -433,7 +441,7 @@ async def run(state: RunState) -> dict[str, Any]:
             item = Item(keys[i], lead, assess_unusable(lead, ctx))
             ids = (run_id, input_set)
             if group.family == "vl.margin_to_min":
-                facts, summary, cell = await _availability(
+                facts, summary, cell = await read_availability_facts(
                     session, group=group, project=project, config=config, ids=ids,
                     period=period, model_failed=model_failed, actuals_failed=actuals_failed,
                 )  # fmt: skip
@@ -452,7 +460,7 @@ async def run(state: RunState) -> dict[str, Any]:
                         for oid in summary.notice_only_outage_ids
                     ]  # fmt: skip
             elif group.family == "at.cod_delay_days":
-                cod = await _cod(
+                cod = await read_cod_facts(
                     session, group=group, input_set=input_set, period=period,
                     actuals_failed=actuals_failed,
                 )  # fmt: skip
