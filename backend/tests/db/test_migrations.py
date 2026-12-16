@@ -14,7 +14,7 @@ EXPECTED_TABLES = {
     "clause_chunks", "clause_refs", "clause_labels", "model_cells", "cell_mappings",
     "actual_series", "outage_events",
     "runs", "run_inputs", "run_input_exclusions", "run_steps", "jobs", "market_snapshots",
-    "rule_versions", "approvals", "coverage_reports",
+    "rule_versions", "approvals", "coverage_reports", "missing_type_approvals",
     "findings", "calc_records", "explanations", "hypotheses", "questions",
     "interpretation_results",
     "review_requests", "review_decisions", "checklist_items", "report_drafts",

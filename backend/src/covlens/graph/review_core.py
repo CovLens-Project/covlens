@@ -27,6 +27,7 @@ class ReviewFacts(BaseModel):
 
     unapproved_rules: int = Field(ge=0)  # new rules this run used, not in long-term memory
     proposed_mappings: int = Field(ge=0)
+    pending_missing_types: int = Field(default=0, ge=0)  # always-extract types nobody confirmed
     non_normal_findings: int = Field(ge=0)
     human_check_findings: int = Field(ge=0)
     auto_publish: bool
@@ -39,7 +40,9 @@ def needs_review(facts: ReviewFacts) -> tuple[bool, list[ReviewReason]]:
         reason
         for hit, reason in (
             (
-                facts.unapproved_rules > 0 or facts.proposed_mappings > 0,
+                facts.unapproved_rules > 0
+                or facts.proposed_mappings > 0
+                or facts.pending_missing_types > 0,
                 ReviewReason.PENDING_APPROVAL,
             ),
             (facts.non_normal_findings > 0, ReviewReason.NON_NORMAL_VERDICT),
@@ -55,7 +58,9 @@ def route_for(decisions: Iterable[tuple[DecisionAction, ReviewRequestKind | None
     """Priority `reject_run` > `supplement` > `revise_rules` > `approve` (03 §2.3).
 
     Approving a reading changes the rule, so it recalculates (`revise_rules`); choosing a
-    version re-fixes the inputs (`supplement`). Rejecting a rule or mapping is still `approve`.
+    version re-fixes the inputs (`supplement`). Rejecting a rule is still `approve`, but
+    rejecting a mapping recalculates: the items that used its value become undeterminable
+    (D-43 (1)).
     """
     routes: set[ResumeRoute] = set()
     for action, kind in decisions:
@@ -65,8 +70,10 @@ def route_for(decisions: Iterable[tuple[DecisionAction, ReviewRequestKind | None
             action == DecisionAction.APPROVE and kind == ReviewRequestKind.VERSION_CONFLICT
         ):
             routes.add(ResumeRoute.SUPPLEMENT)
-        elif action == DecisionAction.REVISE or (
-            action == DecisionAction.APPROVE and kind == ReviewRequestKind.INTERPRETATION
+        elif (
+            action == DecisionAction.REVISE
+            or (action == DecisionAction.APPROVE and kind == ReviewRequestKind.INTERPRETATION)
+            or (action == DecisionAction.REJECT and kind == ReviewRequestKind.MAPPING)
         ):
             routes.add(ResumeRoute.REVISE_RULES)
     for route in (ResumeRoute.REJECT_RUN, ResumeRoute.SUPPLEMENT, ResumeRoute.REVISE_RULES):

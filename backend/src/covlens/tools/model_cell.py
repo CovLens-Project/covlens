@@ -1,7 +1,9 @@
 """`get_model_cell(input_set_id, metric) -> CellValue` (03 §5, B-06).
 
-Only approved mappings yield a value. Everything else comes back as an explicit availability
-status so compare can turn it into MISSING_INPUT instead of guessing.
+Approved mappings yield a value. A proposed mapping yields its value too, marked
+`pending_approval`, so the first run can judge on it (D-43 (1)). A rejected mapping and every
+other case come back as an explicit availability status so compare can turn it into
+MISSING_INPUT instead of guessing.
 """
 
 import datetime as dt
@@ -15,9 +17,10 @@ from sqlalchemy.orm import Session
 
 from covlens.db.models.accounts import Project
 from covlens.db.models.documents import CellMapping, Document, DocumentVersion, ModelCell
+from covlens.db.models.review import REQUEST_REJECTED, ReviewRequest
 from covlens.db.models.runs import Run, RunInput
 from covlens.domain.config import load_project
-from covlens.domain.types import DocumentRole
+from covlens.domain.types import DocumentRole, MappingStatus, ReviewRequestKind
 from covlens.ingest.model import UNIT_DATE
 
 APPROVED_STATUSES = ("approved", "run_approved")
@@ -44,6 +47,8 @@ class CellValue(BaseModel):
     version_label: str | None = None
     mapping_status: str | None = None
     definition_note: str | None = None
+    # The value comes from a proposed mapping no one has approved yet.
+    pending_approval: bool = False
 
 
 class UnknownMetricError(ValueError):
@@ -92,15 +97,27 @@ def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> Ce
             metric=metric, availability=CellAvailability.NO_MAPPING,
             document_version_id=version.id, version_label=version.version_label,
         )  # fmt: skip
-    approved = [r for r in rows if r[0].status in APPROVED_STATUSES]
-    if not approved:
+    rejected = set(
+        session.scalars(
+            select(ReviewRequest.target_id).where(
+                ReviewRequest.kind == ReviewRequestKind.MAPPING.value,
+                ReviewRequest.status == REQUEST_REJECTED,
+                ReviewRequest.target_id.in_([r[0].id for r in rows]),
+            )
+        )
+    )
+    # Rows are newest first: the newest approved mapping wins, then the newest proposed one
+    # that nobody rejected.
+    usable = [r for r in rows if r[0].id not in rejected]
+    approved = [r for r in usable if r[0].status in APPROVED_STATUSES]
+    proposed = [r for r in usable if r[0].status == MappingStatus.PROPOSED.value]
+    if not approved and not proposed:
         return CellValue(
             metric=metric, availability=CellAvailability.NOT_APPROVED,
             document_version_id=version.id, version_label=version.version_label,
             mapping_status=rows[0][0].status,
         )  # fmt: skip
-    # Rows are newest first: the newest approved mapping wins.
-    mapping, cell = approved[0]
+    mapping, cell = (approved or proposed)[0]
 
     value: Decimal | dt.date | None = None
     availability = CellAvailability.OK
@@ -115,4 +132,5 @@ def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> Ce
         sheet=cell.sheet, cell=cell.cell, document_version_id=version.id,
         version_label=version.version_label, mapping_status=mapping.status,
         definition_note=mapping.definition_note,
+        pending_approval=not approved,
     )  # fmt: skip

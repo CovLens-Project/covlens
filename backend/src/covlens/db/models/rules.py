@@ -54,6 +54,24 @@ class Approval(IdMixin, Base):
     revoked_reason: Mapped[str | None]
 
 
+class MissingTypeApproval(IdMixin, Base):
+    """A reviewer confirmed that these contract and licence versions have no clause of the type.
+
+    Long-term memory like an approved rule (D-32, D-43 (4)): the same document versions are not
+    asked again; a different set is.
+    """
+
+    __tablename__ = "missing_type_approvals"
+
+    project_id: Mapped[uuid.UUID] = fk("projects", index=True)
+    clause_type: Mapped[str]
+    document_set_hash: Mapped[str]
+    approved_by: Mapped[uuid.UUID] = fk("users")
+    run_id: Mapped[uuid.UUID | None] = fk("runs", nullable=True)
+    approved_at: Mapped[dt.datetime]
+    revoked_reason: Mapped[str | None]
+
+
 class CoverageReport(IdMixin, Base):
     __tablename__ = "coverage_reports"
 

@@ -1,10 +1,6 @@
 """Rules approved in one run are reused by the next without a model call (D-32), and a run
 that needs no person goes from intake to publication on its own (03 §2.2, AC-10)."""
 
-import pytest
-
-from covlens.domain.config import ClauseTypes, load_clause_types
-
 from . import mockdocs as m
 from .harness import Pipe
 from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl
@@ -55,21 +51,13 @@ async def test_next_period_reuses_the_approved_rule_without_a_model_call(
     assert pipe.status(second) == "waiting_review"
 
 
-@pytest.fixture
-def no_always_extract(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A project config with no always-extract clause type. See test_gaps.py: with the real
-    list five empty slots make five undeterminable findings in every run, so no run can be
-    "all normal"."""
-    real = load_clause_types()
-    plain = ClauseTypes(types=[t.model_copy(update={"always_extract": False}) for t in real.types])
-    monkeypatch.setattr("covlens.graph.nodes.resolve_rules.load_clause_types", lambda: plain)
-
-
 async def test_a_second_all_normal_run_publishes_by_itself(
-    pipe: Pipe, backend: ScriptedBackend, no_always_extract: None
+    pipe: Pipe, backend: ScriptedBackend
 ) -> None:
     """MOCK variant of CASE-2 (only OUT-2025-01): the first run is reviewed because its rule is
-    new; the second finds the approved rule, a normal verdict, and the project's auto publish."""
+    new; the second finds the approved rule, a normal verdict, and the project's auto publish.
+    The real always-extract types are in play: the reviewer confirmed that the documents have no
+    such clause (D-43 (4)), so the second run does not ask again."""
     variant = m.load_case("mock_variant_case2_all_normal.json")["expected"]
     script_vl(backend)
     project = pipe.make_project("VL", config_key="vl", capacity=(1400, "MW"), auto_publish=True)

@@ -177,6 +177,7 @@ async def read_availability_facts(
         hours_in_relevant_year=hours,
         outages=list(summary.outages) if summary else [],
         model_ratio=ratio,
+        model_pending=cell is not None and cell.pending_approval,
         missing_inputs=missing,
     )
     return facts, summary, cell
@@ -373,6 +374,10 @@ async def _store(
 # --- the node --------------------------------------------------------------------------------
 
 
+def _absent_type(slot: dict[str, Any]) -> bool:
+    return bool(slot.get("synthetic")) and slot.get("reason") == "no_evidence"
+
+
 def _item_keys(groups: list[RuleGroup]) -> dict[int, str]:
     seen: dict[str, int] = {}
     keys: dict[int, str] = {}
@@ -469,7 +474,9 @@ async def run(state: RunState) -> dict[str, Any]:
                 item.evidence.extend(await _clause_evidence(session, rule.evidence_ids))
             items.append(item)
 
-        # Slots the coverage report found no rule for are undeterminable items (03 §4.5).
+        # Slots the coverage report found no rule for are undeterminable items (03 §4.5), except
+        # a type that was extracted only because it always is and was not found: that is a
+        # coverage matter (the report and a `missing_type` request), not a finding (D-43 (4)).
         report = await session.scalar(
             select(CoverageReport)
             .where(CoverageReport.run_id == run_id, CoverageReport.input_set_id == input_set)
@@ -478,7 +485,7 @@ async def run(state: RunState) -> dict[str, Any]:
         slot_status: dict[str, str | None] = {}
         for entry in (report.by_type if report else {}).values():
             for slot in entry["slots"]:
-                if not slot["rule_version_id"]:
+                if not slot["rule_version_id"] and not _absent_type(slot):
                     slot_status[slot["slot_key"]] = slot.get("reason")
         for slot_key in slot_status:
             items.append(Item(f"slot:{slot_key}", None, assess_missing_slot(ctx)))

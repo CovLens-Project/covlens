@@ -164,15 +164,43 @@ def test_run_approved_mapping_is_accepted(session: Session) -> None:
     assert got.mapping_status == "run_approved"
 
 
-def test_proposed_mapping_gives_no_value(session: Session) -> None:
+def test_proposed_mapping_gives_its_value_marked_pending(session: Session) -> None:
+    """D-43 (1): the first run judges on the proposal and says so."""
     input_set, vid = setup_run(session, "VL")
     assert vid is not None
     map_cell(session, "VL", "availability_pct", vid, "C8")
     got = get_model_cell(session, input_set, "availability_pct")
+    assert got.availability is CellAvailability.OK
+    assert got.value == Decimal("0.95")
+    assert got.mapping_status == "proposed"
+    assert got.pending_approval is True
+    assert got.version_label == "v1"
+
+
+def test_approved_mapping_is_not_pending(session: Session) -> None:
+    input_set, vid = setup_run(session, "VL")
+    assert vid is not None
+    map_cell(session, "VL", "availability_pct", vid, "C8").status = "approved"
+    session.flush()
+    assert get_model_cell(session, input_set, "availability_pct").pending_approval is False
+
+
+def test_rejected_mapping_gives_no_value(session: Session) -> None:
+    """Only a rejected (or withdrawn) mapping stays `not_approved` (D-43 (1))."""
+    input_set, vid = setup_run(session, "VL")
+    assert vid is not None
+    mapping = map_cell(session, "VL", "availability_pct", vid, "C8")
+    session.execute(
+        text("INSERT INTO review_requests (run_id, input_set_id, kind, target_id, why, status) "
+             "SELECT run_id, :i, 'mapping', :m, 'pending_approval', 'rejected' FROM run_inputs "
+             "WHERE input_set_id = :i LIMIT 1"),
+        {"i": input_set, "m": mapping.id},
+    )  # fmt: skip
+    got = get_model_cell(session, input_set, "availability_pct")
     assert got.availability is CellAvailability.NOT_APPROVED
     assert got.value is None
     assert got.mapping_status == "proposed"
-    assert got.version_label == "v1"
+    assert got.pending_approval is False
 
 
 def test_missing_mapping_and_missing_model(session: Session) -> None:

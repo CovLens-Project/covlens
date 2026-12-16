@@ -111,6 +111,21 @@ async def proposed_mappings(
     )
 
 
+async def pending_missing_types(
+    session: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID
+) -> list[ReviewRequest]:
+    """Always-extract types no document had and nobody confirmed (D-43 (4))."""
+    rows = await session.scalars(
+        select(ReviewRequest).where(
+            ReviewRequest.run_id == run_id,
+            ReviewRequest.input_set_id == input_set_id,
+            ReviewRequest.kind == ReviewRequestKind.MISSING_TYPE.value,
+            ReviewRequest.status == REQUEST_PENDING,
+        )
+    )
+    return list(rows)
+
+
 async def read_facts(
     session: AsyncSession, *, run_id: uuid.UUID, input_set_id: uuid.UUID, rule_ids: list[uuid.UUID]
 ) -> ReviewFacts:
@@ -129,6 +144,7 @@ async def read_facts(
     return ReviewFacts(
         unapproved_rules=len(await unapproved_rules(session, rule_ids)),
         proposed_mappings=len(await proposed_mappings(session, run_id, input_set_id)),
+        pending_missing_types=len(await pending_missing_types(session, run_id, input_set_id)),
         non_normal_findings=sum(1 for verdict, _ in findings if verdict != Verdict.NORMAL.value),
         human_check_findings=sum(1 for _, flags in findings if Flag.HUMAN_CHECK.value in flags),
         auto_publish=project.auto_publish,
