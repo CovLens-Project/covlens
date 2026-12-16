@@ -119,6 +119,10 @@ make up          # 로컬 postgres + minio + api + worker
 
 `track:A`~`track:I`(07 문서 트랙), `blocked`, `needs-decision`(설계 판단 필요), `demo`(시연 장면에 영향). PR 병합용: `verified`(Verifier 통과, 자동 병합 시작), `needs-human`(사람이 병합), `hold`(자동 병합 멈춤).
 
+## 세션 인계
+
+작업은 여러 세션에 걸친다. 현재 상태와 다음 할 일은 `docs/work/HANDOFF.md`에 있고, 세션이 시작되거나 요약된 직후 훅(`.claude/settings.json`의 `SessionStart`)이 그 내용을 보여 준다. 이어받을 때는 `/resume`, 넘길 때는 `/handoff`(묶음이 끝날 때마다, 세션을 끝내기 전). HANDOFF는 쓴 시점의 사진이므로 이어받으면 git·PR 상태와 먼저 대조한다.
+
 ## 오케스트레이션
 
 Orchestrator(Opus · High) · Implementer(Sonnet · Medium) · Verifier(Sonnet · Medium) 구성이다. Orchestrator 절차와 지시서 양식은 `/orchestrate` skill(`.claude/skills/orchestrate/`), 역할 정의는 `.claude/agents/`. Orchestrator는 메인 세션(Opus · High)에서 사람이 `/orchestrate <작업ID>`로 시작한다. Implementer·Verifier는 이 파일과 맡은 폴더의 CLAUDE.md만 따르면 된다.

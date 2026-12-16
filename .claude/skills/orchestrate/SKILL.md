@@ -91,3 +91,5 @@ Orchestrator ──지시서──▶ Implementer ──구현·테스트·커�
 ## 끝낼 때 보고
 
 작업마다 한 줄씩: ID, 최종 상태, 브랜치·PR, 남은 문제나 사람에게 묻는 것.
+
+보고 직전에 `/handoff`로 `docs/work/HANDOFF.md`를 갱신한다. 대화가 길어져 요약이 가까울 때도 먼저 `/handoff`를 한다. 새 세션은 `/resume`으로 이어받는다.

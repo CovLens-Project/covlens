@@ -10,5 +10,18 @@
       "Bash(git reset --hard:*)",
       "Bash(rm -rf:*)"
     ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/docs/work/HANDOFF.md\"; if [ -f \"$f\" ]; then echo '[CovLens 세션 인계] docs/work/HANDOFF.md 내용입니다. 이어받기는 /resume 절차를 따르세요.'; head -c 12000 \"$f\"; fi"
+          }
+        ]
+      }
+    ]
   }
 }
