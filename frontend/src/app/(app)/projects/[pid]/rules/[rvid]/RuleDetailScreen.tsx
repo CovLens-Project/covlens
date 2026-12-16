@@ -155,7 +155,7 @@ function Approvals({ rule }: { rule: RuleVersionDetail }) {
 }
 
 function StatusNote({ status }: { status: RuleVersionDetail["status"] }) {
-  const key = { reused: "reused_note", pending_approval: "pending_note", needs_human: "needs_human_note", run_approved: "run_approved_note", human_revised: null }[status];
+  const key = { reused: "reused_note", pending_approval: "pending_note", needs_human: "needs_human_note", run_approved: "run_approved_note", human_revised: null, rejected: null }[status];
   return key ? <p role="note">{r(key)}</p> : null;
 }
 

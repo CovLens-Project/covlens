@@ -16,7 +16,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models import Approval, ReviewDecision, ReviewRequest, RuleVersion
-from covlens.domain.types import ApprovalScope, DecisionAction
+from covlens.domain.types import ApprovalScope, DecisionAction, RuleStatus
 
 BASIS_CHANGED = "basis_changed"
 _RULE = "rule"
@@ -45,6 +45,8 @@ def _active_approvals(
             Approval.scope == ApprovalScope.LONG_TERM.value,
             Approval.revoked_reason.is_(None),
             RuleVersion.project_id == project_id,
+            # A rejected rule is never offered again, whatever approval row it may carry.
+            RuleVersion.status != RuleStatus.REJECTED.value,
         )
     )
     if slot_key is not None:

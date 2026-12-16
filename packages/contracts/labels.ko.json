@@ -35,7 +35,8 @@
     "pending_approval": "승인 대기",
     "needs_human": "사람 확인",
     "run_approved": "이번 실행만 승인",
-    "human_revised": "검토자 수정"
+    "human_revised": "검토자 수정",
+    "rejected": "반려"
   },
   "approval_scope": {
     "long_term": "장기 승인"
@@ -124,6 +125,7 @@
     "MISSING_INPUT": "필수 자료 결측",
     "NO_FORMULA": "산식 없음",
     "NO_CRITERION": "판정 기준 없음",
+    "RULE_REJECTED": "규칙이 반려되어 판단 기준이 없습니다.",
     "VERSION_CONFLICT": "유효판 충돌",
     "DEFINITION_MISMATCH": "정의·단위·기간 불일치",
     "INTERPRETATION_UNRESOLVED": "해석 미확정",

@@ -117,6 +117,21 @@ async def test_get_without_approval_returns_none(
         assert await rules_memory.get(s, world["project"], SLOT, {"h1"}) is None
 
 
+async def test_rejected_rule_is_never_reused_or_counted(
+    sessions: async_sessionmaker[AsyncSession], world: dict[str, uuid.UUID]
+) -> None:
+    async with sessions() as s:
+        rejected_id = await add_rule(s, world, ["h1"])  # no approval: the normal case
+        (await s.get(RuleVersion, rejected_id)).status = "rejected"  # type: ignore[union-attr]
+        assert await rules_memory.get(s, world["project"], SLOT, {"h1"}) is None
+        # Even a stray approval row cannot bring a rejected rule back.
+        await rules_memory.approve_rule(
+            s, rejected_id, world["user"], run_id=world["run"], approved_at=NOW
+        )
+        assert await rules_memory.get(s, world["project"], SLOT, {"h1"}) is None
+        assert await rules_memory.count(s, world["project"]) == 0
+
+
 async def test_get_revokes_with_basis_changed_when_a_hash_differs(
     sessions: async_sessionmaker[AsyncSession], world: dict[str, uuid.UUID]
 ) -> None:
