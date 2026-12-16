@@ -70,14 +70,26 @@ def _feedback(errors: Sequence[RuleError]) -> list[RuleValidationError]:
     ]
 
 
+def slot_metrics(config: ProjectConfig) -> list[MetricInfo]:
+    """Metrics a slot expects that the metric list does not name (at.yaml: termination_right_date,
+    cod_change_limit). A rule may use them, but they are not model cells, so they stay out of
+    `config.metrics`, which drives the mapping of model rows (03 §4.3)."""
+    named = {m.key for m in config.metrics}
+    found: dict[str, MetricInfo] = {}
+    for slot in config.slots:
+        key = slot.expected_metric
+        if key and key not in named and key not in found:
+            found[key] = MetricInfo(key, key, "")
+    return list(found.values())
+
+
 def check_draft(
     draft: RuleDraft, texts: dict[str, str], config: ProjectConfig
 ) -> list[RuleValidationError]:
     """Code validation (`domain.rule_checks`) plus the metric keys of the project config."""
     errors = _feedback(validate_rule(draft, texts))
-    metric_errors = validate_rule_draft(
-        draft, texts, set(config.formulas.values()), [m.key for m in config.metrics]
-    )
+    metric_keys = [m.key for m in config.metrics] + [m.key for m in slot_metrics(config)]
+    metric_errors = validate_rule_draft(draft, texts, set(config.formulas.values()), metric_keys)
     return errors + [e for e in metric_errors if e.code in _METRIC_CODES]
 
 
@@ -97,7 +109,8 @@ class Extractor:
 
     @property
     def _metrics(self) -> list[MetricInfo]:
-        return [MetricInfo(m.key, m.name_ko, m.unit) for m in self.config.metrics]
+        named = [MetricInfo(m.key, m.name_ko, m.unit) for m in self.config.metrics]
+        return named + slot_metrics(self.config)
 
     @property
     def _formulas(self) -> Collection[str]:
