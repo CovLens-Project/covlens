@@ -73,16 +73,66 @@ async def _issues(state: RunState) -> list[DraftIssueOut]:
         return await draft_issues(session, state)
 
 
+async def _already_blocked(state: RunState) -> bool:
+    """True when this node already stopped this draft once, so this execution is a resume.
+
+    The node body runs again from the top on resume; the stop is recorded before the first
+    interrupt, so the audit row is the only thing that survives to tell the two apart.
+    """
+    async with get_sessions()() as session:
+        rows = await session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.run_id == uuid.UUID(state["run_id"]),
+                AuditEvent.event == "auto_publish_blocked",
+            )
+        )
+        return any((row.data or {}).get("draft_id") == state["draft_id"] for row in rows)
+
+
+async def _consumed(state: RunState) -> set[str]:
+    async with get_sessions()() as session:
+        rows = await session.scalars(
+            select(AuditEvent.target).where(
+                AuditEvent.run_id == uuid.UUID(state["run_id"]),
+                AuditEvent.event == "publish_resume_consumed",
+            )
+        )
+        return {t for t in rows if t is not None}
+
+
+async def _mark_consumed(state: RunState, key: str) -> None:
+    async with get_sessions()() as session, session.begin():
+        session.add(
+            AuditEvent(
+                run_id=uuid.UUID(state["run_id"]), actor=ACTOR,
+                event="publish_resume_consumed", target=key,
+                data={"draft_id": state["draft_id"]},
+            )
+        )  # fmt: skip
+
+
 async def run(state: RunState) -> dict[str, Any]:
     review = state.get("review")
-    if review is None:
-        # review_gate found nothing to review: auto publish, if the draft is clean.
+    # review_gate found nothing to review: auto publish, if the draft is clean. A stop that
+    # already happened must consume its resume value, or a draft a person fixed would look clean
+    # here and be recorded as "auto" (05 §2.6).
+    if review is None and not await _already_blocked(state):
         issues = await _issues(state)
         if not issues:
             return {}
         await _note_once(state, "auto_publish_blocked", issues)
+    # LangGraph replays every earlier resume value to the same interrupt call when the node runs
+    # again, so the first replayed value would win. Only a value not seen before is decided on:
+    # the consumed count is kept in the audit log, the one thing that outlives a node re-run.
+    consumed = await _consumed(state)
+    turn = 0
     while True:
         value = interrupt({"draft_id": state.get("draft_id")})
+        key = f"{state.get('draft_id')}:{turn}"
+        turn += 1
+        if key in consumed:
+            continue
+        await _mark_consumed(state, key)
         payload = ResumePayload.model_validate(value)
         if payload.route != "publish":
             raise ValueError("publish_gate resumes only with route 'publish'")

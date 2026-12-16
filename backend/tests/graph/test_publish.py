@@ -32,7 +32,7 @@ from covlens.graph.draft_core import DraftBasis, ItemBasis, issues_of
 from covlens.graph.nodes import NodeFn, draft, publish
 from covlens.graph.nodes.publish_gate import DraftNotPublishable
 from covlens.graph.publish_bundle import bundle_key
-from covlens.graph.state import RunState
+from covlens.graph.state import ResumePayload, RunState
 from covlens.llm.calllog import InMemoryCallLog
 from covlens.llm.errors import LlmFailed
 from covlens.llm.explain import EvidenceRef, Fact, FindingSummary
@@ -569,6 +569,50 @@ async def test_auto_publish_with_a_problem_in_the_draft_waits_for_a_person(
         assert (await run_status(sessions, case))[0] == "waiting_publish"
     assert await publications_of(sessions, case) == []
     assert len(await events(sessions, case, "auto_publish_blocked")) == 1
+
+
+async def test_auto_publish_stopped_by_a_problem_is_published_by_the_person_who_resumed(
+    migrated_engine: Engine,
+    new_runner: RunnerFactory,
+    sessions: Sessions,
+    backend: FakeBackend,
+    deps: NodeDeps,
+) -> None:
+    # 05 §2.6: a publish a person made must not be recorded as "auto" after the person fixed
+    # the draft (the node body runs again on resume and finds no problem left).
+    case = Case(migrated_engine, auto_publish=True)
+    nodes = with_evidence(case, case.nodes({"s1": "reused"}, [Item("a", "s1")], []), sessions)
+    backend.queue("draft_paragraphs", bad_reply(), bad_reply())
+    async with new_runner(node_overrides=nodes, deps=deps) as runner:
+        await runner.start_run(case.run_id)
+        assert await runner.paused_node(case.run_id) == "publish_gate"
+        await edit_sentence(sessions, case, GOOD)
+        await runner.resume_run(case.run_id, payload_for(case, "publish", []))
+    assert (await run_status(sessions, case))[0] == "published"
+    (pub,) = await publications_of(sessions, case)
+    assert pub.published_by == str(case.user)
+
+
+async def test_publish_after_two_resumes_is_recorded_for_the_last_person(
+    migrated_engine: Engine,
+    new_runner: RunnerFactory,
+    sessions: Sessions,
+    backend: FakeBackend,
+    deps: NodeDeps,
+) -> None:
+    case = Case(migrated_engine, auto_publish=True)
+    nodes = with_evidence(case, case.nodes({"s1": "reused"}, [Item("a", "s1")], []), sessions)
+    backend.queue("draft_paragraphs", bad_reply(), bad_reply())
+    async with new_runner(node_overrides=nodes, deps=deps) as runner:
+        await runner.start_run(case.run_id)
+        first = ResumePayload(route="publish", decision_ids=[], reviewer_id=uuid.uuid4())
+        await runner.resume_run(case.run_id, first)  # the draft still has its problem
+        assert await runner.paused_node(case.run_id) == "publish_gate"
+        await edit_sentence(sessions, case, GOOD)
+        await runner.resume_run(case.run_id, payload_for(case, "publish", []))
+    (pub,) = await publications_of(sessions, case)
+    assert pub.published_by == str(case.user) != str(first.reviewer_id)
+    assert len(await events(sessions, case, "published")) == 1
 
 
 async def test_reviewed_run_publishes_once_as_the_reviewer_who_resumed(
