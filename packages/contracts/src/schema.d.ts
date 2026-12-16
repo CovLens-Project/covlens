@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard */
+        get: operations["get_dashboard_v1_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/document-versions/{vid}/clauses": {
         parameters: {
             query?: never;
@@ -543,6 +560,18 @@ export interface components {
          * @enum {string}
          */
         ApprovalScope: "long_term" | "run";
+        /** AssetProfile */
+        AssetProfile: {
+            asset_type: components["schemas"]["AssetType"];
+            capacity: components["schemas"]["Quantity"];
+            country: components["schemas"]["Country"];
+            strategy: components["schemas"]["Strategy"];
+        };
+        /**
+         * AssetType
+         * @enum {string}
+         */
+        AssetType: "subsea_interconnector" | "solar";
         /** AuditEvent */
         AuditEvent: {
             /** Actor */
@@ -617,6 +646,11 @@ export interface components {
             /** Result */
             result: number;
         };
+        /**
+         * CheckReason
+         * @enum {string}
+         */
+        CheckReason: "quarter_close" | "new_diligence" | "document_revision" | "model_change" | "correction";
         /** ChecklistItem */
         ChecklistItem: {
             /** Checked At */
@@ -754,6 +788,52 @@ export interface components {
             model_value?: number | null;
             /** Result */
             result: string;
+        };
+        /**
+         * Country
+         * @description ISO 3166-1 alpha-2 codes of the countries the portfolio holds assets in.
+         * @enum {string}
+         */
+        Country: "GB" | "MX";
+        /** DashboardKpis */
+        DashboardKpis: {
+            /** Assets */
+            assets: number;
+            /** Caution */
+            caution: number;
+            /** Checks Done */
+            checks_done: number;
+            /** Checks Total */
+            checks_total: number;
+            /** Review Pending */
+            review_pending: number;
+            /** Suspected Breach */
+            suspected_breach: number;
+            /** Undeterminable */
+            undeterminable: number;
+        };
+        /** DashboardResponse */
+        DashboardResponse: {
+            kpis: components["schemas"]["DashboardKpis"];
+            /** Period */
+            period?: string | null;
+            /** Periods */
+            periods: components["schemas"]["PeriodOption"][];
+            /** Recent Runs */
+            recent_runs: components["schemas"]["RecentRun"][];
+            /**
+             * Refreshed At
+             * Format: date-time
+             */
+            refreshed_at: string;
+            /** Risky Assets */
+            risky_assets: components["schemas"]["ProjectSummary"][];
+            /** Status Counts */
+            status_counts: {
+                [key: string]: number;
+            };
+            /** Todos */
+            todos: components["schemas"]["TodoItem"][];
         };
         /**
          * DecisionAction
@@ -1145,6 +1225,7 @@ export interface components {
         };
         /** LatestRunBrief */
         LatestRunBrief: {
+            counts?: components["schemas"]["RunCounts"] | null;
             /**
              * Id
              * Format: uuid
@@ -1158,6 +1239,8 @@ export interface components {
              * Format: date
              */
             period_end: string;
+            /** Period Label */
+            period_label?: string | null;
             /**
              * Period Start
              * Format: date
@@ -1344,8 +1427,17 @@ export interface components {
              */
             tz: string;
         };
+        /** PeriodOption */
+        PeriodOption: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** ProjectDetail */
         ProjectDetail: {
+            /** Archived */
+            archived?: boolean | null;
             /** Auto Publish */
             auto_publish: boolean;
             /** Code */
@@ -1359,9 +1451,17 @@ export interface components {
             id: string;
             /** Language */
             language: string;
+            /** Latest Actual Date */
+            latest_actual_date?: string | null;
             latest_run?: components["schemas"]["LatestRunBrief"] | null;
             /** Name */
             name: string;
+            /** Next Test Date */
+            next_test_date?: string | null;
+            profile?: components["schemas"]["AssetProfile"] | null;
+            readiness?: components["schemas"]["Readiness"] | null;
+            /** Review Pending */
+            review_pending?: number | null;
         };
         /** ProjectRef */
         ProjectRef: {
@@ -1374,6 +1474,8 @@ export interface components {
         };
         /** ProjectSummary */
         ProjectSummary: {
+            /** Archived */
+            archived?: boolean | null;
             /** Code */
             code: string;
             /**
@@ -1383,9 +1485,17 @@ export interface components {
             id: string;
             /** Language */
             language: string;
+            /** Latest Actual Date */
+            latest_actual_date?: string | null;
             latest_run?: components["schemas"]["LatestRunBrief"] | null;
             /** Name */
             name: string;
+            /** Next Test Date */
+            next_test_date?: string | null;
+            profile?: components["schemas"]["AssetProfile"] | null;
+            readiness?: components["schemas"]["Readiness"] | null;
+            /** Review Pending */
+            review_pending?: number | null;
         };
         /** Publication */
         Publication: {
@@ -1431,6 +1541,21 @@ export interface components {
             unit: string;
             /** Value */
             value: number;
+        };
+        /**
+         * Readiness
+         * @description Whether an asset has everything a check needs: rules and mappings approved.
+         * @enum {string}
+         */
+        Readiness: "pending" | "ready";
+        /** RecentRun */
+        RecentRun: {
+            /** Period Label */
+            period_label: string;
+            reason: components["schemas"]["CheckReason"];
+            /** Report Version */
+            report_version?: number | null;
+            run: components["schemas"]["RunSummary"];
         };
         /** ReportDraft */
         ReportDraft: {
@@ -1910,6 +2035,42 @@ export interface components {
          * @enum {string}
          */
         StepStatus: "pending" | "running" | "done" | "failed" | "skipped" | "waiting";
+        /**
+         * Strategy
+         * @enum {string}
+         */
+        Strategy: "grid_infra" | "renewables";
+        /** TodoItem */
+        TodoItem: {
+            /** Count */
+            count: number;
+            /** Due */
+            due?: string | null;
+            kind: components["schemas"]["TodoKind"];
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /** Owner */
+            owner?: string | null;
+            project: components["schemas"]["ProjectRef"];
+            /** Report */
+            report?: string | null;
+            task: components["schemas"]["TodoTask"];
+            /** Title */
+            title?: string | null;
+        };
+        /**
+         * TodoKind
+         * @enum {string}
+         */
+        TodoKind: "decision" | "prep";
+        /**
+         * TodoTask
+         * @enum {string}
+         */
+        TodoTask: "follow_up" | "failed_documents" | "mapping_approval" | "rule_extraction" | "rule_approval";
         /** Translation */
         Translation: {
             /** Check Notes */
@@ -2065,6 +2226,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dashboard_v1_dashboard_get: {
+        parameters: {
+            query?: {
+                period?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2658,7 +2877,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Request Entity Too Large */
+            /** @description Content Too Large */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -2667,7 +2886,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3919,7 +4138,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Request Entity Too Large */
+            /** @description Content Too Large */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -3928,7 +4147,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Unprocessable Entity */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
