@@ -45,6 +45,13 @@ KEYWORD_MAX_TOKENS = 32
 # Letters and digits only (Unicode), so no tsquery operator or quote can get through.
 _WORD = re.compile(r"[^\W_]+")
 
+# Hangul counts as a word character for `\b` and `[^\W_]`, so "SC4에서" or "COD를" read as one
+# word. A space between a Latin/digit run and Hangul puts the particle on its own.
+_HANGUL = "\u1100-\u11ff\u3130-\u318f\uac00-\ud7af"
+_LATIN_DIGIT = "0-9A-Za-z\u00c0-\u024f"
+_LATIN_THEN_HANGUL = re.compile(f"([{_LATIN_DIGIT}])([{_HANGUL}])")
+_HANGUL_THEN_LATIN = re.compile(f"([{_HANGUL}])([{_LATIN_DIGIT}])")
+
 SearchMode = Literal["hybrid", "vector", "keyword"]
 
 _CLAUSE_NO_TAIL = r"\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))*"
@@ -100,8 +107,14 @@ class ClauseHit(BaseModel):
     excerpt: str = Field(max_length=EXCERPT_MAX_CHARS)
 
 
+def split_hangul_boundaries(query: str) -> str:
+    """Put a space between Latin/digit characters and Hangul; "." "(" ")" "%" stay as they are."""
+    return _HANGUL_THEN_LATIN.sub(r"\1 \2", _LATIN_THEN_HANGUL.sub(r"\1 \2", query))
+
+
 def extract_clause_numbers(query: str) -> list[str]:
     """Normalized clause numbers written in the query, in order, without repeats."""
+    query = split_hangul_boundaries(query)
     # "SC4 paragraph 18" is one key, SC4.18. Longer matches win over the pieces inside them.
     spans: list[tuple[int, int]] = []
     found: list[tuple[int, str]] = []
@@ -123,7 +136,7 @@ def extract_clause_numbers(query: str) -> list[str]:
 
 def extract_numbers(query: str) -> list[str]:
     """Numbers to look for in clause bodies; clause numbers themselves are left out."""
-    rest = query
+    rest = split_hangul_boundaries(query)
     # A bare "1.400" is both a possible clause number and a number; only unambiguous clause
     # references (keyword, SC, Anexo, or a "(x)" suffix) are removed here.
     for pattern in (*_CLAUSE_NO_PATTERNS[:-1], _BARE_WITH_SUFFIX):  # all but the bare number
@@ -138,7 +151,7 @@ def extract_numbers(query: str) -> list[str]:
 def keyword_tokens(query: str) -> list[str]:
     """Lower-cased, de-duplicated query words for the OR-ed full-text branch (D-33)."""
     out: list[str] = []
-    for word in _WORD.findall(query.lower()):
+    for word in _WORD.findall(split_hangul_boundaries(query).lower()):
         if len(word) >= KEYWORD_MIN_TOKEN_CHARS and word not in out:
             out.append(word)
             if len(out) == KEYWORD_MAX_TOKENS:

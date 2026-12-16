@@ -308,3 +308,17 @@ async def test_keyword_respects_filters(
     hits = await search(sessions, query, f, mode="keyword")
     assert hits
     assert versions(hits) == {corpus.v2}
+
+
+def test_korean_particles_do_not_glue_to_latin_and_digits() -> None:
+    assert extract_clause_numbers("Anexo III가 정한 요율") == ["Anexo III"]
+    assert extract_clause_numbers("SC4에서 정한 보상") == ["SC4"]
+    assert extract_clause_numbers("SC4.18(a)는 무엇인가") == ["SC4.18(a)"]
+    assert extract_clause_numbers("7.1(d)의 요율") == ["7.1(d)"]
+    assert "cod" in keyword_tokens("COD를 넘기면")
+    assert "cod를" not in keyword_tokens("COD를 넘기면")
+
+
+def test_korean_particles_keep_numbers_whole() -> None:
+    assert extract_numbers("가용률 97%에서 1.400을 적용") == ["97%", "1.400"]
+    assert extract_numbers("1,400.5원") == ["1,400.5"]
