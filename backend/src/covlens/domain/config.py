@@ -95,9 +95,21 @@ class MockDefault(_Strict):
 
 
 class ClausePattern(_Strict):
+    """How a clause number is written at the start of a line (03 §4.2, B-02).
+
+    `parent` makes the number relative: "(d)" under a clause "7.1" is "7.1(d)", a paragraph
+    "18." under "SC4" is "SC4.18". It names the patterns whose latest heading is the base.
+    `cue` is what a line needs besides the match to count as a heading:
+      heading    bold, clearly larger, or outdented first line of a block
+      emphasis   bold or clearly larger only (a bare number in running text is not a heading)
+      standalone bold, or the line holds nothing but the number (separate-line numbering)
+    """
+
     name: str
     lang: Literal["en", "es"]
     regex: str
+    parent: list[str] = []
+    cue: Literal["heading", "emphasis", "standalone"] = "heading"
 
     @model_validator(mode="after")
     def _compiles(self) -> Self:
@@ -126,6 +138,15 @@ class ProjectConfig(_Strict):
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None
     mock_defaults: list[MockDefault]
     clause_patterns: list[ClausePattern]
+
+    @model_validator(mode="after")
+    def _clause_parents_exist(self) -> Self:
+        names = {(p.lang, p.name) for p in self.clause_patterns}
+        for pattern in self.clause_patterns:
+            for parent in pattern.parent:
+                if parent == pattern.name or (pattern.lang, parent) not in names:
+                    raise ValueError(f"clause pattern {pattern.name!r}: unknown parent {parent!r}")
+        return self
 
     @model_validator(mode="after")
     def _formula_prefix(self) -> Self:

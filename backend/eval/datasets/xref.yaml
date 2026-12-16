@@ -7,6 +7,7 @@ meta:
     sentence and are left empty when the original wording is not known.
   changelog:
     - {date: 2026-12-16, reason: "E-06 first draft: cross-reference candidates from CASE-3 and CASE-2; normal references are candidates"}
+    - {date: 2026-12-16, reason: "B-02 real structure: paragraph keys are SC4.18 / SC4.21 (numbering restarts per special condition; the splitter now emits SC<n>.<para>). Condition SC4 chosen from CASE-2 text 'SC4 para 18'; verified stays false"}
 items:
   - id: XREF-01
     project: at
@@ -47,8 +48,8 @@ items:
   - id: XREF-05
     project: vl
     source_ref: {doc: VL-10, version: "2025-07-11", clause: "SC1"}
-    written_target: {doc: VL-10, version: "2025-07-11", clause: "Paragraph 21"}
+    written_target: {doc: VL-10, version: "2025-07-11", clause: "SC4.21"}
     expected: ok
     verified: false
     source: "CASE-2 expected.treatment OUT-2025-03 (Exceptional Event: SC1 definition, SC4 paras 21-26)"
-    notes: "Candidate normal reference. The target is the range 21-26; pick the exact paragraph on review."
+    notes: "Candidate normal reference. Key SC4.21 (was Paragraph 21): CASE-2 names SC4 paras 21-26, so the target is the first of that range; pick the exact paragraph on review."

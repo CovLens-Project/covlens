@@ -7,6 +7,7 @@ meta:
     sentence and are left empty when the original wording is not known.
   changelog:
     - {date: 2026-12-16, reason: "E-06 first draft: demo-clause queries in ko/en/es, all unverified candidates"}
+    - {date: 2026-12-16, reason: "B-02 real structure: paragraph keys are SC4.18 / SC4.21 (numbering restarts per special condition; the splitter now emits SC<n>.<para>). Condition SC4 chosen from CASE-2 text 'SC4 para 18'; verified stays false"}
 items:
   - id: RET-01
     query: "interconnector availability target and minimum availability target (SC4)"
@@ -73,10 +74,10 @@ items:
     demo: true
     as_of: null
     match: any
-    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}, {doc: VL-10, version: "2025-07-11", clause: "Paragraph 21"}]
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}, {doc: VL-10, version: "2025-07-11", clause: "SC4.21"}]
     verified: false
     source: "CASE-2 expected.treatment OUT-2025-03 (SC1 definition, SC4 paras 21-26)"
-    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    notes: "Key SC4.21: CASE-2 names SC4 paras 21-26, the range starts at 21 (was Paragraph 21). Document and version are the best guess from CASE JSON; confirm which paragraph of the range holds the definition."
     mock: false
   - id: RET-06
     query: "SC4 paragraph 18 Interconnector Outage after deduction of Allowed Outage"
@@ -87,10 +88,10 @@ items:
     demo: true
     as_of: null
     match: any
-    expected: [{doc: VL-10, version: "2025-07-11", clause: "Paragraph 18"}]
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4.18"}]
     verified: false
     source: "CASE-2 licence_parameters.formula (SC4 para 18)"
-    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    notes: "Key SC4.18: the CASE-2 formula text says SC4 para 18 (was Paragraph 18). Document and version are the best guess from CASE JSON; confirm which document holds it."
     mock: false
   - id: RET-07
     query: "실제 가용량 산식에서 허용 정전을 차감하는 항"
@@ -101,10 +102,10 @@ items:
     demo: true
     as_of: null
     match: any
-    expected: [{doc: VL-10, version: "2025-07-11", clause: "Paragraph 18"}]
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4.18"}]
     verified: false
     source: "CASE-2 licence_parameters.formula; korean variant"
-    notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
+    notes: "Key SC4.18: same paragraph as RET-06 (CASE-2 formula, SC4 para 18). Document and version are the best guess from CASE JSON; confirm which document holds it."
     mock: false
   - id: RET-08
     query: "Special Condition SC3"

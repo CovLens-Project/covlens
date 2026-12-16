@@ -16,14 +16,14 @@
 
 모든 파일은 `meta`(형식 버전, 출처 원칙, 변경 기록)와 `items`로 이뤄진다. 항목마다 `id`, `verified`, `source`, `notes`, `mock`이 있다. 모의 자료에서 나온 항목은 `mock: true`이며 지우지 않는다.
 
-근거 참조는 UUID 대신 `{doc, version, clause}`(또는 모델 칸이면 `cell`)다. `doc`은 자료 코드(`VL-10`, `VL-03`)나 문서 역할(`contract`, `license`, `signed_terms`, `model`). `clause`는 `normalize_clause_no`로 정규화된 번호(`7.1(d)`, `SC4`, `Anexo III`, `Paragraph 18`). 평가 러너가 색인 뒤 실제 근거 ID로 바꾼다. `quote`는 한 문장 이내(200자 이하)이고, 원문을 모르면 비워 둔다.
+근거 참조는 UUID 대신 `{doc, version, clause}`(또는 모델 칸이면 `cell`)다. `doc`은 자료 코드(`VL-10`, `VL-03`)나 문서 역할(`contract`, `license`, `signed_terms`, `model`). `clause`는 `normalize_clause_no`로 정규화된 번호(`7.1(d)`, `SC4`, `Anexo III`, `SC4.18`, `SC4.18(a)`). 평가 러너가 색인 뒤 실제 근거 ID로 바꾼다. `quote`는 한 문장 이내(200자 이하)이고, 원문을 모르면 비워 둔다.
 
 ## 검토 순서
 
 원문은 `SOURCES_DIR`의 로컬 자료에서 본다. 이 순서는 시연 위험이 큰 것부터다.
 
 1. `xref.yaml` XREF-01: 모델계약 두 판(2016-05-24, 2016-06-20)에서 7.1(d)가 10.1(k)를 인용하고 벌칙 문구가 10.1(l)에 있는지, Anexo III가 10.1(l)을 인용하는지 본다. 맞으면 `verified: true`. 2016-05-24 판용 항목을 따로 추가한다.
-2. `retrieval.yaml` RET-01~11(Viking Link 특별조건): SC1·SC3·SC4와 문단 번호(`Paragraph 18`, `21`)를 VL-10 원문에서 찾아 `clause`를 정확한 번호로 고친다. SC3의 주제는 저장소에 없으니 원문에서 확인해 질의를 다시 쓴다. RET-10·11은 VL-10과 VL-03에서 SC4가 같은 조항인지 본다.
+2. `retrieval.yaml` RET-01~11(Viking Link 특별조건): SC1·SC3·SC4와 문단 번호(`SC4.18`, `SC4.21`: 단락 번호는 조건마다 1부터 다시 시작해 `SC<n>.<번호>` 키다)를 VL-10 원문에서 찾아 `clause`를 정확한 번호로 고친다. SC3의 주제는 저장소에 없으니 원문에서 확인해 질의를 다시 쓴다. RET-10·11은 VL-10과 VL-03에서 SC4가 같은 조항인지 본다.
 3. `retrieval.yaml` RET-12~23(AT 계약 질의): 7.1, 7.1(b)(d)(e)(f), 10.1(k)(l), 18, Anexo III가 어느 문서·판에 있는지 확인하고 `doc`·`version`을 고친다. Anexo III의 소속 문서는 알려져 있지 않다.
 4. `rules.yaml`: RULE-01·02(SC4의 80%, 93.4%), 06·07(12개월, 3년)은 원문 위치를 `evidence`에 적고 기준값이 같으면 `true`. RULE-03·05는 모의 값이라 원문으로 확인할 수 없다. 모의 항목은 `verified`가 `true`가 돼도 `mock: true`를 유지한다. RULE-04·08은 원문이 실제로 모호한지 판단한다.
 5. `labels.yaml`: 조항 본문을 읽고 유형을 확정한다(두 사람 교차 확인). 지금은 5개뿐이고 설계 목표는 80~100개다.
