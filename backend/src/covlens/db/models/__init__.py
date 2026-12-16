@@ -33,7 +33,7 @@ from covlens.db.models.review import (
     ReviewRequest,
     WatchlistProposal,
 )
-from covlens.db.models.rules import Approval, CoverageReport, RuleVersion
+from covlens.db.models.rules import Approval, CoverageReport, MissingTypeApproval, RuleVersion
 from covlens.db.models.runs import (
     Job,
     MarketSnapshot,
@@ -66,6 +66,7 @@ __all__ = [
     "Job",
     "LlmCall",
     "MarketSnapshot",
+    "MissingTypeApproval",
     "ModelCell",
     "OutageEvent",
     "Project",

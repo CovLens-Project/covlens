@@ -1,7 +1,7 @@
 """A second place the real flow does not give what 01 §6 expects (see `test_gaps.py`).
 
 Uses the CASE-2 stand-in (`with_companions`) because the item that waits for the model
-assumption needs its three rules. Strict xfail, like the others.
+assumption needs its three rules (closed by D-43 (2), the VL rule set).
 """
 
 import pytest
@@ -20,11 +20,6 @@ def node_overrides() -> dict[str, NodeFn]:
     return {"resolve_rules": with_companions()}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a mapping is only 'proposed' when compare runs and approving it routes to `approve`, "
-    "so the item that waits for the model assumption is drafted and published as undeterminable",
-)
 async def test_approving_the_mapping_alone_gives_the_item_its_model_value(
     pipe: Pipe, backend: ScriptedBackend
 ) -> None:

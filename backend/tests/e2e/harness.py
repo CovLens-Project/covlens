@@ -235,10 +235,10 @@ class Pipe:
         return [r for r in found if (kind is None or r["kind"] == kind) and r["status"] == status]
 
     def approve_all(
-        self, run_id: uuid.UUID, kinds: tuple[str, ...] = ("rule", "mapping")
+        self, run_id: uuid.UUID, kinds: tuple[str, ...] = ("rule", "mapping", "missing_type")
     ) -> list[dict[str, Any]]:
-        """One `approve` per pending request of these kinds (the missing-type questions have no
-        approve action)."""
+        """One `approve` per pending request of these kinds. Approving a missing-type question
+        confirms that the documents have no such clause (D-43 (4))."""
         return [
             {"request_id": r["id"], "action": "approve", "reason": "MOCK matches the clause"}
             for r in self.requests(run_id)

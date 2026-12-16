@@ -21,12 +21,16 @@ from covlens.db.models import (
     Clause,
     CoverageReport,
     LlmCall,
+    MissingTypeApproval,
+    ReviewDecision,
     ReviewRequest,
     RuleVersion,
 )
 from covlens.graph import rule_bundle
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import resolve_rules
+from covlens.graph.review_apply import apply_decisions
+from covlens.graph.review_store import pending_missing_types
 from covlens.graph.state import RunState
 from covlens.ingest.clauses import clause_evidence_id, hash_clause_text
 from covlens.llm.calllog import InMemoryCallLog, SqlCallLog
@@ -507,3 +511,124 @@ async def test_second_pass_adds_no_rows(
             ).all()
         )
     assert (count, reports) == (1, 1)
+
+
+# --- always-extract types nobody found (D-43 (4)) ---------------------------------------------
+
+
+async def ask_then_approve_all(
+    world: World, sessions: Sessions, deps: NodeDeps, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empty_search(monkeypatch, hybrid_only=False)
+    await call_node(world.state(), sessions, deps)
+    requests = await requests_of(sessions, world.run_id, "missing_type")
+    async with sessions() as s, s.begin():
+        ids = []
+        for request in requests:
+            row = ReviewDecision(
+                request_id=request.id, run_id=world.run_id, reviewer_id=world.user,
+                action="approve", reason="no such clause", payload=None,
+            )  # fmt: skip
+            s.add(row)
+            await s.flush()
+            ids.append(row.id)
+        await apply_decisions(
+            s, run_id=world.run_id, input_set_id=world.input_set, decision_ids=ids,
+            now=dt.datetime.now(dt.UTC),
+        )  # fmt: skip
+
+
+def next_run(world: World, *, versions: list[uuid.UUID]) -> RunState:
+    """A later run of the same project over `versions` of the licence documents."""
+    run_id, input_set = world.other_run(), uuid.uuid4()
+    with world.engine.begin() as conn:
+        for version in versions:
+            conn.execute(
+                text(
+                    "INSERT INTO run_inputs (run_id, input_set_id, role, document_version_id, "
+                    "sha256, s3_key) VALUES (:r, :i, 'license', :v, 'h', 'k')"
+                ),
+                {"r": run_id, "i": input_set, "v": version},
+            )
+    state = world.state()
+    return {**state, "run_id": str(run_id), "input_set_id": str(input_set)}  # type: ignore[typeddict-item]
+
+
+async def test_confirming_a_missing_type_is_kept_for_the_document_set(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await ask_then_approve_all(world, sessions, deps, monkeypatch)
+    async with sessions() as s:
+        stored = list(
+            await s.scalars(
+                select(MissingTypeApproval).where(MissingTypeApproval.project_id == world.project)
+            )
+        )
+        report = (
+            await s.scalars(select(CoverageReport).where(CoverageReport.run_id == world.run_id))
+        ).one()
+        assert {a.clause_type for a in stored} == ALWAYS | {SLOT_TYPE}
+        assert len({a.document_set_hash for a in stored}) == 1
+        assert await pending_missing_types(s, world.run_id, world.input_set) == []
+    assert all(e["confirmed_absent"] for e in report.by_type.values() if e["missing"])
+
+
+async def test_a_confirmed_type_is_not_asked_again_for_the_same_documents(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await ask_then_approve_all(world, sessions, deps, monkeypatch)
+    state = next_run(world, versions=world.versions)
+    await call_node(state, sessions, deps)
+    assert await requests_of(sessions, uuid.UUID(state["run_id"]), "missing_type") == []
+    async with sessions() as s:
+        report = (
+            await s.scalars(
+                select(CoverageReport).where(CoverageReport.run_id == uuid.UUID(state["run_id"]))
+            )
+        ).one()
+    assert report.by_type["termination_event"]["missing"] is True  # still not in the documents
+    assert report.by_type["termination_event"]["confirmed_absent"] is True
+
+
+async def test_a_changed_document_set_asks_again(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await ask_then_approve_all(world, sessions, deps, monkeypatch)
+    with world.engine.begin() as conn:  # a new version of the same document
+        new = conn.execute(
+            text(
+                "INSERT INTO document_versions (document_id, version_label, language, is_mock, "
+                "s3_key, sha256, size, mime) SELECT document_id, 'v2', 'en', true, 'k', :h, 1, "
+                "'application/pdf' FROM document_versions WHERE id = :v RETURNING id"
+            ),
+            {"h": uuid.uuid4().hex, "v": world.versions[0]},
+        ).scalar_one()
+    state = next_run(world, versions=[*world.versions, new])
+    await call_node(state, sessions, deps)
+    asked = {
+        r.impact["clause_type"]
+        for r in await requests_of(sessions, uuid.UUID(state["run_id"]), "missing_type")
+    }
+    assert asked == ALWAYS | {SLOT_TYPE}
+
+
+async def test_an_unconfirmed_missing_type_request_is_pending_for_the_gate(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_search(monkeypatch, hybrid_only=False)
+    await call_node(world.state(), sessions, deps)
+    async with sessions() as s:
+        pending = await pending_missing_types(s, world.run_id, world.input_set)
+    assert {r.impact["clause_type"] for r in pending} == ALWAYS | {SLOT_TYPE}

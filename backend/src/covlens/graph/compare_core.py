@@ -143,6 +143,7 @@ class AvailabilityFacts(BaseModel):
     hours_in_relevant_year: Decimal | None  # licence value (8766), never derived from dates
     outages: list[OutageInput]
     model_ratio: Decimal | None = None  # the mapped model assumption, as a ratio
+    model_pending: bool = False  # the mapping behind it is proposed, not approved (D-43 (1))
     missing_inputs: list[str] = []
 
 
@@ -447,9 +448,14 @@ def assess_availability(
     # "met" is the minimum availability (e.g. 80%); its headroom is already in margin_ratio.
     compliance: Literal["met", "not_met"] = "met" if margin_mwh >= 0 else "not_met"
     judge_input = _judge_input(group.rules, ctx, compliance=compliance, **measures)
+    result = judge(judge_input)
+    if model_used is not None and facts.model_pending:
+        # Same principle as a pending rule: judge on the proposal and flag it (D-43 (1)).
+        flags = sorted({*result.flags, Flag.PENDING_APPROVAL})
+        result = result.model_copy(update={"flags": flags})
     return Assessment(
         judge_input=judge_input,
-        result=judge(judge_input),
+        result=result,
         calcs=calcs,
         consistency=consistency,
         compliance={

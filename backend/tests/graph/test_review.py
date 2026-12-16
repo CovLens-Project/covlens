@@ -60,6 +60,7 @@ ALL_QUIET = ReviewFacts(
     [
         ({"unapproved_rules": 1}, ReviewReason.PENDING_APPROVAL),
         ({"proposed_mappings": 1}, ReviewReason.PENDING_APPROVAL),
+        ({"pending_missing_types": 1}, ReviewReason.PENDING_APPROVAL),
         ({"non_normal_findings": 1}, ReviewReason.NON_NORMAL_VERDICT),
         ({"human_check_findings": 1}, ReviewReason.HUMAN_CHECK),
         ({"auto_publish": False}, ReviewReason.AUTO_PUBLISH_OFF),
@@ -102,6 +103,9 @@ K = ReviewRequestKind
         ([(A, K.RULE), (J, K.RULE)], ResumeRoute.APPROVE),  # a rejected rule still approves
         ([(A, K.RULE), (R, K.RULE)], ResumeRoute.REVISE_RULES),
         ([(A, K.INTERPRETATION)], ResumeRoute.REVISE_RULES),
+        ([(J, K.MAPPING)], ResumeRoute.REVISE_RULES),  # items using its value are recalculated
+        ([(A, K.MAPPING)], ResumeRoute.APPROVE),  # same value already used: only the flag goes
+        ([(A, K.MISSING_TYPE)], ResumeRoute.APPROVE),
         ([(A, K.VERSION_CONFLICT)], ResumeRoute.SUPPLEMENT),
         ([(R, K.RULE), (S, None)], ResumeRoute.SUPPLEMENT),
         ([(R, K.RULE), (S, None), (X, None)], ResumeRoute.REJECT_RUN),

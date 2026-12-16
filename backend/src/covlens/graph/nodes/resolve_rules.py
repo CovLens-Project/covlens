@@ -45,7 +45,7 @@ from covlens.ingest.clauses import clause_evidence_id
 from covlens.llm.schemas import Interpretation, RuleDraft
 from covlens.llm.tasks import get_task
 from covlens.search.embedder import Embedder
-from covlens.tools import rules_memory
+from covlens.tools import missing_types, rules_memory
 from covlens.tools.search import parse_evidence_id
 
 __all__ = [
@@ -366,11 +366,14 @@ def _coverage(
                 if outcome.rule_version_id
                 else None,
                 "reason": outcome.reason,
+                # compare drops the finding row of a type nothing was found for (D-43 (4)).
+                "synthetic": outcome.slot.synthetic,
             }
         )
     for entry in by_type.values():
         entry["has_rule"] = any(s["rule_version_id"] for s in entry["slots"])
         entry["missing"] = not entry["has_rule"]
+        entry["confirmed_absent"] = False
     return by_type
 
 
@@ -378,6 +381,16 @@ async def _write_coverage(
     scope: Scope, outcomes: list[SlotOutcome], labelled: dict[str, list[Clause]], *, ask: bool
 ) -> None:
     by_type = _coverage(outcomes, labelled, scope.clause_types.always_extract)
+    confirmed: set[str] = set()
+    if ask:
+        # A reviewer already confirmed "no such clause" for these very document versions.
+        confirmed = await missing_types.confirmed_types(
+            scope.session,
+            scope.project_id,
+            await missing_types.document_set_hash(scope.session, scope.run_id, scope.input_set_id),
+        )
+    for clause_type, entry in by_type.items():
+        entry["confirmed_absent"] = entry["missing"] and clause_type in confirmed
     for old in await scope.session.scalars(
         select(CoverageReport).where(
             CoverageReport.run_id == scope.run_id,
@@ -406,7 +419,7 @@ async def _write_coverage(
         )
     }
     for clause_type, entry in by_type.items():
-        if entry["missing"] and clause_type not in asked:
+        if entry["missing"] and not entry["confirmed_absent"] and clause_type not in asked:
             scope.session.add(
                 ReviewRequest(
                     run_id=scope.run_id,

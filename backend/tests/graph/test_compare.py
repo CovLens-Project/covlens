@@ -18,6 +18,7 @@ from covlens.db.models import CalcRecord, CoverageReport, Finding, RuleVersion
 from covlens.domain.types import Flag, Verdict
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import compare
+from covlens.graph.review_apply import sync_outcomes
 from covlens.graph.state import RunState
 from covlens.ingest.actuals import (
     OutageDocLink,
@@ -357,7 +358,7 @@ async def test_rules_for_a_later_period_are_excluded_not_judged(
     assert update["needs_explain"] is False
 
 
-async def test_slot_without_rule_is_an_undeterminable_item(
+async def test_slot_without_rule_is_an_undeterminable_item(  # a configured slot
     vl: World, sessions: Sessions, migrated_engine: Engine
 ) -> None:
     with Session(migrated_engine) as s, s.begin():
@@ -366,7 +367,7 @@ async def test_slot_without_rule_is_an_undeterminable_item(
                 run_id=vl.run_id, input_set_id=vl.input_set, slot_template_version="1",
                 by_type={"termination_event": {"slots": [
                     {"slot_key": "termination_event", "status": "missing",
-                     "rule_version_id": None, "reason": "no_evidence"}]}},
+                     "rule_version_id": None, "reason": "no_evidence", "synthetic": False}]}},
             )
         )  # fmt: skip
     await run_node(vl.state(), sessions)
@@ -375,3 +376,119 @@ async def test_slot_without_rule_is_an_undeterminable_item(
     assert finding.verdict == Verdict.UNDETERMINABLE
     assert finding.rule_version_id is None
     assert finding.reason_codes == ["NO_EVIDENCE", "NO_CRITERION"]
+
+
+async def test_always_extract_type_nobody_found_makes_no_finding_row(
+    vl: World, sessions: Sessions, migrated_engine: Engine
+) -> None:
+    """D-43 (4): coverage and a `missing_type` request carry it, not a finding."""
+    with Session(migrated_engine) as s, s.begin():
+        s.add(
+            CoverageReport(
+                run_id=vl.run_id, input_set_id=vl.input_set, slot_template_version="1",
+                by_type={"termination_event": {"slots": [
+                    {"slot_key": "termination_event", "status": "missing",
+                     "rule_version_id": None, "reason": "no_evidence", "synthetic": True}]}},
+            )
+        )  # fmt: skip
+    update = await run_node(vl.state(), sessions)
+    assert await findings(sessions, vl) == {}
+    assert update["finding_ids"] == []
+
+
+ITEM = "availability_target:availability_pct:vl.margin_to_min"
+
+
+def set_mapping(world: World, status: str) -> uuid.UUID:
+    with world.engine.begin() as conn:
+        return conn.execute(  # type: ignore[no-any-return]
+            text(
+                "UPDATE cell_mappings SET status = :s WHERE model_cell_id IN ("
+                "SELECT mc.id FROM model_cells mc JOIN run_inputs ri "
+                "ON ri.document_version_id = mc.document_version_id "
+                "WHERE ri.input_set_id = :i) RETURNING id"
+            ),
+            {"s": status, "i": world.input_set},
+        ).scalar_one()
+
+
+def reject_mapping(world: World, mapping_id: uuid.UUID) -> None:
+    with world.engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO review_requests (run_id, input_set_id, kind, target_id, why, "
+                "status) VALUES (:r, :i, 'mapping', :m, 'pending_approval', 'rejected')"
+            ),
+            {"r": world.run_id, "i": world.input_set, "m": mapping_id},
+        )
+
+
+async def test_proposed_mapping_gives_the_same_verdict_with_a_pending_flag(
+    vl: World, sessions: Sessions
+) -> None:
+    """D-43 (1): the first run judges on the proposed model value (CASE-2 numbers)."""
+    vl.vl_inputs()
+    vl.vl_rules()
+    set_mapping(vl, "proposed")
+    await run_node(vl.state(), sessions)
+    main = (await findings(sessions, vl))[ITEM]
+    assert (main.verdict, main.reason_codes) == (
+        Verdict.CAUTION,
+        ["MODEL_MISMATCH", "BELOW_TARGET"],
+    )
+    assert main.flags == sorted([Flag.PENDING_APPROVAL.value, Flag.PROVISIONAL.value])
+    assert main.deviation["value"] == -1017380.0
+
+
+async def test_approved_mapping_has_no_pending_flag(vl: World, sessions: Sessions) -> None:
+    vl.vl_inputs()
+    vl.vl_rules()
+    await run_node(vl.state(), sessions)
+    assert (await findings(sessions, vl))[ITEM].flags == [Flag.PROVISIONAL.value]
+
+
+async def test_approving_the_mapping_only_removes_the_flag(vl: World, sessions: Sessions) -> None:
+    vl.vl_inputs()
+    vl.vl_rules()
+    set_mapping(vl, "proposed")
+    await run_node(vl.state(), sessions)
+    before = (await findings(sessions, vl))[ITEM]
+    assert Flag.PENDING_APPROVAL.value in before.flags
+    set_mapping(vl, "approved")  # what `_approve_mapping` does
+    async with sessions() as s, s.begin():
+        await sync_outcomes(s, run_id=vl.run_id, input_set_id=vl.input_set)
+    after = (await findings(sessions, vl))[ITEM]
+    assert after.flags == [Flag.PROVISIONAL.value]
+    assert (after.verdict, after.reason_codes, after.deviation) == (
+        before.verdict,
+        before.reason_codes,
+        before.deviation,
+    )  # no recalculation
+
+
+async def test_a_pending_rule_keeps_the_flag_when_the_mapping_is_approved(
+    vl: World, sessions: Sessions
+) -> None:
+    vl.vl_inputs()
+    vl.vl_rules(status="pending_approval")
+    set_mapping(vl, "proposed")
+    await run_node(vl.state(), sessions)
+    set_mapping(vl, "approved")
+    async with sessions() as s, s.begin():
+        await sync_outcomes(s, run_id=vl.run_id, input_set_id=vl.input_set)
+    assert Flag.PENDING_APPROVAL.value in (await findings(sessions, vl))[ITEM].flags
+
+
+async def test_rejecting_the_mapping_makes_its_items_undeterminable_on_recalculation(
+    vl: World, sessions: Sessions
+) -> None:
+    vl.vl_inputs()
+    vl.vl_rules()
+    mapping = set_mapping(vl, "proposed")
+    await run_node(vl.state(), sessions)
+    assert (await findings(sessions, vl))[ITEM].verdict == Verdict.CAUTION
+    reject_mapping(vl, mapping)  # `_reject` closes the request; the route then recalculates
+    await run_node(vl.state(), sessions)
+    main = (await findings(sessions, vl))[ITEM]
+    assert (main.verdict, main.reason_codes) == (Verdict.UNDETERMINABLE, ["MISSING_INPUT"])
+    assert Flag.PENDING_APPROVAL.value not in main.flags

@@ -400,7 +400,6 @@ def test_decision_on_decided_or_old_round_request_is_422(
     ("kind", "action"),
     [
         ("mapping", "revise"),
-        ("missing_type", "approve"),
         ("missing_type", "reject"),
         ("version_conflict", "reject"),
         ("version_conflict", "revise"),
@@ -513,6 +512,27 @@ def test_revise_routes_to_revise_rules(
 ) -> None:
     req = world.request("rule", world.rule().id)
     resp = _decide(client, reviewer_auth, world.run, _ok(req, "revise", threshold={"value": 0.95}))
+    assert resp.json()["route"] == "revise_rules"
+    assert _single_job(world.db).payload["route"] == "revise_rules"
+
+
+def test_missing_type_approve_is_allowed_and_keeps_the_approve_route(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    """ "No such clause in these documents" (D-43 (4)): nothing is recalculated."""
+    req = world.request("missing_type", None)
+    resp = _decide(client, reviewer_auth, world.run, _ok(req))
+    assert resp.status_code == 202, resp.text
+    assert resp.json() == {"route": "approve", "status": "queued"}
+
+
+def test_mapping_reject_routes_to_revise_rules(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    """Items that used the proposed value must be recalculated without it (D-43 (1))."""
+    req = world.request("mapping", uuid.uuid4())
+    resp = _decide(client, reviewer_auth, world.run, _ok(req, "reject"))
+    assert resp.status_code == 202, resp.text
     assert resp.json()["route"] == "revise_rules"
     assert _single_job(world.db).payload["route"] == "revise_rules"
 

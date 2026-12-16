@@ -64,12 +64,6 @@ async def test_case3_cross_reference_in_7_1_d_asks_for_a_person(
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the five always-extract clause types give five undeterminable `slot:` findings in "
-    "every run that does not contain them, so no run is 'all normal' and auto publish is "
-    "unreachable with the real clause type list",
-)
 async def test_an_all_normal_run_publishes_by_itself_with_the_real_clause_types(
     pipe: Pipe, backend: ScriptedBackend
 ) -> None:

@@ -17,10 +17,14 @@ from covlens.db.models import (
     AuditEvent,
     CellMapping,
     Clause,
+    CoverageReport,
     Finding,
+    ModelCell,
     ReviewDecision,
     ReviewRequest,
     RuleVersion,
+    Run,
+    RunInput,
 )
 from covlens.db.models.review import (
     REQUEST_APPROVED,
@@ -38,7 +42,7 @@ from covlens.domain.types import (
     Verdict,
 )
 from covlens.graph.review_core import RuleRevision, interpretation_index, reviewer_actor
-from covlens.tools import rules_memory
+from covlens.tools import missing_types, rules_memory
 from covlens.tools.search import parse_evidence_id
 
 HUMAN_AUTHOR_PREFIX = "user:"
@@ -52,9 +56,11 @@ async def sync_outcomes(
 ) -> None:
     """Bring the finding rows in line with what people decided about their rules.
 
-    A rejected rule leaves its items `undeterminable` (03 §2.3); an approved rule is no longer
-    new, so its rows lose the `pending_approval` flag. `compare` rewrites these rows from the
-    rule's stored status whenever a revise sends the run back, so the gate runs this again.
+    A rejected rule leaves its items `undeterminable` (03 §2.3); an approved rule or mapping is
+    no longer new, so its rows lose the `pending_approval` flag once nothing else they rely on
+    is still pending (D-43 (1)). A rejected mapping is not handled here: its route recalculates.
+    `compare` rewrites these rows from the rule's stored status whenever a revise sends the run
+    back, so the gate runs this again.
     """
     findings = list(
         await session.scalars(
@@ -90,14 +96,75 @@ async def sync_outcomes(
             )
         )
     )
+    statuses = dict(
+        (await session.execute(select(RuleVersion.id, RuleVersion.status).where(
+            RuleVersion.id.in_(rule_ids)
+        ))).all()
+    )  # fmt: skip
+    pending_cells, approved_cells = await _mapping_cells(session, run_id, input_set_id)
     for finding in findings:
+        cells = {
+            e.get("evidence_id") for e in finding.evidence or [] if e.get("kind") == "model_cell"
+        }
+        mapping_pending = bool(cells & pending_cells)
+        mapping_settled = bool(cells & approved_cells) and not mapping_pending
+        rule_id = finding.rule_version_id
+        rule_pending = (
+            rule_id is not None
+            and statuses.get(rule_id) in _UNSETTLED_RULE_STATUSES
+            and rule_id not in approved
+        )
         if finding.rule_version_id in rejected:
             finding.verdict = Verdict.UNDETERMINABLE.value
             finding.reason_codes = [REJECTED_RULE_REASON.value]
             finding.flags = [f for f in finding.flags if f != Flag.PENDING_APPROVAL.value]
             finding.overridden_by_review = True
-        elif finding.rule_version_id in approved:
+        elif not mapping_pending and (
+            finding.rule_version_id in approved or (mapping_settled and not rule_pending)
+        ):
             finding.flags = [f for f in finding.flags if f != Flag.PENDING_APPROVAL.value]
+
+
+_UNSETTLED_RULE_STATUSES = (
+    RuleStatus.PENDING_APPROVAL.value,
+    RuleStatus.NEEDS_HUMAN.value,
+    RuleStatus.HUMAN_REVISED.value,
+)
+
+
+async def _mapping_cells(
+    session: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID
+) -> tuple[set[str], set[str]]:
+    """Evidence ids of the model cells this pass reads, split by mapping state (D-43 (1)).
+
+    A cell with a proposed mapping nobody rejected is pending; a cell with an approved one is
+    settled. The ids are the ones compare writes into the finding's model-cell evidence.
+    """
+    rows = (
+        await session.execute(
+            select(CellMapping, ModelCell)
+            .join(ModelCell, ModelCell.id == CellMapping.model_cell_id)
+            .join(RunInput, RunInput.document_version_id == ModelCell.document_version_id)
+            .where(RunInput.run_id == run_id, RunInput.input_set_id == input_set_id)
+        )
+    ).all()
+    rejected = set(
+        await session.scalars(
+            select(ReviewRequest.target_id).where(
+                ReviewRequest.kind == ReviewRequestKind.MAPPING.value,
+                ReviewRequest.status == REQUEST_REJECTED,
+            )
+        )
+    )
+    pending: set[str] = set()
+    approved: set[str] = set()
+    for mapping, cell in rows:
+        evidence_id = f"cell:{cell.document_version_id}:{cell.sheet}!{cell.cell}"
+        if mapping.status in (MappingStatus.APPROVED.value, MappingStatus.RUN_APPROVED.value):
+            approved.add(evidence_id)
+        elif mapping.id not in rejected:
+            pending.add(evidence_id)
+    return pending, approved
 
 
 class InvalidDecision(ValueError):
@@ -403,11 +470,53 @@ async def _choose_version(ctx: _Ctx, decision: ReviewDecision, request: ReviewRe
     )
 
 
+async def _confirm_missing_type(
+    ctx: _Ctx, decision: ReviewDecision, request: ReviewRequest
+) -> None:
+    """ "No such clause in these documents": kept in long-term memory for this document set."""
+    clause_type = (request.impact or {}).get("clause_type")
+    if not isinstance(clause_type, str):
+        raise InvalidDecision(f"request {request.id} has no clause type")
+    project_id = await ctx.session.scalar(select(Run.project_id).where(Run.id == ctx.run_id))
+    if project_id is None:
+        raise LookupError(f"run {ctx.run_id} not found")
+    set_hash = await missing_types.document_set_hash(ctx.session, ctx.run_id, ctx.input_set_id)
+    stored = await missing_types.confirm(
+        ctx.session,
+        project_id=project_id,
+        clause_type=clause_type,
+        set_hash=set_hash,
+        reviewer_id=decision.reviewer_id,
+        run_id=ctx.run_id,
+        approved_at=ctx.now,
+    )
+    report = await ctx.session.scalar(
+        select(CoverageReport)
+        .where(CoverageReport.run_id == ctx.run_id, CoverageReport.input_set_id == ctx.input_set_id)
+        .order_by(CoverageReport.created_at.desc())
+    )
+    if report is not None and clause_type in report.by_type:
+        # The report is the screen's view of coverage; reassign so the JSON change is saved.
+        report.by_type = {
+            **report.by_type,
+            clause_type: {**report.by_type[clause_type], "confirmed_absent": True},
+        }
+    _close(request, REQUEST_APPROVED)
+    await ctx.audit(
+        decision,
+        "missing_type_confirmed",
+        clause_type,
+        document_set_hash=set_hash,
+        stored=stored,
+    )
+
+
 _HANDLERS = {
     (DecisionAction.APPROVE, ReviewRequestKind.RULE): _approve_rule,
     (DecisionAction.APPROVE, ReviewRequestKind.MAPPING): _approve_mapping,
     (DecisionAction.APPROVE, ReviewRequestKind.INTERPRETATION): _choose_interpretation,
     (DecisionAction.APPROVE, ReviewRequestKind.VERSION_CONFLICT): _choose_version,
+    (DecisionAction.APPROVE, ReviewRequestKind.MISSING_TYPE): _confirm_missing_type,
     (DecisionAction.REVISE, ReviewRequestKind.RULE): _revise_rule,
     (DecisionAction.REVISE, ReviewRequestKind.INTERPRETATION): _revise_rule,
     (DecisionAction.REJECT, ReviewRequestKind.RULE): _reject,
