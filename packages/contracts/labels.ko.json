@@ -415,7 +415,7 @@
     "interpretations_title": "해석 후보",
     "interpretations_note": "해석이 정해지기 전에는 이 규칙으로 계산하지 않습니다.",
     "run_approved_note": "이 실행에만 적용",
-    "pending_note": "승인 대기 규칙입니다. 이 규칙으로 낸 판정에는 승인 대기가 표시됩니다.",
+    "pending_note": "규칙·매핑 승인 대기 상태입니다. 승인 전이라도 이 값으로 1차 판정하며, 그 판정에는 승인 대기가 표시됩니다.",
     "needs_human_note": "사람 확인이 필요한 규칙은 계산에 적용하지 않습니다.",
     "reused_note": "이전에 승인한 규칙을 재사용합니다.",
     "approve_elsewhere": "승인과 반려는 검토·발행 화면에서 합니다.",
@@ -718,8 +718,8 @@
     "request_evidence": "근거 {n}건",
     "request_preview": "미리보기",
     "action_title": "결정 종류",
-    "help_approve": "선택한 요청을 승인합니다. 선택지가 있으면 하나를 고릅니다.",
-    "help_revise": "고른 조건 또는 모델 매핑을 재검토로 돌립니다.",
+    "help_approve": "선택한 요청을 승인합니다. 선택지가 있으면 하나를 고릅니다. 누락 유형은 이 문서들에 해당 조항이 없음을 확인하는 것입니다.",
+    "help_revise": "고른 조건의 기준값·비교 방식·산식을 고칩니다. 고친 조건으로 다시 계산합니다.",
     "help_reject": "고른 규칙 또는 매핑을 반려합니다. 해당 항목은 판단 불가로 남습니다.",
     "help_supplement": "현재 실행과 결정 이력을 보존하고, 자료를 보완한 뒤 접수에서 새 버전을 고정합니다.",
     "help_reject_run": "발행 없이 실행을 반려합니다.",
@@ -832,7 +832,15 @@
     "publish_not_waiting": "이 실행은 발행 대기 상태가 아니라 발행할 수 없습니다. 화면을 새로 고쳐 주세요.",
     "publish_has_issues": "초안에 문제가 남아 있어 발행하지 못했습니다.",
     "note_invalid": "메모가 비어 있어 저장하지 못했습니다. 메모를 입력해 주세요.",
-    "item_missing": "체크리스트에서 찾을 수 없는 항목입니다."
+    "item_missing": "체크리스트에서 찾을 수 없는 항목입니다.",
+    "help_approve_missing_type": "이 문서들에 해당 조항이 없음을 확인합니다. 같은 문서 판으로 다시 점검하면 이 유형은 묻지 않습니다. 조항이 있어야 한다면 보완을 고르세요.",
+    "action_missing_type_confirm": "해당 조항 없음 확인",
+    "confirm_missing_type_note": "같은 문서 판으로는 다시 묻지 않습니다.",
+    "xref_title": "교차참조 확인",
+    "xref_clause": "조항",
+    "xref_written": "적힌 참조",
+    "xref_suggested": "제안 대상",
+    "xref_expected": "기대 내용"
   },
   "asset_type": {
     "subsea_interconnector": "해저 송전선",
@@ -895,9 +903,9 @@
     "todo_followup_meta": "{report} · 담당 {owner} · 기한 {due}",
     "overdue": "기한 지남",
     "todo_failed_documents": "AI 가 이 문서의 글자를 읽지 못했습니다(스캔본 · 깨진 파일). 다시 올리거나 종류를 정해 주세요.",
-    "todo_mapping_approval": "재무모델 숫자가 판정 기준이 됩니다. AI 가 제안한 셀 위치가 맞는지 사람이 봐야 합니다.",
+    "todo_mapping_approval": "재무모델 숫자가 판정 기준이 됩니다. 제안된 셀 위치로 1차 판정하며 승인 대기로 표시되니, 사람이 맞는지 봐야 합니다.",
     "todo_rule_extraction": "문서는 올라왔지만 AI 에게 아직 조건 뽑기를 시키지 않았습니다.",
-    "todo_rule_approval": "AI 가 뽑은 계약 조건을 사람이 승인해야 판정에 쓰입니다.",
+    "todo_rule_approval": "AI 가 뽑은 계약 조건은 승인 전에도 1차 판정에 쓰이고 승인 대기로 표시됩니다. 사람이 승인해야 장기 규칙이 됩니다.",
     "no_todos": "먼저 처리할 일이 없습니다.",
     "risky_title": "위험 높은 자산",
     "risky_count": "{shown} / {total}",
@@ -1340,5 +1348,14 @@
     "view_publication": "발행본 보기",
     "previous_none": "이전 실행 없음",
     "next_none": "다음 실행 없음"
+  },
+  "request_why": {
+    "pending_approval": "규칙·매핑 승인 대기: 승인 전이라도 이 값으로 1차 판정했습니다.",
+    "cross_reference_mismatch": "근거 조항의 교차참조가 맞지 않습니다. 참조를 확인한 뒤 승인하세요.",
+    "version_conflict": "같은 기준일에 유효한 판이 둘 이상입니다.",
+    "no_evidence": "문서에서 이 유형의 조항을 찾지 못했습니다.",
+    "llm_failed": "AI가 조건을 뽑지 못해 사람 확인이 필요합니다.",
+    "needs_human": "해석이 둘 이상이거나 검증을 통과하지 못해 사람 확인이 필요합니다.",
+    "validation_failed": "AI가 뽑은 조건이 원문 검증을 통과하지 못했습니다."
   }
 }

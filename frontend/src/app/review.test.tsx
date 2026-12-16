@@ -7,7 +7,7 @@ import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { RID_R2 } from "../mocks/findings";
 import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
-import { checkAll, checklistOf, decisionsOf, publishOf } from "../mocks/review";
+import { checkAll, checklistOf, decisionsOf, publishOf, requestsOf } from "../mocks/review";
 import { resetRuns, setRunStatus } from "../mocks/runs";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { ChecklistScreen } from "./(app)/runs/[rid]/review/ChecklistScreen";
@@ -182,6 +182,26 @@ describe("decisions", () => {
       expect(submitBtn().disabled).toBe(true);
       fireEvent.change(reasonBox(), { target: { value: "" } });
     }
+  });
+
+  it("shows the Korean line for a why code, also with a validation detail, and keeps a free note as written", async () => {
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/runs/:rid/review`, () => {
+        const [first, second, third] = requestsOf(RID_R2);
+        const requests = [
+          { ...first!, why: "needs_human" },
+          { ...second!, why: "validation_failed: value_not_in_clause" },
+          { ...third!, why: "조항이 두 가지로 읽힙니다." },
+        ];
+        return HttpResponse.json({ locked: false, requests });
+      }),
+    );
+    await openDecisions();
+    const whyLine = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === `${L.review.request_why}: ${text}`);
+    expect(whyLine(L.request_why.needs_human)).toBeTruthy();
+    expect(whyLine(L.request_why.validation_failed)).toBeTruthy();
+    expect(whyLine("조항이 두 가지로 읽힙니다.")).toBeTruthy();
+    expect(screen.queryByText(/value_not_in_clause/)).toBeNull();
   });
 
   it("sends approve with the chosen interpretation and moves to progress after the confirm dialog", async () => {

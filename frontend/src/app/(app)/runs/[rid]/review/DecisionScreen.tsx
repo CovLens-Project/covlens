@@ -16,7 +16,7 @@ import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
-import { ACTIONS, EMPTY_REVISION, REVISION_FIELDS, buildDecisions, t, targetsFor, type Revision } from "./format";
+import { ACTIONS, EMPTY_REVISION, REVISION_FIELDS, buildDecisions, crossReferencesOf, t, targetsFor, type Revision } from "./format";
 import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
@@ -42,15 +42,56 @@ function periodOf(preview: Record<string, unknown> | null | undefined): string |
   return from || to ? `${from ?? ""} ~ ${to ?? ""}` : null;
 }
 
+// `why` is a code (pending_approval, cross_reference_mismatch, ...); an unknown one is shown as sent.
+// Backend `why` is a code, "validation_failed: <codes>", or, for an ambiguous rule, the model's
+// own note; a code gets its label and anything else is shown as written.
+function whyText(why: string): string {
+  const table = LABELS_KO.request_why as Record<string, string>;
+  const code = (why.split(":", 1)[0] ?? why).trim();
+  return table[why] ?? table[code] ?? why;
+}
+
 function RequestCard({ req }: { req: ReviewRequestOut }) {
+  const xrefs = crossReferencesOf(req);
   return (
     <li className={styles.req} data-request={req.kind}>
       <strong>
         {labelFor("review_request_kind", req.kind)} · {req.title}
       </strong>
       <p className={runStyles.muted}>
-        {t("request_why")}: {req.why}
+        {t("request_why")}: {whyText(req.why)}
       </p>
+      {xrefs.length > 0 ? (
+        <ul className={runStyles.list} aria-label={t("xref_title")}>
+          {xrefs.map((x, i) => (
+            <li key={`${x.clause_no}-${i}`} data-xref="mismatch">
+              {x.clause_no ? (
+                <span>
+                  {t("xref_clause")} {x.clause_no}
+                </span>
+              ) : null}
+              {x.written ? (
+                <span>
+                  {" "}
+                  · {t("xref_written")}: {x.written}
+                </span>
+              ) : null}
+              {x.suggested ? (
+                <span>
+                  {" "}
+                  · {t("xref_suggested")}: {x.suggested}
+                </span>
+              ) : null}
+              {x.expected ? (
+                <span>
+                  {" "}
+                  · {t("xref_expected")}: {x.expected}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <p className={runStyles.muted}>{fill(t("request_evidence"), { n: req.evidence?.length ?? 0 })}</p>
       {req.options.length > 0 ? (
         <ul className={runStyles.list}>
@@ -104,6 +145,9 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const left = (checklist.data?.items ?? []).filter((i) => i.status === "unchecked").length;
   const blocked = !canDecide || locked || !waiting;
   const selected = requests.find((r) => targets.includes(r.id));
+  // D-43 (4): approving a missing_type request means "no such clause in these documents".
+  const confirmsMissing = action === "approve" && selected?.kind === "missing_type";
+  const actionName = confirmsMissing ? t("action_missing_type_confirm") : labelFor("decision_action", action);
 
   const submit = useMutation({
     mutationFn: (decisions: components["schemas"]["DecisionIn"][]) => api.post("/v1/runs/{rid}/decisions", { params: { rid }, body: { decisions } }),
@@ -211,6 +255,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
                 ))}
               </div>
               <p className={styles.hint}>{t(`help_${action}`)}</p>
+              {confirmsMissing ? <p className={styles.hint}>{t("help_approve_missing_type")}</p> : null}
             </fieldset>
 
             {action === "approve" || action === "revise" || action === "reject" ? (
@@ -308,7 +353,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
               if ("decisions" in built) submit.mutate(built.decisions);
             }}
           >
-            <p>{fill(t("confirm_body"), { action: labelFor("decision_action", action) })}</p>
+            <p>{fill(t("confirm_body"), { action: actionName })}</p>
+            {confirmsMissing ? <p>{t("confirm_missing_type_note")}</p> : null}
             <p className={runStyles.muted}>{reason.trim()}</p>
           </Dialog>
         </>
