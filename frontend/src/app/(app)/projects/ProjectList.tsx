@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Badge, Table, type Column } from "../../../components/ui";
+import { Badge, Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill } from "../../../lib/format";
@@ -18,12 +18,17 @@ const COLUMNS: readonly Column<ProjectSummary>[] = [
     key: "name",
     header: t("col_name"),
     render: (p) => (
-      <>
-        <Link className={styles.link} href={`/projects/${p.id}`}>
-          {p.name}
-        </Link>
-        <div className={styles.muted}>{p.code}</div>
-      </>
+      <div className={styles.assetCell}>
+        <span className={styles.assetDot}>
+          <Icon name="layers" size={14} />
+        </span>
+        <div>
+          <Link className={styles.link} href={`/projects/${p.id}`}>
+            {p.name}
+          </Link>
+          <div className={styles.muted}>{p.code}</div>
+        </div>
+      </div>
     ),
   },
   { key: "language", header: t("col_language"), render: (p) => p.language },

@@ -13,7 +13,7 @@
   background: var(--black);
   color: var(--on-black);
 }
-.brand { color: var(--on-black); font-size: 20px; font-weight: 800; text-decoration: none; } /* size: 캡처 02에서 측정 */
+.brand { display: inline-flex; align-items: center; gap: var(--s3); color: var(--on-black); font-size: 20px; font-weight: 800; letter-spacing: -0.01em; text-decoration: none; } /* size: 캡처 02에서 측정 */
 .tagline {
   margin-left: var(--s4);
   padding-left: var(--s4);
@@ -21,7 +21,7 @@
   color: var(--on-black-2);
   font-size: 14px; /* 캡처 02에서 측정 */
 }
-.menu { display: flex; gap: 32px; margin-left: 56px; } /* gap 32px and offset 56px: 캡처 02에서 측정 */
+.menu { display: flex; gap: var(--s5); margin-left: 56px; } /* gap 32px and offset 56px: 캡처 02에서 측정 */
 .menuItem {
   display: inline-flex;
   align-items: center;
@@ -44,9 +44,11 @@
   padding: var(--s4) var(--s6); /* vertical padding: 캡처 02 bar is ~54px tall, above the 49.28 minimum */
   color: var(--muted);
 }
-.sep { margin: 0 var(--s2); }
+.sep { margin: 0 5px; }
 .crumbsInner a { color: var(--muted); text-decoration: none; }
 .crumbsInner a:hover { text-decoration: underline; }
+.crumbsInner a.crumbLink { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } /* capture 04 */
+.crumbHere { color: var(--ink); font-weight: 700; }
 
 .main {
   max-width: var(--body-max-width);
@@ -55,4 +57,19 @@
 }
 
 .user { display: flex; align-items: center; gap: var(--s3); margin-left: auto; color: var(--on-black-2); }
-.userName { font-size: 14px; } /* same size as the tagline */
+.userName { display: inline-flex; align-items: center; gap: var(--s2); font-size: 14px; } /* same size as the tagline */
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--on-black);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.iconButton:hover { background: var(--bar2); }
+.iconButton:focus-visible { outline-color: var(--on-black); }

@@ -1,4 +1,6 @@
-export { AppShell, visibleMenu, type Crumb } from "./AppShell";
+export { AppShell, useCrumbs, visibleMenu, type Crumb } from "./AppShell";
+export { Icon, type IconName } from "./Icon";
+export { Stepper, type Step } from "./Stepper";
 export { Badge, FlagBadges, MappingStatusBadge, RuleStatusBadge } from "./Badge";
 export { Button } from "./Button";
 export { Dialog } from "./Dialog";

@@ -123,7 +123,7 @@ export function RulesScreen({ pid }: { pid: string }) {
 
   return (
     <ProjectFrame pid={pid} active="rules">
-      <div className={styles.row} role="group" aria-label={r("subtabs_label")}>
+      <div className={`${styles.row} ${styles.subtabs}`} role="group" aria-label={r("subtabs_label")}>
         {SUBTABS.map((s) => (
           <button key={s} type="button" className={`${styles.pill} ${s === tab ? styles.pillActive : ""}`} aria-pressed={s === tab} onClick={() => setParam("tab", s === "rules" ? "" : s)}>
             {r(`subtab_${s}`)}

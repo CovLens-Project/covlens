@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { components } from "@covlens/contracts";
-import { Badge, Button, Table, type Column } from "../../../../../components/ui";
+import { Badge, Button, Icon, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
@@ -100,20 +100,27 @@ export function DocumentsScreen({ pid }: { pid: string }) {
         <aside>
           {hasRole(session?.user.role, "operator") ? (
             <Button kind="primary" onClick={() => setUploading(true)}>
+              <Icon name="upload" size={18} />
               {t("upload_button")}
             </Button>
           ) : null}
           <ul className={styles.folders} aria-label={t("folders_label")}>
             <li>
               <button type="button" className={`${styles.folderBtn} ${folder === "" ? styles.folderActive : ""}`} aria-pressed={folder === ""} onClick={() => setParam("folder", "")}>
-                <span>{t("all_folders")}</span>
+                <span className={styles.folderName}>
+                  <Icon name="layers" size={16} />
+                  {t("all_folders")}
+                </span>
                 <span>{all.data?.total ?? 0}</span>
               </button>
             </li>
             {folders.map((f) => (
               <li key={f}>
                 <button type="button" className={`${styles.folderBtn} ${folder === f ? styles.folderActive : ""}`} aria-pressed={folder === f} onClick={() => setParam("folder", f)}>
-                  <span>{f}</span>
+                  <span className={styles.folderName}>
+                    <Icon name="folder" size={16} />
+                    {f}
+                  </span>
                   <span>{counts.get(f)}</span>
                 </button>
               </li>
@@ -121,7 +128,7 @@ export function DocumentsScreen({ pid }: { pid: string }) {
           </ul>
         </aside>
         <section className={styles.panel}>
-          <form onSubmit={onSearch} className={styles.row} role="search">
+          <form onSubmit={onSearch} className={styles.search} role="search">
             <input type="search" aria-label={t("search_label")} placeholder={t("search_placeholder")} value={text} onChange={(e) => setText(e.target.value)} />
             <Button type="submit">{t("search_button")}</Button>
           </form>

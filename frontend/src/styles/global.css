@@ -36,3 +36,31 @@ h1 {
   outline: var(--focus-width) solid var(--ink);
   outline-offset: var(--focus-offset);
 }
+
+/* Form controls (captures 03, 39): white box, grey outline, 7.04px corners; selects get a thin chevron. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+select,
+textarea {
+  min-height: var(--button-min-height);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-control);
+  background-color: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+textarea { padding: var(--s2) var(--s3); }
+input::placeholder, textarea::placeholder { color: #9a9a95; }
+input:not([type="checkbox"]):not([type="radio"]):hover, select:hover, textarea:hover { border-color: #b9b9b4; }
+select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23141414' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  cursor: pointer;
+}
+input[type="checkbox"], input[type="radio"] { accent-color: var(--black); width: 16px; height: 16px; }
+button { font: inherit; }
+h2 { font-size: var(--fs-section-title); font-weight: var(--fw-title); }

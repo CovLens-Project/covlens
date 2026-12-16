@@ -10,6 +10,7 @@ import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
 import { hasRole } from "../../../../../lib/roles";
+import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { t } from "./format";
@@ -37,7 +38,7 @@ function Item({ rid, item, row, canReview, editable }: { rid: string; item: Chec
   const flags: Flag[] = row ? [...row.flags] : [];
   const disabled = !canReview || !editable || save.isPending;
   return (
-    <li className={`${styles.item} ${item.status === "disagreed" ? styles.itemDisagreed : ""}`} data-item={item.item_key} data-status={item.status} style={{ listStyle: "none" }}>
+    <li className={`${styles.item} ${item.status === "disagreed" ? styles.itemDisagreed : ""}`} data-item={item.item_key} data-status={item.status}>
       <div className={styles.itemHead}>
         <h3 className={styles.itemTitle}>{item.title}</h3>
         <span className={styles.badges}>
@@ -104,8 +105,8 @@ export function ChecklistScreen({ rid }: { rid: string }) {
   const items = list.data?.items ?? [];
   const done = items.filter((i) => i.status !== "unchecked").length;
   const editable = run.data?.status === "waiting_review";
-  return (
-    <div className={runStyles.page}>
+  const content = (
+    <>
       {list.isPending || run.isPending ? <p role="status">{t("loading")}</p> : null}
       {list.isError || run.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -116,7 +117,7 @@ export function ChecklistScreen({ rid }: { rid: string }) {
         <>
           <section className={runStyles.panel}>
             <div className={runStyles.head}>
-              <h1 className={runStyles.title}>
+              <h1 className={styles.heading}>
                 {t("checklist_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span> {run.data.is_mock ? <Badge flag="mock" /> : null}
               </h1>
               <span role="status" data-progress={`${done}/${items.length}`}>
@@ -131,7 +132,7 @@ export function ChecklistScreen({ rid }: { rid: string }) {
           {items.length === 0 ? (
             <p>{t("no_items")}</p>
           ) : (
-            <ul style={{ padding: 0, margin: 0 }}>
+            <ul className={styles.items}>
               {items.map((i) => (
                 <Item key={`${i.finding_id}-${i.status}-${i.note ?? ""}`} rid={rid} item={i} row={rows.get(i.finding_id)} canReview={canReview} editable={editable} />
               ))}
@@ -145,7 +146,7 @@ export function ChecklistScreen({ rid }: { rid: string }) {
               </Link>
             </span>
             {list.data.all_checked ? (
-              <Link className={runStyles.link} href={`/runs/${rid}/review/decide`}>
+              <Link className={styles.primaryLink} href={`/runs/${rid}/review/decide`}>
                 {t("go_decide")} →
               </Link>
             ) : (
@@ -156,6 +157,13 @@ export function ChecklistScreen({ rid }: { rid: string }) {
           </div>
         </>
       ) : null}
-    </div>
+    </>
+  );
+  return run.data ? (
+    <RunFrame run={run.data} current="checklist">
+      {content}
+    </RunFrame>
+  ) : (
+    <div className={runStyles.page}>{content}</div>
   );
 }

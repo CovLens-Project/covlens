@@ -1,7 +1,7 @@
 import { LABELS_KO, type Flag, type Verdict } from "@covlens/contracts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Badge, Button, Dialog, FlagBadges, Table } from "./index";
+import { Badge, Button, Dialog, FlagBadges, Stepper, Table } from "./index";
 import { isActive } from "./AppShell";
 import { labelFor } from "./labels";
 
@@ -139,5 +139,38 @@ describe("labelFor shell groups", () => {
 
   it("throws on an unknown nav key", () => {
     expect(() => labelFor("nav", "nope")).toThrow(/nav\.nope/);
+  });
+});
+
+describe("Badge in a table", () => {
+  it("keeps the label but drops the pill for neutral verdicts only", () => {
+    render(
+      <>
+        <Badge verdict="normal" inTable />
+        <Badge verdict="suspected_breach" inTable />
+      </>,
+    );
+    expect(screen.getByText(LABELS_KO.verdict.normal).className).toMatch(/dot/);
+    expect(screen.getByText(LABELS_KO.verdict.suspected_breach).className).not.toMatch(/dot/);
+  });
+});
+
+describe("Stepper", () => {
+  it("links open steps, marks the current one and leaves locked ones unlinked", () => {
+    render(
+      <Stepper
+        label="steps"
+        current="b"
+        steps={[
+          { key: "a", label: "A", icon: "grid", href: "/a", state: "done" },
+          { key: "b", label: "B", icon: "file", href: "/b" },
+          { key: "c", label: "C", icon: "list", href: "/c", state: "locked" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "A" }).getAttribute("href")).toBe("/a");
+    expect(screen.getByRole("link", { name: "B" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("link", { name: "C" })).toBeNull();
+    expect(screen.getByText("C").getAttribute("aria-disabled")).toBe("true");
   });
 });

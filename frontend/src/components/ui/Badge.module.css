@@ -18,3 +18,7 @@
 .breach { background: var(--breach-bg); color: var(--breach-fg); border-color: var(--breach-line); }
 .mismatch { background: var(--mismatch-bg); color: var(--mismatch-fg); border-color: var(--mismatch-line); }
 .decision { background: var(--decision-bg); color: var(--decision-fg); border-color: var(--decision-line); }
+/* 10 doc: inside tables, normal states are a neutral dot plus the state name, no pill. */
+.dot { min-height: 0; padding: 0; border: 0; background: transparent; gap: 7px; font-weight: 700; }
+.dot::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dot.muted { font-weight: 600; }

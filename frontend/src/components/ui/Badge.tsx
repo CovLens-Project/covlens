@@ -24,14 +24,17 @@ const FLAG_TONE: Record<Flag, Tone> = {
 };
 
 type BadgeProps =
-  | { verdict: Verdict; flag?: never }
-  | { flag: Flag; verdict?: never };
+  | { verdict: Verdict; flag?: never; inTable?: boolean }
+  | { flag: Flag; verdict?: never; inTable?: never };
 
 export function Badge(props: BadgeProps) {
   // Lookup throws on an unknown code instead of rendering an empty pill.
   if (props.verdict !== undefined) {
+    const tone = VERDICT_TONE[props.verdict];
+    // In a table the neutral verdicts drop the pill for a dot (10 doc "필터·상태 배지").
+    const dot = props.inTable === true && (tone === "plain" || tone === "muted");
     return (
-      <span className={`${styles.badge} ${styles[VERDICT_TONE[props.verdict]]}`} data-verdict={props.verdict}>
+      <span className={`${styles.badge} ${styles[tone]} ${dot ? styles.dot : ""}`} data-verdict={props.verdict}>
         {labelFor("verdict", props.verdict)}
       </span>
     );
