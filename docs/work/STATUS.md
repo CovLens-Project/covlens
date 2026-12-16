@@ -22,7 +22,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-05 | done | #35 | B-04 |
 | B-06 | done | PR #22 (34569e0) | A-01, C-04 |
 | B-07 | done | PR #25 (c946453) | A-01, C-04 |
-| B-08 | blocked | | A-03. Elexon 호스트가 이 작업 환경에서 막힘(I-27) |
+| B-08 | done | #107 (D-45, 실제 응답은 사람 PC에서 시험) | A-03 |
 | B-09 | done | #41 | B-03, E-02 |
 | E-01 | done | PR #17 (5a24ed2) | A-01 |
 | E-02 | done | PR #27 (9802b1c) | E-01 |
