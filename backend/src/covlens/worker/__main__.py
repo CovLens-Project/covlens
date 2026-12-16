@@ -3,8 +3,9 @@
 import asyncio
 import logging
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AsyncExitStack, contextmanager
 
+import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,7 @@ from covlens.logging import configure_logging
 from covlens.search.embedder import get_embedder
 from covlens.settings import get_settings
 from covlens.storage.s3 import S3Storage
+from covlens.tools.market import ElexonClient, make_market_fetcher
 from covlens.worker.loop import Worker, install_signal_handlers
 from covlens.worker.queue import MAX_ATTEMPTS, JobQueue
 
@@ -63,22 +65,38 @@ async def run() -> None:
 
     try:
         sessions = make_async_session_factory(engine)
-        deps = NodeDeps(
-            storage=S3Storage.from_settings(settings),
-            embedder=get_embedder(settings),
-            call_log=SqlCallLog(llm_log_scope),
-            llm_backend=make_backend(settings),
-            market_fetcher=None,  # B-08 (Elexon adapter) is pending, I-27
-        )
-        async with open_runner(sessions, deps=deps) as runner:
-            worker = Worker(JobQueue(sessions), settings)
-            for kind, handler in build_handlers(runner, sessions, deps).items():
-                worker.register(kind, handler)
-            install_signal_handlers(worker)
-            await worker.run()
+        storage = S3Storage.from_settings(settings)
+        async with AsyncExitStack() as stack:
+            market_fetcher = None
+            if settings.market_fetch_enabled:
+                # The HTTP client lives as long as the worker (B-08).
+                http = await stack.enter_async_context(
+                    httpx.AsyncClient(
+                        base_url=settings.elexon_base_url, timeout=settings.elexon_timeout_seconds
+                    )
+                )
+                elexon = ElexonClient(http, backoff_s=settings.elexon_retry_backoff_seconds)
+                market_fetcher = make_market_fetcher(sessions, storage, elexon)
+            deps = NodeDeps(
+                storage=storage,
+                embedder=get_embedder(settings),
+                call_log=SqlCallLog(llm_log_scope),
+                llm_backend=make_backend(settings),
+                market_fetcher=market_fetcher,
+            )
+            await _serve(sessions, deps)
     finally:
         await engine.dispose()
         sync_engine.dispose()
+
+
+async def _serve(sessions: async_sessionmaker[AsyncSession], deps: NodeDeps) -> None:
+    async with open_runner(sessions, deps=deps) as runner:
+        worker = Worker(JobQueue(sessions), get_settings())
+        for kind, handler in build_handlers(runner, sessions, deps).items():
+            worker.register(kind, handler)
+        install_signal_handlers(worker)
+        await worker.run()
 
 
 def main() -> None:

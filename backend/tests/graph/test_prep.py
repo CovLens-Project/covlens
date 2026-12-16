@@ -664,17 +664,18 @@ async def test_market_fetcher_is_called_per_indicator_and_its_failure_is_a_warni
     world.add("actuals", "MOCK_vl_report.csv", SERIES_CSV, CSV)
     run_id, input_set = world.run()
     state = world.state(run_id, input_set)
-    seen: list[tuple[str, dt.datetime, dt.datetime]] = []
+    seen: list[tuple[uuid.UUID, str, dt.date, dt.date]] = []
 
-    async def fetch(indicator: str, start: dt.datetime, end: dt.datetime) -> None:
-        seen.append((indicator, start, end))
+    async def fetch(run: uuid.UUID, indicator: str, start: dt.date, end: dt.date) -> None:
+        seen.append((run, indicator, start, end))
         if indicator == "SYSTEM_PRICE":
             raise ConnectionError("MOCK offline")
 
     deps.market_fetcher = fetch
     result = await call_node(prep_actuals, state, sessions, deps)
-    assert [s[0] for s in seen] == ["MID", "SYSTEM_PRICE"]
-    assert seen[0][1] == dt.datetime(2025, 10, 1, tzinfo=dt.UTC)
+    assert [s[1] for s in seen] == ["MID", "SYSTEM_PRICE"]
+    # Both period days are passed as dates; the adapter decides the windows (B-08).
+    assert seen[0] == (run_id, "MID", dt.date(2025, 10, 1), dt.date(2025, 12, 31))
     assert result["prep"]["actuals"]["status"] == "ok"
     assert [w["code"] for w in result["warnings"]] == ["market_unavailable"]
     assert "SYSTEM_PRICE" in result["warnings"][0]["message"]
