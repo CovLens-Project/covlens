@@ -296,12 +296,20 @@ async def _clause_no_branch(
     return list(await session.scalars(stmt))
 
 
+def _number_boundary_pattern(number: str) -> str:
+    # Neighbours may not be digits, dots or commas; "1.400." at a sentence end still needs
+    # to match, so a dot or comma followed by a non-digit is fine.
+    return rf"(?<![0-9.,]){re.escape(number)}(?![0-9]|[.,][0-9])"
+
+
 async def _number_branch(
     session: AsyncSession, numbers: list[str], f: ClauseFilter
 ) -> list[uuid.UUID]:
     if not numbers:
         return []
-    hits = [func.strpos(Clause.text, n) > 0 for n in numbers]
+    # Match only where the number is not part of a longer one: "21" is not in "2021" or
+    # "4.21" but is in "21 días" and "(21)". Sequential scan, as `strpos` was (no index used).
+    hits = [Clause.text.op("~")(_number_boundary_pattern(n)) for n in numbers]
     count = sum((cast(h, Integer) for h in hits[1:]), start=cast(hits[0], Integer))
     stmt = (
         _clause_scope(f)

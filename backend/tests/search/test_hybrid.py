@@ -386,3 +386,24 @@ async def test_common_token_is_kept_in_a_small_scope(
     f = ClauseFilter(project_id=project, document_version_ids=[version])
     hits = await search(sessions, "contrato", f, mode="keyword")
     assert sum(h.ranks.keyword is not None for h in hits) == 4
+
+
+async def test_number_matches_only_at_number_boundaries(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    bodies = {
+        "A": "MOCK vigente desde 2021 hasta nueva orden.",
+        "B": "MOCK see SC4.21 for details.",
+        "C": "MOCK plazo de 21 días corridos.",
+        "D": "MOCK plazo de (21) días.",
+        "E": "MOCK the cap is 1.400 and falls to 97%.",
+        "F": "MOCK la cifra es 21,5 y 21.5 por ciento.",
+        "G": "MOCK ends in 21.",
+    }
+    project, version, ids = await _seed_scope(sessions, bodies, "B04-NUM")
+    f = ClauseFilter(project_id=project, document_version_ids=[version])
+    got = {h.clause_id for h in await search(sessions, "plazo de 21", f, mode="keyword")
+           if h.ranks.number is not None}  # fmt: skip
+    assert got == {ids["C"], ids["D"], ids["G"]}
+    hits = await search(sessions, "tope 1.400 y 97%", f, mode="keyword")
+    assert [h.clause_id for h in hits if h.ranks.number is not None] == [ids["E"]]
