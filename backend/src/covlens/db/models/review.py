@@ -4,11 +4,12 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import CheckConstraint, UniqueConstraint
+from sqlalchemy import CheckConstraint, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from covlens.db.base import Base, IdMixin, fk, in_check, jsonb, values_of
-from covlens.domain.types import DecisionAction
+from covlens.db.base import Base, IdMixin, fk, flag, in_check, jsonb, values_of
+from covlens.domain.types import DecisionAction, FollowUpSource, FollowUpStatus
 
 REVIEW_REQUEST_KINDS = ("rule", "mapping", "interpretation", "version_conflict", "missing_type")
 CHECKLIST_STATUSES = ("unchecked", "agreed", "disagreed")
@@ -90,10 +91,22 @@ class Publication(IdMixin, Base):
 
 class FollowUp(IdMixin, Base):
     __tablename__ = "follow_ups"
+    __table_args__ = (
+        in_check("source", values_of(FollowUpSource)),
+        in_check("status", values_of(FollowUpStatus)),
+    )
 
     run_id: Mapped[uuid.UUID] = fk("runs", index=True)
+    publication_id: Mapped[uuid.UUID] = fk("publications", index=True)
     finding_id: Mapped[uuid.UUID | None] = fk("findings", nullable=True)
     title: Mapped[str]
     owner: Mapped[str | None]
     due_date: Mapped[dt.date | None]
     status: Mapped[str]
+    source: Mapped[str] = mapped_column(server_default="manual")
+    # False once the reviewer rewrote a cause proposal (screen 52).
+    linked: Mapped[bool] = flag()
+    # Basis frozen at publish time so later runs cannot move it (screen 52).
+    snapshot: Mapped[Any | None] = jsonb(nullable=True)
+    log: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"), nullable=False)
+    closed_at: Mapped[dt.datetime | None]
