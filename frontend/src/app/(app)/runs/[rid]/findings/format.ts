@@ -10,6 +10,9 @@ export const VERDICT_ORDER: readonly Verdict[] = ["normal", "caution", "suspecte
 export const COUNTED_FLAGS = ["human_check", "pending_approval"] as const satisfies readonly Flag[];
 export const FINDING_TYPES = ["consistency", "compliance", "deviation"] as const;
 
+// Cap on per-row detail requests from the table (see FindingsScreen).
+export const DETAIL_ROW_LIMIT = 50;
+
 export const t = (key: string) => labelFor("findings", key);
 
 // `mock` is shown whenever is_mock is set, even if the server left it out of the flag list (CLAUDE.md rule 3).

@@ -1,8 +1,11 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MOCK_USERS } from "../mocks/handlers";
+import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
+import { server } from "../mocks/server";
+import { DETAIL_ROW_LIMIT } from "./(app)/runs/[rid]/findings/format";
 import { RID_R1, RID_R2, findingDetail, listFindings } from "../mocks/findings";
 import { currentQuery, resetNavigation } from "../mocks/navigation";
 import { resetRuns } from "../mocks/runs";
@@ -121,6 +124,48 @@ describe("findings table", () => {
     await screen.findByText("가용률");
     expect(screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"))).toHaveLength(2);
     expect(screen.queryByRole("link", { name: /MOCK-VL-R1/ })).toBeNull();
+  });
+});
+
+describe("findings table detail loading", () => {
+  it("marks a row whose detail failed as an error, apart from no value, and retries it", async () => {
+    const fid = idOf(RID_R2, "availability");
+    let fail = true;
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/findings/${fid}`, () => {
+        if (fail) return HttpResponse.json({ error: { code: "BOOM", message: "x", details: {} } }, { status: 500 });
+        return HttpResponse.json(findingDetail(fid));
+      }),
+    );
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const row = await rowFor("가용률");
+    await waitFor(() => expect(within(row).getAllByText(L.findings.detail_error).length).toBeGreaterThan(0));
+    expect(within(row).queryByText("87")).toBeNull();
+    fail = false;
+    fireEvent.click(within(row).getByRole("button", { name: L.findings.detail_retry }));
+    await waitFor(() => expect(within(row).getByText("87")).toBeTruthy());
+    expect(within(row).queryByText(L.findings.detail_error)).toBeNull();
+  });
+
+  it("loads details only for the first rows and points the rest to the detail screen", async () => {
+    const base = listFindings(RID_R2, { input_set_id: null, type: null, state: null })[0]!;
+    const total = DETAIL_ROW_LIMIT + 2;
+    const items = Array.from({ length: total }, (_, i) => ({ ...base, id: `b1000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `모의 항목 ${i}`, item_key: `mock_${i}` }));
+    const asked = new Set<string>();
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/runs/${RID_R2}/findings`, () => HttpResponse.json({ items, total })),
+      http.get(`${MOCK_API_BASE}/v1/findings/:fid`, ({ params }) => {
+        asked.add(String(params.fid));
+        return HttpResponse.json(findingDetail(base.id));
+      }),
+    );
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const last = await rowFor(`모의 항목 ${total - 1}`);
+    const first = await rowFor("모의 항목 0");
+    await waitFor(() => expect(within(first).getByText("87")).toBeTruthy());
+    expect(asked.size).toBe(DETAIL_ROW_LIMIT);
+    expect(within(last).getAllByText(L.findings.detail_over_limit).length).toBeGreaterThan(0);
+    expect(within(first).queryByText(L.findings.detail_over_limit)).toBeNull();
   });
 });
 

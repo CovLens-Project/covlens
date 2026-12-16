@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -10,7 +11,7 @@ import { ApiError, api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
-import { COUNTED_FLAGS, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, parseType, parseVerdict, show, showQuantity, t } from "./format";
+import { COUNTED_FLAGS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, parseType, parseVerdict, show, showQuantity, t } from "./format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -93,13 +94,32 @@ export function FindingsScreen({ rid }: { rid: string }) {
   });
 
   const rows = list.data?.items ?? [];
-  // FindingRow carries no per-direction values, so each visible row also loads its detail (05 §2.4).
-  const details = useQueries({ queries: rows.map((r) => ({ queryKey: ["finding", r.id], queryFn: () => api.get("/v1/findings/{fid}", { params: { fid: r.id } }) })) });
-  const detailOf = new Map<string, FindingDetail>();
-  details.forEach((q, i) => {
-    const r = rows[i];
-    if (q.data && r) detailOf.set(r.id, q.data);
-  });
+  // FindingRow carries no per-direction values (contract gap, I-35/I-37 candidate), so visible rows also load
+  // their detail (05 §2.4). One request per row is unbounded, so only the first DETAIL_ROW_LIMIT rows do;
+  // the rest point to the detail screen instead of showing a blank that looks like "no value".
+  const loadable = rows.slice(0, DETAIL_ROW_LIMIT);
+  const details = useQueries({ queries: loadable.map((r) => ({ queryKey: ["finding", r.id], queryFn: () => api.get("/v1/findings/{fid}", { params: { fid: r.id } }) })) });
+  const detailIndex = new Map(loadable.map((r, i) => [r.id, i]));
+
+  // Loading, failure and "beyond the limit" each get their own text so none reads as an empty value.
+  function direction(r: FindingRow, withRetry: boolean, pick: (d: FindingDetail) => ReactNode): ReactNode {
+    const i = detailIndex.get(r.id);
+    const q = i === undefined ? undefined : details[i];
+    if (!q) return <span className={styles.sub}>{t("detail_over_limit")}</span>;
+    if (q.isError)
+      return (
+        <span role="alert" className={runStyles.error}>
+          {t("detail_error")}
+          {withRetry ? (
+            <button type="button" onClick={() => void q.refetch()}>
+              {t("detail_retry")}
+            </button>
+          ) : null}
+        </span>
+      );
+    if (!q.data) return <span className={styles.sub}>{t("detail_loading")}</span>;
+    return pick(q.data);
+  }
 
   const columns: Column<FindingRow>[] = [
     {
@@ -112,18 +132,15 @@ export function FindingsScreen({ rid }: { rid: string }) {
         </>
       ),
     },
-    { key: "contract", header: t("col_contract"), render: (r) => show(detailOf.get(r.id)?.consistency?.contract_value ?? detailOf.get(r.id)?.compliance?.threshold) },
-    { key: "model", header: t("col_model"), render: (r) => show(detailOf.get(r.id)?.consistency?.model_value) },
-    { key: "actual", header: t("col_actual"), render: (r) => show(detailOf.get(r.id)?.compliance?.value) },
-    { key: "consistency", header: t("col_consistency"), render: (r) => { const c = detailOf.get(r.id)?.consistency; return c ? consistencyLabel(c.result) : t("no_value"); } },
-    { key: "compliance", header: t("col_compliance"), render: (r) => showQuantity(detailOf.get(r.id)?.compliance?.margin) },
+    { key: "contract", header: t("col_contract"), render: (r) => direction(r, true, (d) => show(d.consistency?.contract_value ?? d.compliance?.threshold)) },
+    { key: "model", header: t("col_model"), render: (r) => direction(r, false, (d) => show(d.consistency?.model_value)) },
+    { key: "actual", header: t("col_actual"), render: (r) => direction(r, false, (d) => show(d.compliance?.value)) },
+    { key: "consistency", header: t("col_consistency"), render: (r) => direction(r, false, (d) => (d.consistency ? consistencyLabel(d.consistency.result) : t("no_value"))) },
+    { key: "compliance", header: t("col_compliance"), render: (r) => direction(r, false, (d) => showQuantity(d.compliance?.margin)) },
     {
       key: "deviation",
       header: t("col_deviation"),
-      render: (r) => {
-        const d = detailOf.get(r.id)?.deviation;
-        return d ? `${showQuantity(d)}${d.material ? ` · ${t("material")}` : ""}` : t("no_value");
-      },
+      render: (r) => direction(r, false, (d) => (d.deviation ? `${showQuantity(d.deviation)}${d.deviation.material ? ` · ${t("material")}` : ""}` : t("no_value"))),
     },
     { key: "verdict", header: t("col_verdict"), render: (r) => <Badge verdict={r.verdict} /> },
     {
