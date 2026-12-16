@@ -107,3 +107,59 @@ class JobKind(StrEnum):
 class Role(StrEnum):
     OPERATOR = "operator"
     REVIEWER = "reviewer"
+
+
+class TranslationStatus(StrEnum):
+    """clause_translations.status (04 §2.2, D-22)."""
+
+    PENDING = "pending"
+    DONE = "done"
+    CHECK_FAILED = "check_failed"
+    FAILED = "failed"
+
+
+class IngestStatus(StrEnum):
+    """document_versions.ingest_status. 04 names the column only; 05 §3 shows queued/done/failed."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+
+
+class ChecklistStatus(StrEnum):
+    UNCHECKED = "unchecked"
+    AGREED = "agreed"
+    DISAGREED = "disagreed"
+
+
+class ReviewRequestKind(StrEnum):
+    RULE = "rule"
+    MAPPING = "mapping"
+    INTERPRETATION = "interpretation"
+    VERSION_CONFLICT = "version_conflict"
+    MISSING_TYPE = "missing_type"
+
+
+class MappingStatus(StrEnum):
+    PROPOSED = "proposed"
+    APPROVED = "approved"
+    RUN_APPROVED = "run_approved"
+
+
+class ExclusionReason(StrEnum):
+    NOT_VALID_ON_REFERENCE_DATE = "not_valid_on_reference_date"
+    MOCK_IN_PUBLIC_RUN = "mock_in_public_run"
+    SUPERSEDED = "superseded"
+
+
+class ClauseRefKind(StrEnum):
+    DEFINITION = "definition"
+    CROSS_REF = "cross_ref"
+
+
+class HypothesisOutcome(StrEnum):
+    SUPPORTED = "supported"
+    REFUTED = "refuted"
+    NO_EVIDENCE = "no_evidence"
+    UNCERTAIN = "uncertain"
