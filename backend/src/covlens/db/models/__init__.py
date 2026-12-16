@@ -1,0 +1,85 @@
+"""All ORM models (04 §2). Importing this package registers every table on `Base.metadata`."""
+
+from covlens.db.models.accounts import Project, User
+from covlens.db.models.documents import (
+    ActualSeries,
+    CellMapping,
+    Clause,
+    ClauseChunk,
+    ClauseLabel,
+    ClauseRef,
+    ClauseTranslation,
+    Document,
+    DocumentVersion,
+    ModelCell,
+    OutageEvent,
+    Upload,
+)
+from covlens.db.models.findings import (
+    CalcRecord,
+    Explanation,
+    Finding,
+    Hypothesis,
+    InterpretationResult,
+    Question,
+)
+from covlens.db.models.records import AuditEvent, LlmCall
+from covlens.db.models.review import (
+    ChecklistItem,
+    FollowUp,
+    Publication,
+    ReportDraft,
+    ReviewDecision,
+    ReviewRequest,
+    WatchlistProposal,
+)
+from covlens.db.models.rules import Approval, CoverageReport, RuleVersion
+from covlens.db.models.runs import (
+    Job,
+    MarketSnapshot,
+    Run,
+    RunInput,
+    RunInputExclusion,
+    RunStep,
+)
+
+__all__ = [
+    "ActualSeries",
+    "Approval",
+    "AuditEvent",
+    "CalcRecord",
+    "CellMapping",
+    "ChecklistItem",
+    "Clause",
+    "ClauseChunk",
+    "ClauseLabel",
+    "ClauseRef",
+    "ClauseTranslation",
+    "CoverageReport",
+    "Document",
+    "DocumentVersion",
+    "Explanation",
+    "Finding",
+    "FollowUp",
+    "Hypothesis",
+    "InterpretationResult",
+    "Job",
+    "LlmCall",
+    "MarketSnapshot",
+    "ModelCell",
+    "OutageEvent",
+    "Project",
+    "Publication",
+    "Question",
+    "ReportDraft",
+    "ReviewDecision",
+    "ReviewRequest",
+    "RuleVersion",
+    "Run",
+    "RunInput",
+    "RunInputExclusion",
+    "RunStep",
+    "Upload",
+    "User",
+    "WatchlistProposal",
+]
