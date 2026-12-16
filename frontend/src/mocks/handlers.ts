@@ -94,7 +94,7 @@ function reviewerOf(request: Request): UserOut | undefined {
 const forbidden = () => HttpResponse.json(errorBody("FORBIDDEN", "reviewer role required"), { status: 403 });
 const invalid = (message: string) => HttpResponse.json(errorBody("VALIDATION_ERROR", message), { status: 422 });
 // D-41: the first decision the graph's allowed table would refuse, as the 422 details; undefined when all pass.
-const ALLOWED: Record<string, readonly string[]> = { approve: ["rule", "mapping", "interpretation", "version_conflict"], revise: ["rule", "interpretation"], reject: ["rule", "mapping", "interpretation"] };
+const ALLOWED: Record<string, readonly string[]> = { approve: ["rule", "mapping", "interpretation", "version_conflict", "missing_type"], revise: ["rule", "interpretation"], reject: ["rule", "mapping", "interpretation"] };
 function checkDecisions(decisions: readonly DecisionIn[], requests: readonly components["schemas"]["ReviewRequestOut"][]): { index: number; reason: string } | undefined {
   const seen = new Set<string>();
   for (const [index, d] of decisions.entries()) {

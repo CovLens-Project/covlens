@@ -312,6 +312,60 @@ describe("decision payloads and errors", () => {
     expect(sent.body).toEqual({ decisions: [{ request_id: expect.any(String), action: "approve", reason: "승인", payload: {} }] });
   });
 
+  it("confirms a missing type: approve sends an empty payload and the dialog says it is not asked again", async () => {
+    await openDecisions();
+    const sent = capture();
+    pick("approve");
+    fireEvent.click(screen.getByRole("radio", { name: /불가항력 조항/ }));
+    expect(screen.getByText(L.review.help_approve_missing_type)).toBeTruthy();
+    expect((screen.getByRole("button", { name: L.review.submit }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(reasonBox(), { target: { value: "계약서에 불가항력 조항 없음 확인" } });
+    fireEvent.click(screen.getByRole("button", { name: L.review.submit }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(L.review.confirm_missing_type_note)).toBeTruthy();
+    expect(dialog.textContent).toContain(L.review.action_missing_type_confirm);
+    fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect(sent.body).toEqual({ decisions: [{ request_id: expect.any(String), action: "approve", reason: "계약서에 불가항력 조항 없음 확인", payload: {} }] });
+  });
+
+  it("offers no missing_type target for reject or revise", async () => {
+    await openDecisions();
+    for (const a of ["reject", "revise"] as const) {
+      pick(a);
+      expect(screen.queryByRole(a === "reject" ? "checkbox" : "radio", { name: /불가항력 조항/ })).toBeNull();
+    }
+  });
+
+  it("shows why a cross reference is asked: clause, written reference, suggested target, expected content", async () => {
+    await openDecisions();
+    const card = document.querySelector('[data-request="rule"] [data-xref="mismatch"]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain("제 12조");
+    expect(card.textContent).toContain("제 14조");
+    expect(card.textContent).toContain("원상복구 의무를 정한 조항");
+    expect(card.textContent).toContain(L.review.xref_written);
+    expect(screen.getByText(new RegExp(L.request_why.cross_reference_mismatch))).toBeTruthy();
+    // a general rule request keeps the pending_approval wording and has no cross-reference block
+    expect(screen.getAllByText(new RegExp(L.request_why.pending_approval)).length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[data-xref="mismatch"]').length).toBe(1);
+  });
+
+  it("answers the mock's D-43 checks: missing_type accepts approve and refuses reject with 422", async () => {
+    const reqs = (await (await fetch(`${MOCK_API_BASE}/v1/runs/${RID_R2}/review`, { headers: { Authorization: "Bearer mock-token-reviewer" } })).json()) as { requests: { id: string; kind: string }[] };
+    const missing = reqs.requests.find((r) => r.kind === "missing_type")!;
+    const post = (action: string) =>
+      fetch(`${MOCK_API_BASE}/v1/runs/${RID_R2}/decisions`, {
+        method: "POST",
+        headers: { Authorization: "Bearer mock-token-reviewer", "Content-Type": "application/json" },
+        body: JSON.stringify({ decisions: [{ request_id: missing.id, action, reason: "확인", payload: {} }] }),
+      });
+    const rejected = await post("reject");
+    expect(rejected.status).toBe(422);
+    expect(await rejected.json()).toEqual({ error: { code: "INVALID_DECISION", message: expect.any(String), details: { index: 0, reason: "action_not_allowed_for_kind" } } });
+    expect((await post("approve")).status).toBe(202);
+  });
+
   it("shows INVALID_DECISION with the index and the reason in Korean", async () => {
     await openDecisions();
     server.use(http.post(`${MOCK_API_BASE}/v1/runs/:rid/decisions`, () => HttpResponse.json({ error: { code: "INVALID_DECISION", message: "english", details: { index: 0, reason: "request_already_decided" } } }, { status: 422 })));

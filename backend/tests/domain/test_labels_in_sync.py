@@ -36,6 +36,7 @@ NON_ENUM_SECTIONS = {
     "findings",
     "finding_consistency",
     "review",
+    "request_why",
     "dashboard",
     "draft_issue",  # a Literal, checked below
     "api_error",

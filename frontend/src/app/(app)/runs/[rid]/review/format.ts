@@ -8,9 +8,10 @@ export const t = (key: string) => labelFor("review", key);
 
 export const ACTIONS: readonly DecisionAction[] = ["approve", "revise", "reject", "supplement", "reject_run"];
 
-// D-41 / review_apply.ALLOWED_DECISIONS: approve skips missing_type, revise applies to rules and
-// interpretations, reject to rules, interpretations and mappings.
-const APPROVABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation", "version_conflict"];
+// D-41 / D-43 review_apply.ALLOWED_DECISIONS: approve covers every kind (for missing_type it confirms
+// "no such clause"), revise applies to rules and interpretations, reject to rules, interpretations and
+// mappings. missing_type takes only approve and supplement.
+const APPROVABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation", "version_conflict", "missing_type"];
 const REVISABLE: readonly ReviewRequestOut["kind"][] = ["rule", "interpretation"];
 const REJECTABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation"];
 
@@ -83,4 +84,19 @@ export function buildDecisions(form: DecisionForm, requests: readonly ReviewRequ
   if (reason === "") return { error: "reason_required" };
   if (action === "approve") return { decisions: [{ request_id: req.id, action, reason, payload: approvePayload(req, form.option) }] };
   return { decisions: chosen.map((r) => ({ request_id: r.id, action, reason, payload: {} })) };
+}
+
+export type CrossReference = { clause_no: string; written: string; suggested: string; expected: string };
+
+// D-43 (3): the impact carries the findings as `cross_references`; a single flat object is read too.
+export function crossReferencesOf(req: ReviewRequestOut): CrossReference[] {
+  if (req.why !== "cross_reference_mismatch") return [];
+  const impact = req.impact ?? {};
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const one = (x: unknown): CrossReference => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    return { clause_no: text(o.clause_no), written: text(o.written), suggested: text(o.suggested), expected: text(o.expected) };
+  };
+  const list = Array.isArray(impact.cross_references) ? impact.cross_references.map(one) : [one(impact)];
+  return list.filter((c) => c.written !== "" || c.suggested !== "" || c.expected !== "");
 }
