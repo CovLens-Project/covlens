@@ -42,7 +42,7 @@ make up          # 로컬 postgres + minio + api + worker
 
 1. **판정과 숫자는 코드가 낸다.** 계산은 `calc`(산식 ID + 버전), 판정은 결정표 순수 함수. LLM이 낸 숫자를 판정·보고서에 그대로 쓰지 않는다.
 2. **원본 자료를 저장소에 넣지 않는다.** `dataset/`, `sources/`, `_LOCAL_ONLY`, `*.onnx`는 `.gitignore`에 있고 올리지 않는다. 테스트 고정값은 `backend/tests/fixtures/`의 작은 모의 파일과 CASE JSON만 쓴다.
-3. **시연 자료의 승인은 장기 메모리에 들어가지 않는다.** 시연 자료 구분은 데이터(`is_mock`, `mock` 열)로 한다.
+3. **검토자가 승인한 규칙·매핑은 장기 메모리(`long_term`)에 쌓는다. 시연 기본 조건으로 이번 실행에만 승인한 것(`run` 범위)은 넣지 않는다.** 시연 자료 구분은 데이터(`is_mock`, `mock` 열)로 한다.
 4. **비밀 값을 커밋하지 않는다.** `.env`, API 키, 토큰은 저장소·로그·테스트 출력에 나오면 안 된다. 예시는 `.env.example`만.
 5. **LLM 호출은 `covlens.llm.call()`만 거친다.** 노드 코드가 SDK나 모델 이름을 직접 다루지 않는다. 호출은 모두 `llm_calls`에 기록한다.
 6. **외부 API는 Elexon Insights 하나.** Nord Pool, CENACE SW-PML은 쓰지 않는다.
