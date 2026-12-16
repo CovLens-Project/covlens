@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -9,19 +9,38 @@ import { LABELS_KO } from "@covlens/contracts";
 import { Badge, Button, Dialog } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
+import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
 import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
-import { ACTIONS, buildDecisions, t, targetsFor } from "./format";
+import { ACTIONS, EMPTY_REVISION, REVISION_FIELDS, buildDecisions, t, targetsFor, type Revision } from "./format";
 import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
 
 const DOCUMENT_ROLES = Object.keys(LABELS_KO.document_role);
 const isVerdict = (v: unknown): v is Verdict => typeof v === "string" && v in LABELS_KO.verdict;
+
+type PreviewResult = { item_key: string; verdict: Verdict };
+
+// Real previews (review_view): an interpretation lists per-item verdicts, a version conflict gives its valid period.
+function previewResults(preview: Record<string, unknown> | null | undefined): PreviewResult[] {
+  const raw = preview?.results;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r: unknown) => {
+    const x = r as { item_key?: unknown; verdict?: unknown };
+    return typeof x.item_key === "string" && isVerdict(x.verdict) ? [{ item_key: x.item_key, verdict: x.verdict }] : [];
+  });
+}
+
+function periodOf(preview: Record<string, unknown> | null | undefined): string | null {
+  const from = typeof preview?.valid_from === "string" ? preview.valid_from : null;
+  const to = typeof preview?.valid_to === "string" ? preview.valid_to : null;
+  return from || to ? `${from ?? ""} ~ ${to ?? ""}` : null;
+}
 
 function RequestCard({ req }: { req: ReviewRequestOut }) {
   return (
@@ -32,23 +51,25 @@ function RequestCard({ req }: { req: ReviewRequestOut }) {
       <p className={runStyles.muted}>
         {t("request_why")}: {req.why}
       </p>
-      <p className={runStyles.muted}>
-        {fill(t("request_evidence"), { n: req.evidence?.length ?? 0 })}
-        {typeof req.impact?.findings === "number" ? ` · ${fill(t("request_impact_findings"), { n: req.impact.findings })}` : ""}
-      </p>
+      <p className={runStyles.muted}>{fill(t("request_evidence"), { n: req.evidence?.length ?? 0 })}</p>
       {req.options.length > 0 ? (
         <ul className={runStyles.list}>
-          {req.options.map((o) => (
-            <li key={o.value}>
-              {o.label}
-              {isVerdict(o.preview?.verdict) ? (
-                <span className={runStyles.muted}>
-                  {" "}
-                  · {t("request_preview")} <Badge verdict={o.preview.verdict} />
-                </span>
-              ) : null}
-            </li>
-          ))}
+          {req.options.map((o) => {
+            const results = previewResults(o.preview);
+            const period = periodOf(o.preview);
+            return (
+              <li key={o.value}>
+                {o.label}
+                {period ? <span className={runStyles.muted}> · {period}</span> : null}
+                {results.map((r) => (
+                  <span key={r.item_key} className={runStyles.muted}>
+                    {" "}
+                    · {t("request_preview")} {r.item_key} <Badge verdict={r.verdict} />
+                  </span>
+                ))}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
     </li>
@@ -57,8 +78,10 @@ function RequestCard({ req }: { req: ReviewRequestOut }) {
 
 export function DecisionScreen({ rid }: { rid: string }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const { session } = useSession();
   const canDecide = hasRole(session?.user.role, "reviewer");
+  const canResume = hasRole(session?.user.role, "operator");
   const run = useQuery({ queryKey: ["run", rid], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }) });
   const review = useQuery({ queryKey: ["review", rid], queryFn: () => api.get("/v1/runs/{rid}/review", { params: { rid } }) });
   const checklist = useQuery({ queryKey: ["checklist", rid], queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid } }) });
@@ -67,13 +90,15 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const [targets, setTargets] = useState<string[]>([]);
   const [option, setOption] = useState("");
   const [supplements, setSupplements] = useState<string[]>([]);
+  const [revision, setRevision] = useState<Revision>(EMPTY_REVISION);
   const [confirming, setConfirming] = useState(false);
 
   const requests = review.data?.requests ?? [];
   const candidates = targetsFor(action, requests);
-  const built = buildDecisions({ action, reason, targets, option, supplements }, requests);
+  const built = buildDecisions({ action, reason, targets, option, supplements, revision }, requests);
   const locked = review.data?.locked ?? true;
   const waiting = run.data?.status === "waiting_review";
+  const awaitingSupplement = run.data?.status === "waiting_supplement";
   const publishing = run.data?.status === "waiting_publish";
   const published = run.data?.status === "published";
   const left = (checklist.data?.items ?? []).filter((i) => i.status === "unchecked").length;
@@ -82,8 +107,20 @@ export function DecisionScreen({ rid }: { rid: string }) {
 
   const submit = useMutation({
     mutationFn: (decisions: components["schemas"]["DecisionIn"][]) => api.post("/v1/runs/{rid}/decisions", { params: { rid }, body: { decisions } }),
-    onSuccess: () => router.push(`/runs/${rid}/progress`),
+    onSuccess: async (out) => {
+      await qc.invalidateQueries({ queryKey: ["run", rid] });
+      // 05 §2.5: a general supplement stops at waiting_supplement; stay here so the resume button is in reach.
+      if (out.status !== "waiting_supplement") router.push(`/runs/${rid}/progress`);
+    },
+    onError: () => Promise.all([qc.invalidateQueries({ queryKey: ["run", rid] }), qc.invalidateQueries({ queryKey: ["review", rid] })]),
     onSettled: () => setConfirming(false),
+  });
+  const resume = useMutation({
+    mutationFn: () => api.post("/v1/runs/{rid}:resume-after-supplement", { params: { rid } }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ["run", rid] });
+      router.push(`/runs/${rid}/progress`);
+    },
   });
 
   function pickAction(next: DecisionAction) {
@@ -91,18 +128,11 @@ export function DecisionScreen({ rid }: { rid: string }) {
     setTargets([]);
     setOption("");
     setSupplements([]);
+    setRevision(EMPTY_REVISION);
   }
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
-  const errorText = !submit.isError
-    ? null
-    : submit.error instanceof ApiError && submit.error.status === 409
-      ? t("locked_conflict")
-      : submit.error instanceof ApiError && submit.error.status === 403
-        ? t("forbidden")
-        : submit.error instanceof ApiError
-          ? submit.error.message
-          : t("submit_error");
+  const submitError = !submit.isError ? null : submit.error instanceof ApiError && submit.error.status === 403 ? t("forbidden") : errorText(submit.error, t("submit_error"));
 
   const content = (
     <>
@@ -131,7 +161,26 @@ export function DecisionScreen({ rid }: { rid: string }) {
             </p>
           ) : null}
           {!canDecide ? <p className={runStyles.notice}>{t("reviewer_only")}</p> : null}
-          {!waiting && !publishing && !published ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
+          {awaitingSupplement ? (
+            <section className={runStyles.panel} aria-label={t("supplement_waiting_short")}>
+              <p className={runStyles.warn} role="status">
+                {t("supplement_waiting")}
+              </p>
+              {canResume ? (
+                <Button kind="primary" disabled={resume.isPending} onClick={() => resume.mutate()}>
+                  {t("resume_supplement")}
+                </Button>
+              ) : (
+                <p className={runStyles.notice}>{t("reviewer_only")}</p>
+              )}
+              {resume.isError ? (
+                <p role="alert" className={runStyles.error}>
+                  {errorText(resume.error, t("resume_error"))}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+          {!waiting && !publishing && !published && !awaitingSupplement ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
           {publishing ? <PublishPanel run={run.data} canPublish={canDecide} /> : null}
           {published ? <PublishedLine run={run.data} /> : null}
         </>
@@ -172,12 +221,12 @@ export function DecisionScreen({ rid }: { rid: string }) {
                   {candidates.map((r) => (
                     <label key={r.id} className={styles.choice}>
                       <input
-                        type={action === "approve" ? "radio" : "checkbox"}
+                        type={action === "approve" || action === "revise" ? "radio" : "checkbox"}
                         name="target"
                         checked={targets.includes(r.id)}
                         disabled={blocked}
                         onChange={() => {
-                          setTargets(action === "approve" ? [r.id] : toggle(targets, r.id));
+                          setTargets(action === "approve" || action === "revise" ? [r.id] : toggle(targets, r.id));
                           setOption("");
                         }}
                       />
@@ -202,6 +251,19 @@ export function DecisionScreen({ rid }: { rid: string }) {
                 </div>
               </fieldset>
             ) : null}
+            {action === "revise" ? (
+              <fieldset className={styles.fieldset}>
+                <legend>{t("revise_title")}</legend>
+                <div className={styles.choices}>
+                  {REVISION_FIELDS.map((f) => (
+                    <label key={f} className={runStyles.field}>
+                      {t(f === "formula_id" ? "f_formula" : `f_${f}`)}
+                      <input value={revision[f]} onChange={(e) => setRevision({ ...revision, [f]: e.target.value })} disabled={blocked} />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ) : null}
             {action === "supplement" ? (
               <fieldset className={styles.fieldset}>
                 <legend>{t("supplement_title")}</legend>
@@ -221,9 +283,9 @@ export function DecisionScreen({ rid }: { rid: string }) {
               <textarea className={styles.memo} value={reason} onChange={(e) => setReason(e.target.value)} disabled={blocked} />
             </label>
             {"error" in built ? <p className={styles.hint}>{t(built.error)}</p> : null}
-            {errorText ? (
+            {submitError ? (
               <p role="alert" className={runStyles.error}>
-                {errorText}
+                {submitError}
               </p>
             ) : null}
             <div className={styles.actions}>

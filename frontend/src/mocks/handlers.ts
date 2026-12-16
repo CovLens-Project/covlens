@@ -7,7 +7,8 @@ import { actualsFor, dueChecksFor, runsFor } from "./assets";
 import { addPublication, publicationOf, reportsFor, resetReports } from "./reports";
 import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
-import { allChecked, checklistOf, putChecklist, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
+import { auditOf } from "./audit";
+import { allChecked, checklistOf, putChecklist, putDraft, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { CLAUSES, DOCUMENTS, MAPPINGS, RULES, VID_CONTRACT } from "./data";
 
@@ -36,6 +37,8 @@ type ChecklistResponse = components["schemas"]["ChecklistResponse"];
 type ChecklistPutRequest = components["schemas"]["ChecklistPutRequest"];
 type ReviewResponse = components["schemas"]["ReviewResponse"];
 type PublishRequest = components["schemas"]["PublishRequest"];
+type DecisionIn = components["schemas"]["DecisionIn"];
+type ReportDraftPutRequest = components["schemas"]["ReportDraftPutRequest"];
 type DecisionsRequest = components["schemas"]["DecisionsRequest"];
 type DecisionsResponse = components["schemas"]["DecisionsResponse"];
 type ListResponse<T> = { items: T[]; total: number };
@@ -90,6 +93,35 @@ function reviewerOf(request: Request): UserOut | undefined {
 
 const forbidden = () => HttpResponse.json(errorBody("FORBIDDEN", "reviewer role required"), { status: 403 });
 const invalid = (message: string) => HttpResponse.json(errorBody("VALIDATION_ERROR", message), { status: 422 });
+// D-41: the first decision the graph's allowed table would refuse, as the 422 details; undefined when all pass.
+const ALLOWED: Record<string, readonly string[]> = { approve: ["rule", "mapping", "interpretation", "version_conflict"], revise: ["rule", "interpretation"], reject: ["rule", "mapping", "interpretation"] };
+function checkDecisions(decisions: readonly DecisionIn[], requests: readonly components["schemas"]["ReviewRequestOut"][]): { index: number; reason: string } | undefined {
+  const seen = new Set<string>();
+  for (const [index, d] of decisions.entries()) {
+    const bad = (reason: string) => ({ index, reason });
+    if (d.reason.trim() === "") return bad("reason_blank");
+    const req = requests.find((r) => r.id === d.request_id);
+    if (d.request_id && !req) return bad("request_not_in_run");
+    if (d.action in ALLOWED) {
+      if (!req) return bad("request_required");
+      if (!ALLOWED[d.action]!.includes(req.kind)) return bad("action_not_allowed_for_kind");
+    }
+    if (req) {
+      if (seen.has(req.id)) return bad("request_decided_twice");
+      seen.add(req.id);
+    }
+    const payload = d.payload ?? {};
+    if (d.action === "revise" && Object.keys(payload).length === 0) return bad("revise_payload_empty");
+    if (d.action === "approve" && req?.kind === "interpretation") {
+      if (payload.interpretation === undefined) return bad("interpretation_missing");
+      if (!req.options.some((o) => o.value === payload.interpretation)) return bad("interpretation_out_of_range");
+    }
+    if (d.action === "approve" && req?.kind === "version_conflict" && !req.options.some((o) => o.value === payload.document_version_id)) return bad("document_version_not_offered");
+    if (d.action === "supplement" && payload.requested_items !== undefined && !Array.isArray(payload.requested_items)) return bad("requested_items_invalid");
+  }
+  return undefined;
+}
+
 const notWaiting = () => HttpResponse.json(errorBody("RUN_NOT_WAITING_REVIEW", "run is not waiting for review"), { status: 409 });
 
 export const handlers = [
@@ -342,10 +374,10 @@ export const handlers = [
     const reviewer = reviewerOf(request);
     if (!reviewer) return forbidden();
     const body = (await request.json()) as ChecklistPutRequest;
-    if (body.note.trim() === "") return invalid("note must not be empty");
+    if (body.note.trim() === "") return HttpResponse.json(errorBody("INVALID_NOTE", "A note is required"), { status: 422 });
     if (!isWaitingReview(rid)) return notWaiting();
     const item: ChecklistItem | undefined = putChecklist(rid, String(params.fid), body.status, body.note, reviewer.id);
-    return item ? HttpResponse.json(item) : notFound();
+    return item ? HttpResponse.json(item) : HttpResponse.json(errorBody("CHECKLIST_ITEM_NOT_FOUND", "Checklist item not found"), { status: 404 });
   }),
   http.get(`${MOCK_API_BASE}/v1/runs/:rid/review`, ({ params }) => {
     const rid = String(params.rid);
@@ -358,25 +390,47 @@ export const handlers = [
     if (!peekRun(rid)) return notFound();
     if (!reviewerOf(request)) return forbidden();
     const body = (await request.json()) as DecisionsRequest;
-    if (body.decisions.length === 0 || body.decisions.some((d) => d.reason.trim() === "")) return invalid("reason must not be empty");
+    if (body.decisions.length === 0 || body.decisions.some((d) => d.reason === "")) return invalid("reason must not be empty");
     if (!isWaitingReview(rid)) return notWaiting();
-    if (!allChecked(rid)) return HttpResponse.json(errorBody("REVIEW_LOCKED", "checklist is not complete"), { status: 409 });
+    if (!allChecked(rid)) return HttpResponse.json(errorBody("CHECKLIST_LOCKED", "checklist is not complete"), { status: 409 });
+    const bad = checkDecisions(body.decisions, requestsOf(rid));
+    if (bad) return HttpResponse.json({ error: { code: "INVALID_DECISION", message: "A decision cannot be applied", details: bad } }, { status: 422 });
     recordDecisions(rid, body.decisions);
-    const first = body.decisions[0]!;
-    // 03 §2.3: supplement stops without resuming, reject_run ends the run, the rest resume.
+    // 03 §2.3: a general supplement stops without resuming, reject_run ends the run, the rest resume.
     let out: DecisionsResponse;
-    if (first.action === "supplement") out = { route: "supplement", status: "waiting_supplement" };
-    else if (first.action === "reject_run") out = { route: "reject_run", status: "rejected" };
-    else if (first.action === "revise") out = { route: "revise_rules", status: "running" };
+    if (body.decisions.some((d) => d.action === "supplement")) out = { route: "supplement", status: "waiting_supplement" };
+    else if (body.decisions.some((d) => d.action === "reject_run")) out = { route: "reject_run", status: "rejected" };
+    else if (body.decisions.some((d) => d.action === "revise")) out = { route: "revise_rules", status: "running" };
     else out = { route: "approve", status: "running" };
     // The mock has no graph to resume, so an approval lands straight at the publish gate with its draft.
-    setRunStatus(rid, out.status === "running" && first.action === "approve" ? "waiting_publish" : out.status);
+    setRunStatus(rid, out.status === "running" && out.route === "approve" ? "waiting_publish" : out.status);
     return HttpResponse.json(out, { status: 202 });
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:resume-after-supplement`, ({ params }) => {
+    const rid = String(params.rid);
+    const run = peekRun(rid);
+    if (!run) return notFound();
+    if (run.status !== "waiting_supplement") return HttpResponse.json(errorBody("RUN_NOT_WAITING_SUPPLEMENT", "run is not waiting for a supplement"), { status: 409 });
+    // No graph to resume: the run goes back to the review stop.
+    setRunStatus(rid, "waiting_review");
+    return HttpResponse.json({ status: "queued" });
+  }),
+  http.put(`${MOCK_API_BASE}/v1/runs/:rid/report-draft`, async ({ params, request }) => {
+    const run = peekRun(String(params.rid));
+    if (!run) return notFound();
+    const reviewer = reviewerOf(request);
+    if (!reviewer) return forbidden();
+    if (run.status !== "waiting_publish") return HttpResponse.json(errorBody("RUN_NOT_WAITING_PUBLISH", "run is not waiting to publish"), { status: 409 });
+    return HttpResponse.json(putDraft(run, (await request.json()) as ReportDraftPutRequest, reviewer.id));
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/audit`, ({ params }) => {
+    const out = auditOf(String(params.rid));
+    return out ? HttpResponse.json(out) : notFound();
   }),
   http.get(`${MOCK_API_BASE}/v1/runs/:rid/report-draft`, ({ params }) => {
     const run = peekRun(String(params.rid));
     if (!run) return notFound();
-    if (run.status !== "waiting_publish" && run.status !== "published") return HttpResponse.json(errorBody("NO_DRAFT", "draft not written yet"), { status: 409 });
+    if (run.status !== "waiting_publish" && run.status !== "published") return HttpResponse.json(errorBody("REPORT_DRAFT_NOT_FOUND", "Report draft not found"), { status: 404 });
     return HttpResponse.json(reportDraftOf(run));
   }),
   http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:publish`, async ({ params, request }) => {
@@ -386,11 +440,14 @@ export const handlers = [
     const reviewer = reviewerOf(request);
     if (!reviewer) return forbidden();
     if (run.status !== "waiting_publish") return HttpResponse.json(errorBody("RUN_NOT_WAITING_PUBLISH", "run is not waiting to publish"), { status: 409 });
+    const issues = reportDraftOf(run).validation.issues ?? [];
+    if (issues.length > 0) return HttpResponse.json({ error: { code: "DRAFT_HAS_ISSUES", message: "The draft has problems", details: { issues } } }, { status: 409 });
     const body = (await request.json()) as PublishRequest;
     recordPublish(rid, body);
     addPublishedFollowUps(run, body);
     addPublication(rid, reportDraftOf(run).sections, reviewer.display_name);
     setRunStatus(rid, "published");
-    return HttpResponse.json({ status: "published" }, { status: 202 });
+    // The real API answers 202 `queued` and the worker publishes; the mock lands on the end state at once.
+    return HttpResponse.json({ status: "queued" }, { status: 202 });
   }),
 ];

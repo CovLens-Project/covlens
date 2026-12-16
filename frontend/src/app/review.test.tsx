@@ -134,13 +134,13 @@ describe("checklist", () => {
     expect(within(card).getByRole("button", { name: L.review.detail_retry })).toBeTruthy();
   });
 
-  it("shows the server message when the run changed under the reviewer (409)", async () => {
+  it("shows the code's Korean line when the run changed under the reviewer (409)", async () => {
     server.use(http.put(`${MOCK_API_BASE}/v1/runs/:rid/checklist/:fid`, () => HttpResponse.json(errorBody("RUN_NOT_WAITING_REVIEW", "x"), { status: 409 })));
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await screen.findByRole("article", { name: "가용률" });
     await waitFor(() => expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(card).getByRole("button", { name: L.review.agree_next }));
-    expect((await screen.findByRole("alert")).textContent).toBe(L.review.conflict_item);
+    expect((await screen.findByRole("alert")).textContent).toBe(L.api_error.RUN_NOT_WAITING_REVIEW);
   });
 });
 
@@ -173,8 +173,8 @@ describe("decisions", () => {
     expect(screen.getByText(/가용률 규칙/, { selector: "strong" })).toBeTruthy();
     for (const a of ["approve", "revise", "reject", "supplement", "reject_run"] as const) {
       pickAction(a);
-      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "approve" ? "radio" : "checkbox", { name: /가용률 규칙/ })[0]!);
-      if (a === "approve") fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
+      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "reject" ? "checkbox" : "radio", { name: /가용률 규칙/ })[0]!);
+      if (a === "revise") fireEvent.change(screen.getByLabelText(L.review.f_metric), { target: { value: "availability" } });
       if (a === "supplement") fireEvent.click(screen.getByRole("checkbox", { name: L.document_role.actuals }));
       expect(submitBtn().disabled).toBe(true);
       expect(screen.getByText(L.review.reason_required)).toBeTruthy();
@@ -200,20 +200,23 @@ describe("decisions", () => {
     expect(sent.body).toMatchObject({ decisions: [{ action: "approve", reason: "모의 사유", payload: { interpretation: "B" }, request_id: expect.any(String) }] });
   });
 
-  it("sends revise for each chosen rule or mapping", async () => {
+  it("sends revise for one rule or interpretation with only the filled RuleRevision fields", async () => {
     await openDecisions();
     const sent = captureDecisions();
     pickAction("revise");
-    expect(screen.queryByRole("checkbox", { name: /해석/ })).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: /가용률 규칙/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /모델 매핑/ }));
-    fireEvent.change(reasonBox(), { target: { value: "모의 수정 사유" } });
+    // D-41: a mapping cannot be revised, only rules and interpretations.
+    expect(screen.queryByRole("radio", { name: /모델 매핑/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
+    fireEvent.change(reasonBox(), { target: { value: "수정 사유" } });
+    expect(screen.getByText(L.review.revise_required)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(L.review.f_threshold), { target: { value: "[1]" } });
+    expect(screen.getByText(L.review.threshold_invalid)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(L.review.f_threshold), { target: { value: '{"value": 0.9, "unit": "ratio"}' } });
+    fireEvent.change(screen.getByLabelText(L.review.f_metric), { target: { value: "availability" } });
     fireEvent.click(submitBtn());
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: L.review.confirm_submit }));
     await waitFor(() => expect(sent.body).toBeDefined());
-    const decisions = (sent.body as { decisions: { action: string; reason: string; payload: object }[] }).decisions;
-    expect(decisions).toHaveLength(2);
-    expect(decisions.every((d) => d.action === "revise" && d.reason === "모의 수정 사유")).toBe(true);
+    expect(sent.body).toMatchObject({ decisions: [{ action: "revise", reason: "수정 사유", payload: { metric: "availability", threshold: { value: 0.9, unit: "ratio" } }, request_id: expect.any(String) }] });
   });
 
   it("sends reject, supplement with the requested items, and reject_run", async () => {
@@ -256,12 +259,12 @@ describe("decisions", () => {
 
   it("shows the lock message when the server answers 409", async () => {
     await openDecisions();
-    server.use(http.post(`${MOCK_API_BASE}/v1/runs/:rid/decisions`, () => HttpResponse.json(errorBody("REVIEW_LOCKED", "locked"), { status: 409 })));
+    server.use(http.post(`${MOCK_API_BASE}/v1/runs/:rid/decisions`, () => HttpResponse.json(errorBody("CHECKLIST_LOCKED", "locked"), { status: 409 })));
     pickAction("reject_run");
     fireEvent.change(reasonBox(), { target: { value: "모의 사유" } });
     fireEvent.click(submitBtn());
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: L.review.confirm_submit }));
-    expect((await screen.findByRole("alert")).textContent).toBe(L.review.locked_conflict);
+    expect((await screen.findByRole("alert")).textContent).toBe(L.api_error.CHECKLIST_LOCKED);
     expect(currentPath()).not.toContain("progress");
   });
 
