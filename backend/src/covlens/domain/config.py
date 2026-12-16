@@ -94,6 +94,31 @@ class MockDefault(_Strict):
     source: str
 
 
+def ascii_digits(regex: str) -> str:
+    """Rewrite `\\d` as ASCII `0-9`, in or out of a character class.
+
+    Garbled formula glyphs (Arabic-Indic digits) satisfy Unicode `\\d` and would start clauses.
+    A global `re.ASCII` is not used: it would also narrow `\\w` and drop accented letters.
+    """
+    out: list[str] = []
+    in_class = False
+    i = 0
+    while i < len(regex):
+        ch = regex[i]
+        if ch == "\\" and i + 1 < len(regex):
+            nxt = regex[i + 1]
+            out.append(("0-9" if in_class else "[0-9]") if nxt == "d" else ch + nxt)
+            i += 2
+            continue
+        if ch == "[" and not in_class:
+            in_class = True
+        elif ch == "]" and in_class:
+            in_class = False
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 class ClausePattern(_Strict):
     """How a clause number is written at the start of a line (03 §4.2, B-02).
 
@@ -114,14 +139,75 @@ class ClausePattern(_Strict):
     @model_validator(mode="after")
     def _compiles(self) -> Self:
         try:
-            re.compile(self.regex)
+            re.compile(ascii_digits(self.regex))
         except re.error as exc:
             raise ValueError(f"clause pattern {self.name!r} does not compile: {exc}") from exc
         return self
 
     @property
     def compiled(self) -> re.Pattern[str]:
-        return re.compile(self.regex)
+        return re.compile(ascii_digits(self.regex))
+
+
+class DefinitionPattern(_Strict):
+    """How the entries of a definitions clause are written (D-30).
+
+    `parent` is a regex that must match a whole clause key (AT "1.1", VL "SC1.5"). Entries
+    become clauses keyed "<parent key>:<term>"; only the introduction stays in the parent.
+      inline   each entry starts a line: `term` (first group is the term), optional alias
+               words with more terms ("A" o "B"), then one of `connectors`
+      columns  terms in a left column, definitions in a right column, paired by line height;
+               the right column starts where a line begins with one of `connectors`
+    """
+
+    parent: str
+    lang: Literal["en", "es"]
+    layout: Literal["inline", "columns"] = "inline"
+    term: str
+    term_start: str = '[“"]'  # a term wrapped over several lines starts with this
+    connectors: list[str]
+    alias_words: list[str] = []
+
+    @model_validator(mode="after")
+    def _compiles(self) -> Self:
+        try:
+            re.compile(self.parent)
+            re.compile(ascii_digits(self.term))
+            re.compile(self.term_start)
+        except re.error as exc:
+            raise ValueError(f"definition pattern {self.parent!r} does not compile: {exc}") from exc
+        if re.compile(self.term).groups < 1:
+            raise ValueError(f"definition pattern {self.parent!r}: term needs a capture group")
+        if not self.connectors:
+            raise ValueError(f"definition pattern {self.parent!r}: connectors are empty")
+        return self
+
+    @property
+    def parent_re(self) -> re.Pattern[str]:
+        return re.compile(self.parent)
+
+    @property
+    def term_re(self) -> re.Pattern[str]:
+        return re.compile(ascii_digits(self.term))
+
+    @property
+    def term_start_re(self) -> re.Pattern[str]:
+        return re.compile(self.term_start)
+
+    @property
+    def connector_re(self) -> re.Pattern[str]:
+        return re.compile(rf"(?:{'|'.join(map(re.escape, self.connectors))})\b", re.I)
+
+    @property
+    def entry_re(self) -> re.Pattern[str]:
+        """A whole entry head: term, any alias terms, then a connector."""
+        term = ascii_digits(self.term)
+        alias = ""
+        if self.alias_words:
+            words = "|".join(map(re.escape, self.alias_words))
+            alias = rf"(?:\s+(?:{words})\s+{term})*"
+        conn = "|".join(map(re.escape, self.connectors))
+        return re.compile(rf"{term}{alias}\s*(?:{conn})\b", re.I)
 
 
 class ProjectConfig(_Strict):
@@ -138,6 +224,7 @@ class ProjectConfig(_Strict):
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None
     mock_defaults: list[MockDefault]
     clause_patterns: list[ClausePattern]
+    definition_patterns: list[DefinitionPattern] = []
 
     @model_validator(mode="after")
     def _clause_parents_exist(self) -> Self:

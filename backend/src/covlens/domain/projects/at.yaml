@@ -79,8 +79,21 @@ clause_patterns:
     lang: es
     regex: '\d{1,3}(?=\s|[^\W\d_]|$)'
     cue: emphasis
+  - name: numbered_title               # "3. Title" on one bold line: the mock one-page documents
+    lang: es
+    regex: '\d{1,2}\.(?=\s+[^\W\d_])'
+    cue: emphasis
   - name: sub_item                     # "(d)" under "7.1" -> 7.1(d); deeper "(i)" stays in text
     lang: es
     regex: '\([a-z]\)'
     parent: [subclause, clause_number, clausula]
     cue: standalone
+
+# D-30: the definitions clause is split per term, keys "1.1:<term>". Terms are in curly quotes
+# (bold in the source), then "significa" / "tiene"; `“A” o “B”` is keyed by A.
+definition_patterns:
+  - parent: '1\.1'
+    lang: es
+    term: '[“"]([^”"]+)[”"]'
+    connectors: [significa, tiene]
+    alias_words: [o]
