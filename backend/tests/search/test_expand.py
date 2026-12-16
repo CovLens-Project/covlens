@@ -108,7 +108,7 @@ def test_yaml_aliases_load_as_listed() -> None:
     g = load_glossary()
     found = {e.term: e.aliases for e in [*g.common, *(x for p in g.projects.values() for x in p)]}
     assert found["COD"] == ["준공", "상업운전일", "상업운전 개시"]
-    assert found["Fecha de Operación Comercial"] == ["준공", "상업운전일", "상업운전 개시"]
+    assert found["Fecha de Operación Comercial"] == ["준공", "상업운전일", "상업운전 개시", "COD"]
     assert found["Garantía de Cumplimiento"] == ["이행보증금", "보증"]
     assert found["Disponibilidad"] == ["가동률"]
     assert found["Force Majeure"] == ["천재지변"]
@@ -116,3 +116,12 @@ def test_yaml_aliases_load_as_listed() -> None:
     assert found["Long-stop Date"] == ["롱스톱"]
     others = [a for k, v in found.items() if k != "Garantía de Cumplimiento" for a in v]
     assert "보증" not in others
+
+
+def test_cod_in_a_korean_query_reaches_the_spanish_term() -> None:
+    # The English entry is itself "COD"; Spanish documents need the alias to get there (I-46).
+    from covlens.llm.glossary import load_glossary
+
+    entries = load_glossary().entries_for("at", "es")
+    expanded = expand_for_vector("체결 계약에서 COD를 넘기면", entries)
+    assert "Fecha de Operación Comercial" in expanded

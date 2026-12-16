@@ -18,7 +18,7 @@ common:
   - {term: Liquidated Damages, ko: 손해배상 예정액, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", aliases: [지체상금], status: draft}
   - {term: Termination, ko: 해지, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
   - {term: Disponibilidad, ko: 가용률, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [가동률], status: draft}
-  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [준공, 상업운전일, 상업운전 개시], status: draft}
+  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [준공, 상업운전일, 상업운전 개시, COD], status: draft}
   - {term: Fuerza Mayor, ko: 불가항력, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [천재지변], status: draft}
 projects:
   vl:
