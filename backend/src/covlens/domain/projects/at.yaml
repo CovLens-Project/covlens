@@ -61,6 +61,10 @@ clause_patterns:
   - name: anexo
     lang: es
     regex: '(?i:anexo\s+[IVXL]+)'              # Anexo III
+  - name: annex_section                # "III.1" in an annex, keyed "Anexo III.1" (I-44)
+    lang: es
+    regex: '[IVXL]+\.\d+'
+    parent: [anexo]
   - name: clause_number                # "7" + title in another span, bold or large only
     lang: es
     regex: '\d{1,3}(?=\s|[^\W\d_]|$)'
@@ -72,7 +76,7 @@ clause_patterns:
   - name: sub_item                     # "(d)" under "7.1" -> 7.1(d); deeper "(i)" stays in text
     lang: es
     regex: '\([a-z]\)'
-    parent: [subclause, clause_number, clausula]
+    parent: [subclause, clause_number, clausula, anexo, annex_section]
     cue: standalone
 
 # D-30: the definitions clause is split per term, keys "1.1:<term>". Terms are in curly quotes
