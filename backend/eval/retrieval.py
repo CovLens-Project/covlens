@@ -57,6 +57,11 @@ class QueryOutcome(BaseModel):
     expected: list[str]
     expected_langs: list[str]
     unmapped: list[str]
+    scope: list[str] = []  # doc@version the search was limited to (D-31)
+    unmapped_scope: list[str] = []
+    # Same query over the whole project (the as_of filter kept): reference values only.
+    unscoped_first_rank: int | None = None
+    unscoped_satisfied: bool = False
     modes: dict[str, ModeOutcome] = {}
 
 
@@ -65,11 +70,14 @@ def _violations(
     item: RetrievalItem,
     resolver: Resolver,
     allowed_mock: bool,
+    scope_ids: set[uuid.UUID] | None,
 ) -> list[str]:
-    """Checks the SQL filter from outside: project, date validity and mock use."""
+    """Checks the SQL filter from outside: project, date validity, scope and mock use."""
     out: list[str] = []
     for h in hits:
         v = resolver.version(h.document_version_id)
+        if scope_ids is not None and v.version_id not in scope_ids:
+            out.append(f"{h.clause_no}: version {v.code}@{v.label} outside the scope")
         if v.project != item.project:
             out.append(f"{h.clause_no}: other project {v.project}")
         if item.as_of is not None and not v.valid_on(item.as_of):
@@ -103,7 +111,14 @@ async def run_query(
                 mock_expected = mock_expected or v.is_mock
         else:
             unmapped.append(text)
-    evaluable = bool(groups) and (item.match == "any" or not unmapped)
+    scope_versions: list[IndexedVersion] | None = None
+    unmapped_scope: list[str] = []
+    if item.as_of is None and item.scope:
+        scope_versions, unmapped_scope = resolver.resolve_scope(
+            item.scope_refs(), item.id, item.project
+        )
+    scope_ok = scope_versions is None or bool(scope_versions)
+    evaluable = bool(groups) and (item.match == "any" or not unmapped) and scope_ok
     outcome = QueryOutcome(
         item_id=item.id,
         query=item.query,
@@ -111,26 +126,39 @@ async def run_query(
         kind=item.kind,
         demo=item.demo,
         verified=item.verified,
-        mock=item.mock or mock_expected,
+        mock=item.mock or mock_expected or any(v.is_mock for v in scope_versions or []),
         status="ok" if evaluable else "no_source",
         expected=labels,
         expected_langs=sorted(set(langs)),
         unmapped=unmapped,
+        scope=[f"{v.code}@{v.label}" for v in scope_versions or []],
+        unmapped_scope=unmapped_scope,
     )
     if not evaluable:
         return outcome
     project_versions = [v for v in versions if v.project == item.project]
     allow_mock = outcome.mock
-    flt = ClauseFilter(
+    str_groups = [{str(c) for c in g} for g in groups]
+    whole_project = ClauseFilter(
         project_id=project_versions[0].project_id,
         document_version_ids=[v.version_id for v in project_versions],
         reference_date=item.as_of,
         include_mock=allow_mock,
     )
+    scope_ids = {v.version_id for v in scope_versions} if scope_versions else None
+    flt = (
+        whole_project.model_copy(update={"document_version_ids": sorted(scope_ids, key=str)})
+        if scope_ids
+        else whole_project
+    )
+    if scope_ids:
+        wide = await hybrid_search(session, embedder, item.query, whole_project, k=K)
+        wide_ranked = [str(h.clause_id) for h in wide]
+        outcome.unscoped_first_rank = first_expected_rank(str_groups, wide_ranked)
+        outcome.unscoped_satisfied = is_satisfied(item.match, str_groups, wide_ranked)
     for mode in MODES:
         hits = await hybrid_search(session, embedder, item.query, flt, k=K, mode=mode)
         ranked = [str(h.clause_id) for h in hits]
-        str_groups = [{str(c) for c in g} for g in groups]
         outcome.modes[mode] = ModeOutcome(
             top=[
                 Placed(
@@ -146,8 +174,13 @@ async def run_query(
             ],
             first_rank=first_expected_rank(str_groups, ranked),
             satisfied=is_satisfied(item.match, str_groups, ranked),
-            filter_violations=_violations(hits, item, resolver, allow_mock),
+            filter_violations=_violations(hits, item, resolver, allow_mock, scope_ids),
         )
+    if not scope_ids:
+        # Nothing narrower than the project was asked: the reference equals the main result.
+        hybrid = outcome.modes["hybrid"]
+        outcome.unscoped_first_rank = hybrid.first_rank
+        outcome.unscoped_satisfied = hybrid.satisfied
     return outcome
 
 
@@ -177,6 +210,63 @@ def _recall(
         target=target,
         note=note,
     )
+
+
+def _reference_metrics(ok: list[QueryOutcome]) -> list[Metric]:
+    """Values without a target, to compare with earlier rounds and to split real from mock.
+
+    The unscoped pair is what the first real run (I-42) measured, before D-31 gave queries
+    a version scope; the real/mock split keeps mock items from hiding behind real ones.
+    """
+    out: list[Metric] = []
+    v, m = _counts(ok)
+    out.append(
+        make_metric(
+            "ref_recall_at_8_unscoped",
+            "참고: Recall@8 (판 범위 없이 사업 전체, hybrid)",
+            ratio(sum(1 for o in ok if o.unscoped_satisfied), len(ok)),
+            n=len(ok),
+            verified_n=v,
+            mock_n=m,
+            reference=True,
+            note="D-31 이전 방식. 이전 회차와 비교용",
+        )
+    )
+    exact = [o for o in ok if o.kind == "exact"]
+    ev, em = _counts(exact)
+    out.append(
+        make_metric(
+            "ref_exact_top1_unscoped",
+            "참고: 정확 일치 1위 (판 범위 없이 사업 전체)",
+            ratio(sum(1 for o in exact if o.unscoped_first_rank == 1), len(exact)),
+            n=len(exact),
+            verified_n=ev,
+            mock_n=em,
+            reference=True,
+            note="D-31 이전 방식. 이전 회차와 비교용",
+        )
+    )
+    for name, label, rows in (
+        (
+            "ref_recall_at_8_real",
+            "참고: Recall@8 (실제 자료 질의만)",
+            [o for o in ok if not o.mock],
+        ),
+        ("ref_recall_at_8_mock", "참고: Recall@8 (모의 자료 질의만)", [o for o in ok if o.mock]),
+    ):
+        rv, rm = _counts(rows)
+        out.append(
+            make_metric(
+                name,
+                label,
+                ratio(sum(1 for o in rows if o.modes["hybrid"].satisfied), len(rows)),
+                n=len(rows),
+                verified_n=rv,
+                mock_n=rm,
+                reference=True,
+            )
+        )
+    return out
 
 
 def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
@@ -277,6 +367,7 @@ def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
             note="hybrid가 vector·keyword 둘 다보다 높은지는 표의 세 값으로 본다",
         )
     )
+    out.extend(_reference_metrics(ok))
     out.append(
         make_metric(
             "items_no_source",

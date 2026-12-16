@@ -5,7 +5,6 @@ Real paths never enter the repository; `SOURCES_DIR/eval_sources.yaml` maps a da
 """
 
 import datetime as dt
-import re
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
@@ -13,8 +12,10 @@ import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from covlens.domain.types import DocumentRole
+from covlens.eval_datasets import DOC_CODE
 
-CODE_PATTERN = re.compile(r"(VL|AT)-\d{2}")
+CODE_PATTERN = DOC_CODE
+_ROLE_KEYS = {"signed_terms"}
 
 
 class ManifestError(ValueError):
@@ -62,8 +63,12 @@ class Manifest(BaseModel):
     @classmethod
     def _codes(cls, value: dict[str, list[SourceEntry]]) -> dict[str, list[SourceEntry]]:
         for code, entries in value.items():
-            if not CODE_PATTERN.fullmatch(code):
-                raise ValueError(f"source code {code!r} must look like VL-10 or AT-01")
+            # A document without a dataset code (the signed terms summary) is keyed by its role.
+            if not (CODE_PATTERN.fullmatch(code) or code in _ROLE_KEYS):
+                raise ValueError(
+                    f"source key {code!r} must look like VL-10, AT-01, VL-AO-2025-02 "
+                    "or be a document role such as signed_terms"
+                )
             labels = [e.version for e in entries]
             if len(set(labels)) != len(labels):
                 raise ValueError(f"{code}: duplicate version label")

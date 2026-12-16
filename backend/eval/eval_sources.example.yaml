@@ -21,6 +21,28 @@ sources:
       valid_to: null
       is_mock: true
       redistributable: false
+  # Mock documents have their own reference codes (VL-AO-2025-02, VL-NOT-2025-03) and a
+  # role; the signed terms summary is written under the role name instead of a code.
+  VL-AO-2025-02:
+    - project: vl
+      path: viking/MOCK_example_allowed_outage_designation.pdf
+      role: approval
+      language: en
+      version: "2025-10-17"
+      valid_from: 2025-10-17
+      valid_to: null
+      is_mock: true
+      redistributable: false
+  signed_terms:
+    - project: at
+      path: at/MOCK_example_signed_terms_summary.pdf
+      role: signed_terms
+      language: es
+      version: "2017-01-27"
+      valid_from: 2017-01-27
+      valid_to: null
+      is_mock: true
+      redistributable: false
   AT-01:
     - project: at
       path: at/MOCK_example_contract_2016-05-24.pdf

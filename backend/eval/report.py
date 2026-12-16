@@ -100,12 +100,14 @@ def write_layer_json(folder: Path, result: LayerResult) -> None:
     )
 
 
-def _layer_table(result: LayerResult, before: dict[str, float | None]) -> list[str]:
+def _layer_table(
+    result: LayerResult, before: dict[str, float | None], *, reference: bool = False
+) -> list[str]:
     lines = [
         "| 지표 | 값 | n | 기준 | 판정 | 표지 | 이전 |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
-    for m in result.metrics:
+    for m in (m for m in result.metrics if m.reference == reference):
         pct = _is_pct(m)
         target = f"{m.comparator} {_fmt(m.target, pct=pct)}" if m.target is not None else "-"
         prev = _fmt(before.get(m.name), pct=pct, count=m.count) if m.name in before else "-"
@@ -160,6 +162,9 @@ def render_summary(
         if r.aborted:
             out += [f"**중단됨: {r.aborted}** 일부 항목은 돌리지 못했다.", ""]
         out += _layer_table(r, previous.get(r.layer, {}))
+        if any(m.reference for m in r.metrics):
+            out += ["", "참고 지표 (기준값 없음, 판정에 쓰지 않음)", ""]
+            out += _layer_table(r, previous.get(r.layer, {}), reference=True)
         modes = r.details.get("by_mode")
         if modes:
             out += ["", "구성 비교", "", "| 모드 | Recall@8 | MRR |", "| --- | --- | --- |"]

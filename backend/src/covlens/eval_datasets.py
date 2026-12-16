@@ -35,7 +35,9 @@ MINIMUM_SET = {"retrieval": 15, "rules": 8}  # 10 §7 smallest set
 PROJECT_CODES = ("vl", "at")
 
 _UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-_DOC_CODE = re.compile(r"(VL|AT)-\d{2}")
+# Real documents are VL-10 / AT-01; the mock approval and notice PDFs carry their own
+# reference numbers (VL-AO-2025-02, VL-NOT-2025-03).
+DOC_CODE = re.compile(r"(?:(?:VL|AT)-\d{2}|VL-[A-Z]{2,3}-\d{4}-\d{2})")
 _DOC_ROLES = {
     "contract",
     "license",
@@ -65,7 +67,7 @@ class EvidenceRef(_Strict):
     @field_validator("doc")
     @classmethod
     def _doc_known(cls, value: str) -> str:
-        if not (_DOC_CODE.fullmatch(value) or value in _DOC_ROLES):
+        if not (DOC_CODE.fullmatch(value) or value in _DOC_ROLES):
             raise ValueError(f"doc {value!r} is neither a dataset code nor a document role")
         return value
 
@@ -116,7 +118,39 @@ class RetrievalItem(Item):
     demo: bool = False
     as_of: dt.date | None = None
     match: Literal["any", "all"] = "any"  # hit when any / every expected clause is in the top k
+    # `<doc>@<version>` list that stands in for the versions intake would select (D-31).
+    # Used only when `as_of` is empty; no scope and no as_of searches the whole project.
+    scope: list[str] = []
     expected: list[EvidenceRef] = Field(min_length=1)
+
+    @field_validator("scope")
+    @classmethod
+    def _scope_format(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            doc, sep, version = entry.partition("@")
+            if not sep or not version or "@" in version or " " in entry:
+                raise ValueError(f"scope entry {entry!r} must look like <doc>@<version>")
+            if not (DOC_CODE.fullmatch(doc) or doc in _DOC_ROLES):
+                raise ValueError(f"scope doc {doc!r} is neither a dataset code nor a role")
+        if len(set(value)) != len(value):
+            raise ValueError("duplicate scope entry")
+        return value
+
+    @model_validator(mode="after")
+    def _scope_needs_no_date(self) -> Self:
+        if self.scope and self.as_of is not None:
+            raise ValueError("scope is used only when as_of is empty; set one of them")
+        return self
+
+    def scope_refs(self) -> list[EvidenceRef]:
+        """Scope entries as references without a clause, for source lookup only."""
+        out: list[EvidenceRef] = []
+        for entry in self.scope:
+            doc, _, version = entry.partition("@")
+            out.append(
+                EvidenceRef.model_construct(doc=doc, version=version, clause=None, cell=None)
+            )
+        return out
 
 
 class LabelItem(Item):
