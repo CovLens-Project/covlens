@@ -110,7 +110,7 @@ LangGraph  checkpoints, checkpoint_blobs, checkpoint_writes (라이브러리가 
 | `report_drafts` | run_id, input_set_id, version, sections jsonb(문장, 근거), validation jsonb, edited_by NULL | |
 | `watchlist_proposals` | run_id, finding_id, reason, recheck_date | |
 | `publications` | run_id, version, report_draft_id, published_by(사용자 ID 또는 `auto`), s3_key, published_at | `(run_id, version)` 유일. 발행 뒤 수정은 새 version(SR-26) |
-| `follow_ups` | run_id, finding_id, title, owner, due_date, status | 검토 업무 화면 51·52 |
+| `follow_ups` | run_id, finding_id, publication_id(발행이 만든다), title, owner, due_date, status(open·done), source, linked, snapshot(발행 때 근거 묶음), log(변경 기록), closed_at (D-35) | 검토 업무 화면 51·52 |
 
 ### 2.7 기록
 
