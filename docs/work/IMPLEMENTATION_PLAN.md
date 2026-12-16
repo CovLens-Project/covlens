@@ -20,9 +20,9 @@
 | --- | --- |
 | 조율 | 메인 세션(Opus · High)이 `/orchestrate <작업ID...>`로 Orchestrator를 맡는다. 절차는 `.claude/skills/orchestrate/SKILL.md` |
 | 동시 작업 | Implementer 최대 3개. 4절의 묶음 하나가 한 번에 돌리는 단위다 |
-| 브랜치·PR | 작업 하나 = 브랜치 하나(`{type}/{ID}-{설명}`) = PR 하나. git worktree로 나눠 작업한다 |
+| 브랜치·PR | 구현 작업 하나 = 브랜치 하나(`{type}/{ID}-{설명}`) = PR 하나. git worktree로 나눠 작업한다. **문서만 바꾸는 커밋은 브랜치 없이 main에 바로 푸시**한다(상훈 결정 12-16) |
 | 검증 | Implementer가 끝내면 Verifier가 지시서와 브랜치만 보고 독립 검증. 수정 왕복은 3번까지 |
-| 병합 | **자동**: Verifier 통과 + CI 네 작업 성공 + 충돌 없음이면 Orchestrator가 squash 병합한다(상훈 지시 12-16). 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, 배포 설정을 건드린 PR만 사람이 병합한다. 조건은 `/orchestrate` skill의 "자동 병합" |
+| 병합 | **자동**(상훈 지시 12-16): Verifier가 통과시키면 Orchestrator가 `verified` 라벨을 달고, `automerge` 워크플로가 CI 네 작업 성공을 확인해 squash 병합한다. 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, `infra/`를 건드린 PR은 `needs-human` 라벨을 달고 사람이 병합한다 |
 | 커밋 작성자 | 상훈 GitHub 계정(noohsss). 꼬리말은 루트 `CLAUDE.md` 규칙대로 |
 | 보고 | 묶음이 끝날 때마다 한 번, 단계 관문마다 한 번 보고한다 |
 
@@ -30,9 +30,9 @@
 
 무료 계정의 비공개 저장소라 GitHub 브랜치 보호와 규칙 세트를 쓸 수 없다(API 403, 12-16 확인). 그래서 아래를 규칙으로 지킨다.
 
-- 2026-12-16 `e06f54c`까지는 골격·문서 정리라 main에 직접 올렸다. **이 계획서부터 main 직접 푸시는 하지 않는다.**
-- Orchestrator와 에이전트는 main에 푸시하지 않는다. 작업 브랜치를 푸시하고 PR로만 합친다.
-- CI(`agent`, `contracts`, `web`, `secrets-and-data`)가 초록이 아닌 PR은 자동 병합하지 않는다.
+- 문서만 바꾸는 커밋만 main에 바로 푸시한다. 코드·테스트·설정이 하나라도 섞이면 브랜치와 PR로 간다.
+- CI(`agent`, `contracts`, `web`, `secrets-and-data`)가 초록이 아닌 PR은 워크플로가 병합하지 않는다.
+- `automerge`가 GITHUB_TOKEN으로 병합하면 main의 `push` 워크플로가 돌지 않는다. 그래서 배포 워크플로(H-03)는 `automerge` 완료(`workflow_run`)에도 반응하게 만든다.
 - 보호가 필요해지면 GitHub Team/Pro로 올리거나 저장소를 공개로 바꾸는 것을 상훈이 정한다.
 
 ## 3. 0단계: 구현 전에 할 일 (오늘, 반나절)
@@ -43,7 +43,7 @@
 | 0-2 | **Vercel 프로젝트 연결**: 저장소 `CovLens-Project/covlens`, 루트 `frontend`, 운영 브랜치 `main`, PR마다 미리보기 | 상훈(10분) | G 트랙의 PR마다 미리보기 화면이 생겨 Verifier와 사람이 화면을 바로 본다. API 주소(`NEXT_PUBLIC_API_BASE_URL`)는 H-02 뒤에 넣는다 |
 | 0-3 | CI가 GitHub에서 도는지 확인 | 완료 | `ci`가 main 푸시마다 통과. 배포 워크플로 문법 오류는 `e06f54c`에서 고쳤고 지금은 `skipped` |
 | 0-4 | 로컬 `make up`(Docker) 한 번 확인 | 상훈 또는 A-01 | 작업 환경에 Docker 데몬이 없어 못 했다(08 §4). A-01 검증 명령이 `make up`이라 여기서 막히면 A-01이 멈춘다 |
-| 0-5 | `ANTHROPIC_API_KEY`를 자기 `.env`에 준비 | 상훈 | 2단계 첫 `make eval`부터 필요. 저장소에는 넣지 않는다 |
+| 0-5 | `ANTHROPIC_API_KEY` | 지금은 안 함 | 1단계는 가짜 LLM이라 키가 필요 없다. 2단계 첫 `make eval` 전에 Claude가 로컬 폴더에 `.env`를 만들어 두고 알리면 상훈이 키를 넣는다. 저장소·채팅에는 넣지 않는다 |
 | 0-6 | AWS 계정·도메인 준비 여부 확인 | 상훈 | H-01 시작 조건(OQ-03). 없으면 H 트랙은 3단계로 미룬다 |
 
 백엔드 배포(EC2 CD)는 0단계에서 하지 않는다. 배포할 기능이 아직 없고 AWS 기반(H-01)이 먼저다. H 트랙은 1단계부터 구현과 나란히 진행하되 구현을 막지 않는다.
@@ -115,10 +115,10 @@
 
 | 언제 | 할 일 |
 | --- | --- |
-| 0단계 | 설계·계획 승인, Vercel 연결, `make up` 확인, API 키 준비, AWS·도메인 확인 |
-| 매 묶음 | 묶음 보고에서 자동 병합된 PR 목록 훑어보기. 사람 확인 대상 PR만 직접 병합 |
+| 0단계 | 설계·계획 승인, Vercel 연결, `make up` 확인, AWS·도메인 확인 |
+| 매 묶음 | 묶음 보고에서 자동 병합된 PR 목록 훑어보기. `needs-human` PR만 직접 병합 |
 | 1단계 끝 | AWS 준비 스크립트(H-01) 실행 |
-| 2단계 | E-06 정답 세트 검토, 첫 `make eval` 비용 승인 |
+| 2단계 | Claude가 만든 `.env`에 API 키 넣기, E-06 정답 세트 검토, 첫 `make eval` 비용 승인 |
 | 수시 | Orchestrator가 올리는 "설계 판단 필요" 질문에 답하기 |
 | 4단계 | I-02 시연 점검 확인 |
 
@@ -126,7 +126,7 @@
 
 | 위험 | 신호 | 대응 |
 | --- | --- | --- |
-| 사람 확인 대상 PR이 쌓여 묶음이 멈춤 | 병합 대기 PR이 3개 이상 | Orchestrator가 병합을 요청하고, 그 PR과 파일이 겹치지 않는 다음 작업만 이어간다 |
+| `needs-human` PR이 쌓여 묶음이 멈춤 | 병합 대기 PR이 3개 이상 | Orchestrator가 병합을 요청하고, 그 PR과 파일이 겹치지 않는 다음 작업만 이어간다 |
 | 자동 병합으로 잘못된 변경이 main에 들어감 | 병합 뒤 main CI 실패, 다음 작업 테스트 실패 | 해당 PR을 되돌리는 PR을 먼저 병합하고 원인 작업을 `needs-fix`로 돌린다. 테스트를 느슨하게 고쳐 넘기지 않는다 |
 | 로컬 Docker가 안 떠서 A-01이 멈춤 | `make up` 실패 | A-01 Implementer가 compose·Dockerfile을 고치는 것을 범위에 넣는다(0-4를 먼저 하면 피한다) |
 | 공유 파일 충돌(`pyproject.toml`, `openapi.json`, `09_DECISIONS.md`) | 같은 묶음 두 작업이 같은 파일을 고쳐야 함 | 설계의 의존성은 `pyproject.toml`에 이미 다 있다. 새 의존성은 그 작업에서만 추가하고 Orchestrator가 순서를 정한다. `openapi.json`은 F 트랙이 차례로만 바꾼다 |

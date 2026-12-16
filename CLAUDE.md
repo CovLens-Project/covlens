@@ -75,9 +75,12 @@ make up          # 로컬 postgres + minio + api + worker
 
 ### 브랜치
 
-- `main`은 항상 배포 가능한 상태. 직접 푸시하지 않고 PR로만 합친다(저장소 설정에서 보호).
+- `main`은 항상 배포 가능한 상태다.
+- **구현 작업**(코드·테스트·설정)은 작업 브랜치에서 하고 PR로만 합친다.
+- **문서만 바꾸는 커밋**(`docs/`, `*.md`)은 브랜치 없이 main에 바로 푸시한다(상훈 결정 2026-12-16).
+- 무료 비공개 저장소라 GitHub 브랜치 보호를 걸 수 없다. 이 규칙은 에이전트가 지킨다.
 - 브랜치 이름: `{type}/{작업ID}-{짧은-설명}` 예) `feat/D-04-resolve-rules`, `fix/B-02-clause-pattern`, `docs/design-decisions`, `chore/ci-cache`.
-- 작업 하나 = 브랜치 하나 = PR 하나. 작업 ID는 `docs/design/07_WORK_BREAKDOWN.md`의 것이다.
+- 구현 작업 하나 = 브랜치 하나 = PR 하나. 작업 ID는 `docs/design/07_WORK_BREAKDOWN.md`의 것이다.
 
 ### 커밋 메시지 (Conventional Commits)
 
@@ -109,12 +112,12 @@ make up          # 로컬 postgres + minio + api + worker
 - 제목은 커밋 제목과 같은 형식(`feat(graph): D-04 add resolve_rules node`).
 - 설명은 `.github/pull_request_template.md`를 채운다: 작업 ID, 한 일, 완료 기준 확인표(07 문서의 항목 그대로), 검증 명령과 결과, 설계와 다르게 한 것(없으면 "없음"), 스크린샷(화면 변경 시).
 - CI(`lint`, `test`, `contracts-check`)가 모두 통과해야 한다.
-- 오케스트레이션 중에는 Verifier 통과와 CI 통과를 확인한 뒤 Orchestrator가 자동으로 squash 병합한다. 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, 배포 설정을 건드린 PR은 사람이 병합한다(조건은 `/orchestrate` skill의 "자동 병합"). 병합은 squash로 하고 제목이 그대로 `main` 커밋이 된다.
+- 구현 PR은 Verifier가 통과시키면 Orchestrator가 `verified` 라벨을 달고, `.github/workflows/automerge.yml`이 CI 네 작업 성공을 확인해 squash 병합한다. 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, `infra/`를 건드린 PR은 워크플로가 `needs-human` 라벨을 달고 멈추며 사람이 병합한다(조건은 `/orchestrate` skill의 "자동 병합"). 병합은 squash로 하고 제목이 그대로 `main` 커밋이 된다.
 - 변경이 400줄을 넘으면 나눌 수 있는지 먼저 본다.
 
 ### 이슈 라벨
 
-`track:A`~`track:I`(07 문서 트랙), `blocked`, `needs-decision`(설계 판단 필요), `demo`(시연 장면에 영향).
+`track:A`~`track:I`(07 문서 트랙), `blocked`, `needs-decision`(설계 판단 필요), `demo`(시연 장면에 영향). PR 병합용: `verified`(Verifier 통과, 자동 병합 시작), `needs-human`(사람이 병합), `hold`(자동 병합 멈춤).
 
 ## 오케스트레이션
 

@@ -35,35 +35,30 @@ Orchestrator ──지시서──▶ Implementer ──구현·테스트·커�
 3. **구현**: `implementer` 서브에이전트에게 지시서를 준다. 작업마다 별도 브랜치(`{type}/{ID}-{설명}`)와 git worktree를 쓴다. Implementer는 구현·테스트·커밋하고 정해진 보고 형식으로 답한다.
 4. **검증**: `verifier` 서브에이전트에게 지시서와 브랜치만 준다. 구현 과정의 맥락은 넘기지 않는다(편향을 줄이기 위해).
 5. **판정**
-   - 통과: 브랜치를 푸시하고 PR을 연다(루트 `CLAUDE.md`의 커밋·PR 규칙). 아래 **자동 병합** 조건을 확인해 맞으면 직접 squash 병합하고, 아니면 사람에게 병합을 요청한다.
+   - 통과: 브랜치를 푸시하고 PR을 열고(루트 `CLAUDE.md`의 커밋·PR 규칙) `verified` 라벨을 단다. 병합은 아래 **자동 병합**대로 워크플로가 한다.
    - 수정 필요: 문제 목록을 Implementer에게 돌려준다. 한 작업당 최대 3번 왕복한다. 넘으면 중단하고 사람에게 보고한다.
    - 설계 판단 필요: 직접 결정하지 않는다. 선택지와 추천을 정리해 사람에게 묻는다. 결정되면 `docs/design/09_DECISIONS.md`에 기록하고 지시서를 고쳐 다시 준다.
 6. **병합 뒤**: `docs/work/STATUS.md`를 `done`으로 갱신하고, 후속 작업의 선행이 풀렸는지 확인해 다음 작업을 시작한다.
 
 ## 자동 병합
 
-상훈 지시(2026-12-16)로 검증을 통과한 PR은 사람을 기다리지 않고 Orchestrator가 병합한다. 다음을 **모두** 만족해야 한다.
+상훈 지시(2026-12-16): 구현 작업은 브랜치와 PR로 하고, 검증을 통과하면 사람을 기다리지 않고 병합한다. 문서만 바꾸는 커밋은 PR 없이 main에 바로 푸시한다.
 
-1. Verifier 판정이 "통과"다.
-2. PR 최신 커밋에서 CI 네 작업(`agent`, `contracts`, `web`, `secrets-and-data`)이 모두 성공이다. 실행 중이면 끝날 때까지 기다린다.
-3. main과 충돌이 없다. 충돌이 나면 Implementer에게 main을 반영하게 하고 Verifier 검증부터 다시 한다.
-4. PR이 아래 **사람 확인 대상**을 건드리지 않는다.
+병합은 GitHub Actions `.github/workflows/automerge.yml`이 한다. Orchestrator는 병합 명령을 직접 쓰지 않고 라벨만 단다.
 
-사람 확인 대상(PR을 열어 두고 사람에게 병합을 요청한다):
+1. Verifier 판정이 "통과"이면 PR에 `verified` 라벨을 단다.
+   `gh pr edit <PR번호> --add-label verified` (또는 `gh api repos/{owner}/{repo}/issues/<PR번호>/labels -f "labels[]=verified"`)
+2. 워크플로가 PR 최신 커밋에서 CI 네 작업(`agent`, `contracts`, `web`, `secrets-and-data`)이 모두 성공인지 확인하고 squash 병합한 뒤 브랜치를 지운다. CI가 아직 돌고 있으면 CI가 끝날 때 다시 확인한다.
+3. 병합이 안 되면(충돌, CI 실패) Implementer에게 main을 반영하거나 고치게 하고 Verifier 검증부터 다시 한다. 다시 통과하면 라벨은 그대로 두면 된다.
+4. 병합 뒤 `git pull`로 main을 받고 STATUS를 갱신한다.
+
+워크플로가 병합하지 않고 `needs-human` 라벨을 다는 경우(사람이 병합):
 
 - `docs/design/09_DECISIONS.md` 변경, 즉 설계와 다르게 한 판단이 있는 PR
 - `.claude/`, `.github/`, `CLAUDE.md` 변경(에이전트 규칙과 CI를 에이전트가 스스로 바꾸지 않게)
-- 배포·운영 설정(`infra/`, `deploy-agent.yml`), 비밀 값·권한과 관련된 변경
-- 마이그레이션이 이미 병합된 마이그레이션을 고치는 경우
+- `infra/` 변경(배포·운영 설정)
 
-병합 명령(로컬 Claude Code 기준):
-
-```bash
-gh pr checks <PR번호> --watch          # CI 끝날 때까지 대기, 실패하면 병합하지 않는다
-gh pr merge <PR번호> --squash --delete-branch
-```
-
-`gh pr` 명령을 쓸 수 없는 환경에서는 REST로 같은 일을 한다: `gh api repos/{owner}/{repo}/commits/{sha}/check-runs`로 확인하고 `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f merge_method=squash -f sha={sha}`로 병합한다. 병합한 PR은 묶음 보고에 목록으로 남긴다.
+`needs-decision`이나 `hold` 라벨이 붙은 PR도 병합하지 않는다. Verifier는 이미 병합된 마이그레이션을 고친 PR을 "수정 필요"로 돌려보낸다. 병합된 PR은 묶음 보고에 목록으로 남긴다.
 
 ## 병렬 실행 규칙
 
@@ -79,7 +74,7 @@ gh pr merge <PR번호> --squash --delete-branch
 
 ## 사람이 개입하는 지점
 
-1. 사람 확인 대상 PR의 병합(자동 병합 조건 밖)
+1. `needs-human` 라벨이 붙은 PR의 병합
 2. 설계 판단이 필요하다는 보고
 3. 수정 왕복 3번 초과
 4. `make eval`처럼 비용이 드는 실행, AWS·Vercel 설정 같은 외부 시스템 변경

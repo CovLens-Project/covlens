@@ -15,6 +15,7 @@ covlens/
   .github/
     workflows/ci.yml                     agent, contracts, web, secrets-and-data 네 작업
     workflows/deploy-agent.yml           EC2 배포(H-03에서 완성, 변수로 꺼 둠)
+    workflows/automerge.yml              `verified` 라벨 + CI 통과 시 구현 PR squash 병합
     pull_request_template.md
   frontend/                  Next.js (App Router, TypeScript strict)
   backend/            Python 3.12, uv, hatchling
@@ -69,7 +70,7 @@ make lint && make test
 
 ### 저장소 설정 (GitHub에서 한 번)
 
-- `main` 브랜치 보호: PR 필수, CI 네 작업 통과 필수, force push 금지, squash 병합만. 무료 비공개 저장소라 GitHub 설정으로는 걸 수 없어(12-16 확인) 규칙으로 지킨다(`docs/work/IMPLEMENTATION_PLAN.md` §2). 병합은 Verifier·CI 통과 뒤 Orchestrator가 자동으로 한다
+- `main` 브랜치 보호: PR 필수, CI 네 작업 통과 필수, force push 금지, squash 병합만. 무료 비공개 저장소라 GitHub 설정으로는 걸 수 없어(12-16 확인) 규칙으로 지킨다(`docs/work/IMPLEMENTATION_PLAN.md` §2). 구현 PR은 Verifier 통과 뒤 `verified` 라벨을 달면 `automerge` 워크플로가 CI를 확인하고 병합한다. 문서만 바꾸는 커밋은 main에 바로 푸시한다
 - 시크릿·변수: 배포는 H 트랙에서 설정(`DEPLOY_ENABLED`, `AWS_ROLE_ARN`, `AWS_REGION`). 그 전까지 배포 워크플로는 실행되지 않는다.
 - Vercel: 프로젝트 루트 `frontend`, 환경 변수 `NEXT_PUBLIC_API_BASE_URL`
 

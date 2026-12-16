@@ -137,7 +137,7 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 | --- | --- | --- | --- | --- | --- | --- |
 | H-01 | AWS 준비 문서와 스크립트: ECR, RDS(pgvector), S3(CORS), EC2(역할, 보안 그룹), SSM 파라미터, GitHub OIDC 역할 | S-01 | M | `infra/aws/README.md`, `infra/aws/*.sh` | 사람이 따라 하면 끝나는 순서. 비밀 값은 문서에 없음 | 리뷰(사람 실행) |
 | H-02 | EC2 운영 compose(caddy·api·worker), Caddyfile, bge-m3 내려받기 스크립트 | H-01 | S | `infra/compose.prod.yml`, `infra/Caddyfile`, `infra/ec2/` | `/v1/health`가 HTTPS로 응답 | 배포 후 `curl https://{api}/v1/health` |
-| H-03 | 배포 워크플로(main → 이미지 빌드 → ECR → SSM으로 마이그레이션·재시작). Vercel 프로젝트 연결 | H-02 | S | `.github/workflows/deploy-agent.yml` | main 병합 뒤 자동 배포. 실패 시 이전 이미지 유지 | Actions 실행 기록 |
+| H-03 | 배포 워크플로(main → 이미지 빌드 → ECR → SSM으로 마이그레이션·재시작). Vercel 프로젝트 연결 | H-02 | S | `.github/workflows/deploy-agent.yml` | main 병합 뒤 자동 배포(`automerge`가 GITHUB_TOKEN으로 병합하면 `push`가 안 뜨므로 `workflow_run`으로도 시작). 실패 시 이전 이미지 유지 | Actions 실행 기록 |
 
 ### I. 시연 준비
 
