@@ -144,7 +144,7 @@ function Approvals({ rule }: { rule: RuleVersionDetail }) {
       <ul>
         {approvals.map((a) => (
           <li key={`${a.approved_by}-${a.approved_at}`}>
-            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {a.approved_at} · {labelFor("approval_scope", a.scope)}
+            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {a.approved_at} · {labelFor("approval_scope", "long_term")}
             {a.run_id ? ` · ${fill(r("approval_run"), { run: a.run_id.slice(0, 8) })}` : ""}
             {a.revoked_reason ? ` · ${r("revoked_reason")}: ${a.revoked_reason}` : ""}
           </li>

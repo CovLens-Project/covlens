@@ -16,7 +16,6 @@ const VERDICT_TONE: Record<Verdict, Tone> = {
 };
 
 const FLAG_TONE: Record<Flag, Tone> = {
-  mock: "caution",
   provisional: "caution",
   pending_approval: "decision",
   human_check: "mismatch",
@@ -26,9 +25,6 @@ const FLAG_TONE: Record<Flag, Tone> = {
 type BadgeProps =
   | { verdict: Verdict; flag?: never; inTable?: boolean }
   | { flag: Flag; verdict?: never; inTable?: never };
-
-// The mock flag stays in the data (is_mock, flags) but is not drawn: screens carry no mock wording.
-const HIDDEN_FLAGS: ReadonlySet<Flag> = new Set<Flag>(["mock"]);
 
 export function Badge(props: BadgeProps) {
   // Lookup throws on an unknown code instead of rendering an empty pill.
@@ -42,7 +38,6 @@ export function Badge(props: BadgeProps) {
       </span>
     );
   }
-  if (HIDDEN_FLAGS.has(props.flag)) return null;
   return (
     <span className={`${styles.badge} ${styles[FLAG_TONE[props.flag]]}`} data-flag={props.flag}>
       {labelFor("flag", props.flag)}

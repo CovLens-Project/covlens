@@ -111,7 +111,7 @@ function stepsAt(reads: number): { steps: RunStep[]; status: RunStatus; current:
 export function createRun(req: RunRequest): { run: RunDetail; existing: boolean } {
   for (const s of runs.values()) {
     const r = s.run;
-    if (r.project.id === req.project_id && r.mode === req.mode && r.period.start === req.period.start && r.period.end === req.period.end) {
+    if (r.project.id === req.project_id && r.period.start === req.period.start && r.period.end === req.period.end) {
       return { run: r, existing: true };
     }
   }
@@ -123,8 +123,6 @@ export function createRun(req: RunRequest): { run: RunDetail; existing: boolean 
     id,
     run_no: `RUN-${String(runs.size + 1).padStart(3, "0")}`,
     project: { id: req.project_id, code: project?.code ?? "VL-001", name: project?.name ?? "사업" },
-    mode: req.mode,
-    is_mock: req.mode === "mock",
     period: req.period,
     reference_date: req.reference_date,
     status: "queued",
@@ -132,7 +130,6 @@ export function createRun(req: RunRequest): { run: RunDetail; existing: boolean 
     counts: { caution: 0, human_check: 0, normal: 0, pending_approval: 0, suspected_breach: 0, undeterminable: 0 },
     created_at: now,
     updated_at: now,
-    apply_mock_defaults: req.apply_mock_defaults ?? false,
     parent_run_id: null,
     input_set_id: null,
     steps: NODES.map((n) => ({ node: n.node, label: n.label, stage: n.stage, status: "pending", summary: {} })),

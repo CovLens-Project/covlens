@@ -13,16 +13,11 @@ describe("Badge", () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  const SHOWN_FLAGS = Object.entries(LABELS_KO.flag).filter(([code]) => code !== "mock");
+  const SHOWN_FLAGS = Object.entries(LABELS_KO.flag);
 
   it.each(SHOWN_FLAGS)("flag %s shows its label", (code, text) => {
     render(<Badge flag={code as Flag} />);
     expect(screen.getByText(text)).toBeTruthy();
-  });
-
-  it("draws nothing for the mock flag", () => {
-    const { container } = render(<Badge flag="mock" />);
-    expect(container.innerHTML).toBe("");
   });
 
   it("throws on an unknown code instead of rendering blank", () => {
@@ -31,7 +26,7 @@ describe("Badge", () => {
     spy.mockRestore();
   });
 
-  it("FlagBadges renders every flag it is given except mock", () => {
+  it("FlagBadges renders every flag it is given", () => {
     const all = Object.keys(LABELS_KO.flag) as Flag[];
     const { container } = render(<FlagBadges flags={all} />);
     for (const [, text] of SHOWN_FLAGS) {

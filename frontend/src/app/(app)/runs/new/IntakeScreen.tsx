@@ -26,9 +26,6 @@ function toRequest(f: Form): RunRequest {
     project_id: f.projectId,
     period: { start: f.start, end: f.end, tz: f.tz },
     reference_date: f.reference,
-    // One intake flow for every run: the screen offers no run-mode choice (product decision 2026-12-16).
-    mode: "public",
-    apply_mock_defaults: false,
   };
 }
 
