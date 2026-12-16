@@ -22,10 +22,12 @@ from sqlalchemy import Integer, Select, cast, func, or_, select
 from sqlalchemy.dialects.postgresql import REGCONFIG
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.db.models import Clause, ClauseChunk, Document, DocumentVersion
+from covlens.db.models import Clause, ClauseChunk, Document, DocumentVersion, Project
 from covlens.domain.types import DocumentRole
 from covlens.ingest.clauses import clause_evidence_id, find_paragraph_refs, normalize_clause_no
+from covlens.llm.glossary import GlossaryEntry, load_glossary
 from covlens.search.embedder import Embedder
+from covlens.search.expand import expand_for_vector, has_hangul
 
 logger = logging.getLogger("covlens.search.hybrid")
 
@@ -320,6 +322,44 @@ async def _number_branch(
     return list(await session.scalars(stmt))
 
 
+async def _glossary_entries(
+    session: AsyncSession, query: str, f: ClauseFilter
+) -> list[GlossaryEntry]:
+    """Glossary entries for the project and the languages the search may look at (D-36).
+
+    At most one extra query, and none when the query has no Hangul. Korean documents need no
+    source term, so a Korean-only scope gives nothing.
+    """
+    if not has_hangul(query):
+        return []
+    if f.languages is not None:
+        languages = set(f.languages)
+        if languages <= {"ko"}:
+            return []
+        code = await session.scalar(select(Project.code).where(Project.id == f.project_id))
+        codes = [code] if code is not None else []
+    else:
+        stmt = (
+            select(Project.code)
+            .add_columns(DocumentVersion.language)
+            .select_from(DocumentVersion)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .join(Project, Project.id == Document.project_id)
+            .distinct()
+        )
+        rows = (await session.execute(_restrict(stmt, f))).all()
+        codes = sorted({r[0] for r in rows})
+        languages = {r[1] for r in rows}
+    glossary = load_glossary()
+    entries: list[GlossaryEntry] = []
+    for code in codes:
+        for lang in sorted(languages - {"ko"}):
+            for entry in glossary.entries_for(code.lower(), lang):
+                if entry not in entries:
+                    entries.append(entry)
+    return entries
+
+
 async def hybrid_search(
     session: AsyncSession,
     embedder: Embedder,
@@ -338,7 +378,11 @@ async def hybrid_search(
     clause_numbers = extract_clause_numbers(query) if mode != "vector" else []
     if mode in ("hybrid", "vector"):
         # CPU-bound (ONNX); keep it off the event loop (backend/CLAUDE.md).
-        vectors = await anyio.to_thread.run_sync(embedder.embed, [query])
+        # D-36: only the vector input gets source terms; keyword, number and clause-number
+        # branches read the query as written.
+        entries = await _glossary_entries(session, query, filters)
+        vector_input = expand_for_vector(query, entries)
+        vectors = await anyio.to_thread.run_sync(embedder.embed, [vector_input])
         rankings["vector"] = await _vector_branch(session, vectors[0], filters)
     if mode in ("hybrid", "keyword"):
         rankings["keyword"] = await _keyword_branch(session, query, filters)
