@@ -169,6 +169,93 @@ def test_short_correct_sibling_beats_long_cited_clause() -> None:
     assert flagged.suggested_target == "10.1(l)"
 
 
+def _peer_scenario(
+    long_peers: int, short_peers: int, short_body: str | None = None
+) -> list[ClauseDraft]:
+    """7.1(d) cites 10.1(k); 10.1(d) is long, 10.1(l) is short; peers cite one or the other."""
+    clauses = case3_mock()
+    clauses = _without(clauses, "Anexo III")
+    clauses.append(
+        draft(
+            "cláusula 10.1(d)",
+            "10.1(d)",
+            "MOCK. La penalidad por retraso en la fecha COD aplica; además el pago, la entrega.",
+        )
+    )
+    # The short clause shares fewer keywords with the 7.1(d) sentence than the long one.
+    short_body = short_body or "MOCK. La penalidad por retraso se calcula por día."
+    clauses = [
+        draft("cláusula 10.1(l)", "10.1(l)", short_body) if c.clause_no == "10.1(l)" else c
+        for c in clauses
+    ]
+    numerals = iter(["I", "II", "III", "IV", "V", "VI"])
+    for target, n in (("10.1(d)", long_peers), ("10.1(l)", short_peers)):
+        for _ in range(n):
+            numeral = next(numerals)
+            clauses.append(
+                draft(
+                    f"Anexo {numeral}",
+                    f"Anexo {numeral}",
+                    f"MOCK. La penalidad por retraso se rige por la cláusula {target}.",
+                )
+            )
+    return clauses
+
+
+def test_suggestion_prefers_clause_with_more_peers_over_higher_overlap() -> None:
+    clauses = _peer_scenario(long_peers=1, short_peers=2)
+    refs = check_reference_consistency(link_references(clauses), clauses)
+    own = _flag_for_7_1_d(clauses)
+    assert own.mismatch is True
+    assert own.suggested_target == "10.1(l)"
+    assert "peers_for_suggested 2" in (own.check_note or "")
+    assert any(r.mismatch for r in refs)
+
+
+def test_equal_peer_counts_fall_back_to_overlap_score() -> None:
+    # One peer each: the better overlap wins, long clause first, then the short one once it
+    # shares more of the sentence.
+    clauses = _peer_scenario(long_peers=1, short_peers=1)
+    assert _flag_for_7_1_d(clauses).suggested_target == "10.1(d)"
+    tight = "MOCK. La penalidad por retraso en la fecha COD aplica."
+    clauses = _peer_scenario(long_peers=1, short_peers=1, short_body=tight)
+    assert _flag_for_7_1_d(clauses).suggested_target == "10.1(l)"
+
+
+def test_equal_peers_and_score_pick_first_clause_in_sorted_order() -> None:
+    body = "MOCK. La penalidad por retraso en la fecha COD se calcula por día."
+    clauses = [
+        draft(
+            "7.1(d)",
+            "7.1(d)",
+            "MOCK. La penalidad por retraso en la fecha COD sigue la cláusula 10.1(k).",
+        ),
+        draft("10.1(k)", "10.1(k)", "MOCK. La garantía del contrato."),
+        draft("10.1(m)", "10.1(m)", body),
+        draft("10.1(a)", "10.1(a)", body),
+        draft(
+            "Anexo I", "Anexo I", "MOCK. La penalidad por retraso se rige por la cláusula 10.1(m)"
+        ),
+        draft(
+            "Anexo II", "Anexo II", "MOCK. La penalidad por retraso se rige por la cláusula 10.1(a)"
+        ),
+    ]
+    assert _flag_for_7_1_d(clauses).suggested_target == "10.1(a)"
+
+
+def test_flagged_set_is_unchanged_by_the_ranking() -> None:
+    # Candidates are admitted by score and peer count alone (not by rank), so the flagged
+    # references are the ones the old ordering flagged: the wrong 7.1(d) citation and the
+    # single annex that cites 10.1(d) against two peers for 10.1(l).
+    clauses = _peer_scenario(long_peers=1, short_peers=2)
+    flagged = {
+        (r.from_clause_no, r.to_clause_no): r.suggested_target
+        for r in check_reference_consistency(link_references(clauses), clauses)
+        if r.mismatch
+    }
+    assert flagged == {("7.1(d)", "10.1(k)"): "10.1(l)", ("Anexo I", "10.1(d)"): "10.1(l)"}
+
+
 def test_clause_of_another_article_is_not_suggested() -> None:
     # The peer cites 19.1(a), whose body matches the sentence well, but it is another article.
     clauses = _without(case3_mock(), "10.1(l)", "Anexo III")

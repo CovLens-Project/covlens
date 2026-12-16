@@ -459,7 +459,7 @@ def check_reference_consistency(
                 peers[peer.resolved_no] = peers.get(peer.resolved_no, 0) + 1
 
         own_score = _overlap_score(own_keywords, body_keywords.get(ref.resolved_no, set()))
-        best: tuple[float, int, str] | None = None  # (score, peer count, clause_no)
+        best: tuple[int, float, str] | None = None  # (peer count, score, clause_no)
         for scope in _alternative_scopes(ref.resolved_no, keys):
             for alt in scope:
                 count = peers.get(alt, 0)
@@ -469,14 +469,17 @@ def check_reference_consistency(
                 # R itself counts for its own target.
                 if score <= own_score or count < peers.get(ref.resolved_no, 0) + 1:
                     continue
-                if best is None or (score, count) > best[:2]:
-                    best = (score, count, alt)
+                # Peer evidence outranks overlap: even length-normalized, overlap still leans
+                # toward long bodies (a long clause won with 1.48 over a 2-peer clause with
+                # 1.17). Ties keep the earlier candidate: narrower scope, then sorted order.
+                if best is None or (count, score) > best[:2]:
+                    best = (count, score, alt)
             if best is not None:
                 break
         if best is None:
             checked.append(ref)
             continue
-        score, count, alt = best
+        count, score, alt = best
         note = (
             f"cites_other_clause_than_peers; content_overlap {own_score:.2f} vs {score:.2f}; "
             f"peers_for_suggested {count}"
