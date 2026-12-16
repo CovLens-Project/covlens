@@ -23,7 +23,7 @@ const RUN = {
   period_end: "2030-06-30",
   updated_at: "2030-10-01T09:00:00Z",
   period_label: "2030/31 1분기",
-  counts: { normal: 1, caution: 1, suspected_breach: 1, undeterminable: 1, human_check: 1, pending_approval: 2 },
+  counts: { normal: 1, caution: 1, suspected_breach: 1, undeterminable: 1, human_check: 1, pending_approval: 2, excluded: 2, unevaluated: 1 },
 } as const satisfies NonNullable<ProjectSummary["latest_run"]>;
 
 export const PROJECTS = [

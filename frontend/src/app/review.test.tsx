@@ -53,7 +53,8 @@ describe("checklist", () => {
     expect(card.querySelector('[data-flag="provisional"]')).not.toBeNull();
     const outage = await itemCard("제외 정전 승인");
     expect(outage.querySelector('[data-flag="human_check"]')).not.toBeNull();
-    expect(screen.getByText(`확인 0/4`)).toBeTruthy();
+    // Once in the checklist head, once as the step bar's tail.
+    expect(screen.getAllByText(`확인 0/4`)).toHaveLength(2);
     // The run header carries the mock mark too.
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
@@ -91,7 +92,7 @@ describe("checklist", () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await itemCard("가용률");
     fireEvent.click(within(card).getByRole("button", { name: L.review.agree }));
-    await waitFor(() => expect(screen.getByText("확인 1/4")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText("확인 1/4")).toHaveLength(2));
     expect(checklistOf(RID_R2).find((i) => i.item_key === "availability")?.note).toBe(L.review.agreed_default_note);
   });
 
@@ -277,12 +278,14 @@ describe("mock flow", () => {
     await waitFor(() => expect(decisionsOf(RID_R2)).toHaveLength(1));
     cleanup();
     render(wrap(<ProgressScreen rid={RID_R2} />));
-    expect(await screen.findByText(L.run_status.waiting_supplement, { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText(`VL-001-R2 · ${L.run_status.waiting_supplement}`)).toBeTruthy();
+    expect(screen.getByRole("link", { name: L.run_progress.next_supplement }).getAttribute("href")).toContain("/documents");
   });
 
   it("links the progress screen to the checklist while waiting for review", async () => {
     render(wrap(<ProgressScreen rid={RID_R2} />));
-    const link = await screen.findByRole("link", { name: L.run_progress.next_review });
+    const steps = await screen.findByRole("navigation", { name: L.run_progress.steps_title });
+    const link = await within(steps).findByRole("link", { name: new RegExp(L.review.checklist_title) });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/review`);
   });
 });

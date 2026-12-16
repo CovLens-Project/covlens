@@ -5,8 +5,10 @@ from pydantic import ConfigDict, Field
 
 from covlens.api.schemas.common import ApiModel, Period, ProjectRef
 from covlens.domain.types import (
+    CheckReason,
     DocumentRole,
     ExclusionReason,
+    ItemExclusionReason,
     RunStatus,
     StepStatus,
 )
@@ -43,6 +45,10 @@ class RunCounts(ApiModel):
     undeterminable: int = 0
     human_check: int = 0
     pending_approval: int = 0
+    # Approved rules left out of this run (not yet due or outside the period)
+    # and approved rules that produced no finding.
+    excluded: int = 0
+    unevaluated: int = 0
 
 
 class RunInput(ApiModel):
@@ -77,6 +83,18 @@ class RunSummary(ApiModel):
     updated_at: datetime
     # Display name of the checked period in the asset's calendar ("2030/31 2분기").
     period_label: str | None = None
+    reason: CheckReason | None = None
+    # 1 for the first run of a period; each re-run of the same period adds one.
+    revision: int | None = None
+    next_test_date: date | None = None
+
+
+class ExcludedItem(ApiModel):
+    title: str
+    rule_titles: list[str] = Field(default_factory=list)
+    reason: ItemExclusionReason
+    # The test or start date the reason refers to.
+    due_date: date | None = None
 
 
 class RunDetail(RunSummary):
@@ -87,6 +105,7 @@ class RunDetail(RunSummary):
     missing: list[str]
     warnings: list[RunWarning]
     parent_run_id: UUID | None = None
+    excluded_items: list[ExcludedItem] = Field(default_factory=list)
 
 
 class VersionConflict(ApiModel):

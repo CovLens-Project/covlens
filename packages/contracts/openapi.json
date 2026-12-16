@@ -1575,6 +1575,43 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "ExcludedItem": {
+        "additionalProperties": false,
+        "properties": {
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ItemExclusionReason"
+          },
+          "rule_titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Titles",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "reason"
+        ],
+        "title": "ExcludedItem",
+        "type": "object"
+      },
       "ExclusionReason": {
         "enum": [
           "not_valid_on_reference_date",
@@ -1768,6 +1805,13 @@
             "title": "Reason Codes",
             "type": "array"
           },
+          "rule_titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Titles",
+            "type": "array"
+          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -1824,6 +1868,17 @@
             "title": "Item Key",
             "type": "string"
           },
+          "next_test_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Test Date"
+          },
           "overridden_by_review": {
             "default": false,
             "title": "Overridden By Review",
@@ -1834,6 +1889,13 @@
               "type": "string"
             },
             "title": "Reason Codes",
+            "type": "array"
+          },
+          "rule_titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Titles",
             "type": "array"
           },
           "run_id": {
@@ -2139,6 +2201,15 @@
         ],
         "title": "InterpretationResult",
         "type": "object"
+      },
+      "ItemExclusionReason": {
+        "description": "Why a rule produced no verdict in this run (wireframe v3 \"적용 제외 · 미도래\").",
+        "enum": [
+          "not_yet_due",
+          "out_of_period"
+        ],
+        "title": "ItemExclusionReason",
+        "type": "string"
       },
       "LatestRunBrief": {
         "additionalProperties": false,
@@ -4193,6 +4264,11 @@
             "title": "Caution",
             "type": "integer"
           },
+          "excluded": {
+            "default": 0,
+            "title": "Excluded",
+            "type": "integer"
+          },
           "human_check": {
             "default": 0,
             "title": "Human Check",
@@ -4216,6 +4292,11 @@
           "undeterminable": {
             "default": 0,
             "title": "Undeterminable",
+            "type": "integer"
+          },
+          "unevaluated": {
+            "default": 0,
+            "title": "Unevaluated",
             "type": "integer"
           }
         },
@@ -4262,6 +4343,13 @@
             ],
             "title": "Current Node"
           },
+          "excluded_items": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedItem"
+            },
+            "title": "Excluded Items",
+            "type": "array"
+          },
           "exclusions": {
             "items": {
               "$ref": "#/components/schemas/RunExclusion"
@@ -4300,6 +4388,18 @@
             "title": "Missing",
             "type": "array"
           },
+          "next_test_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Test Date"
+          },
           "parent_run_id": {
             "anyOf": [
               {
@@ -4329,10 +4429,31 @@
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_date": {
             "format": "date",
             "title": "Reference Date",
             "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "run_no": {
             "title": "Run No",
@@ -4643,6 +4764,18 @@
             "title": "Id",
             "type": "string"
           },
+          "next_test_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Test Date"
+          },
           "period": {
             "$ref": "#/components/schemas/Period"
           },
@@ -4660,10 +4793,31 @@
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_date": {
             "format": "date",
             "title": "Reference Date",
             "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
           },
           "run_no": {
             "title": "Run No",
