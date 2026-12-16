@@ -228,6 +228,46 @@ def test_start_override_restarts_level_and_below_on_first_use() -> None:
     ]
 
 
+def test_override_on_deeper_level_keeps_shared_clause_counter() -> None:
+    # I-44: numId 38 (overrides on every level) first used at ilvl 2 inside clause 20
+    # must not reset the shared level-0 counter that numId 7 drives.
+    abstracts = {
+        "6": [_lvl(0, "decimal", "%1"), _lvl(1, "decimal", "%1.%2"), _lvl(2, "lowerLetter", "(%3)")]
+    }
+    every = "".join(
+        f'<w:lvlOverride w:ilvl="{i}"><w:startOverride w:val="1"/></w:lvlOverride>'
+        for i in range(3)
+    )
+    document = _doc_with(abstracts, {"7": ("6", ""), "38": ("6", every)})
+    for _ in range(19):
+        _direct_num(document.add_paragraph("MOCK clause"), "7", 0)
+    _direct_num(document.add_paragraph("MOCK c20"), "7", 0)
+    _direct_num(document.add_paragraph("MOCK item"), "38", 2)
+    _direct_num(document.add_paragraph("MOCK c21"), "7", 0)
+    _direct_num(document.add_paragraph("MOCK c22"), "7", 0)
+    assert _texts(document)[-4:] == ["20 MOCK c20", "(a) MOCK item", "21 MOCK c21", "22 MOCK c22"]
+
+
+def test_annex_numids_alternating_on_one_level_restart_at_a() -> None:
+    abstracts = {"10": [_lvl(0, "decimal", "%1."), _lvl(1, "lowerLetter", "(%2)")]}
+
+    def override(i: int) -> str:
+        return f'<w:lvlOverride w:ilvl="{i}"><w:startOverride w:val="1"/></w:lvlOverride>'
+
+    nums = {"13": ("10", override(1)), "21": ("10", override(1)), "22": ("10", override(1))}
+    document = _doc_with(abstracts, nums)
+    for num_id in ("13", "13", "21", "13", "22", "22"):
+        _direct_num(document.add_paragraph(f"MOCK {num_id}"), num_id, 1)
+    assert _texts(document) == [
+        "(a) MOCK 13",
+        "(b) MOCK 13",
+        "(a) MOCK 21",
+        "(b) MOCK 13",
+        "(a) MOCK 22",
+        "(b) MOCK 22",
+    ]
+
+
 @pytest.mark.parametrize(
     ("label", "text", "expected"),
     [
