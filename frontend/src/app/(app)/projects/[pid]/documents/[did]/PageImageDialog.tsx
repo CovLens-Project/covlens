@@ -32,6 +32,20 @@ function boxStyle(b: readonly number[]) {
   return { left: `${x0 * 100}%`, top: `${y0 * 100}%`, width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%` };
 }
 
+// Also used by the rule evidence panel, where the signed URL arrives inside the evidence item.
+export function PageImageBox({ url, alt, bboxes }: { url: string; alt: string; bboxes: readonly (readonly number[])[] }) {
+  return (
+    <div className={styles.pageBox}>
+      {/* Short-lived signed URL; next/image optimisation does not apply. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={alt} />
+      {bboxes.map((b, i) => (
+        <div key={i} className={styles.bbox} data-testid="bbox" title={t("evidence_box")} style={boxStyle(b)} />
+      ))}
+    </div>
+  );
+}
+
 export function PageImageDialog({ vid, page, sourceUrl, onClose }: { vid: string; page: number; sourceUrl: string | null | undefined; onClose: () => void }) {
   const query = useQuery({
     queryKey: ["page-image", vid, page],
@@ -47,16 +61,7 @@ export function PageImageDialog({ vid, page, sourceUrl, onClose }: { vid: string
           {t("page_load_error")} {query.error.message}
         </p>
       ) : null}
-      {query.data ? (
-        <div className={styles.pageBox}>
-          {/* Short-lived signed URL; next/image optimisation does not apply. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={query.data.page_image_url} alt={fill(t("page_image_alt"), { page })} />
-          {(query.data.bboxes ?? []).map((b, i) => (
-            <div key={i} className={styles.bbox} data-testid="bbox" title={t("evidence_box")} style={boxStyle(b)} />
-          ))}
-        </div>
-      ) : null}
+      {query.data ? <PageImageBox url={query.data.page_image_url} alt={fill(t("page_image_alt"), { page })} bboxes={query.data.bboxes ?? []} /> : null}
     </Dialog>
   );
 }

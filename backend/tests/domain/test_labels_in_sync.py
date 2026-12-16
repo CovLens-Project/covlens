@@ -22,6 +22,8 @@ NON_ENUM_SECTIONS = {
     "documents",
     "upload",
     "clause_view",
+    "rules",
+    "mappings",
     "mock_mode",
 }
 

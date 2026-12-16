@@ -10,6 +10,7 @@ import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import { fill } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
+import { ClauseText, ColumnHeads, ViewSwitch, parseView, type View } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
 import { NotRedistributable, PageImageDialog, SourceLink } from "./PageImageDialog";
 
@@ -18,45 +19,6 @@ type DocumentVersionOut = components["schemas"]["DocumentVersionOut"];
 
 const t = (key: string) => labelFor("clause_view", key);
 const d = (key: string) => labelFor("documents", key);
-
-const VIEWS = ["source", "ko", "both"] as const;
-type View = (typeof VIEWS)[number];
-const VIEW_LABEL: Record<View, string> = { source: "view_source", ko: "view_ko", both: "view_both" };
-
-function parseView(raw: string | null): View {
-  return VIEWS.find((v) => v === raw) ?? "both";
-}
-
-function MachineTag() {
-  return <span className={styles.muted}>[{t("machine_translation")}]</span>;
-}
-
-function Translation({ clause }: { clause: ClauseOut }) {
-  const tr = clause.translation;
-  const showStatus = tr.status !== "done";
-  return (
-    <div data-translation-status={tr.status}>
-      {tr.text_ko ? (
-        <p className={styles.clauseText}>
-          <MachineTag /> {tr.text_ko}
-        </p>
-      ) : (
-        <>
-          <p className={styles.clauseText}>{clause.excerpt}</p>
-          <p className={styles.muted}>{t("no_translation")}</p>
-        </>
-      )}
-      {showStatus ? <p role="status">{labelFor("translation_status", tr.status)}</p> : null}
-      {tr.status === "check_failed" && tr.check_notes && tr.check_notes.length > 0 ? (
-        <ul aria-label={t("check_notes")}>
-          {tr.check_notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
 
 function ClauseHead({ clause, canShowImage, onPage }: { clause: ClauseOut; canShowImage: boolean; onPage: (n: number) => void }) {
   const from = clause.page_from;
@@ -113,25 +75,11 @@ function Clauses({ version, view, q, sourceUrl }: { version: DocumentVersionOut;
         </p>
       ) : null}
       {query.data && query.data.items.length === 0 ? <p className={styles.muted}>{t("empty")}</p> : null}
-      {view === "both" && query.data && query.data.items.length > 0 ? (
-        <div className={styles.cols}>
-          <h3 className={styles.colHead}>{t("source_column")}</h3>
-          <h3 className={styles.colHead}>
-            {t("ko_column")} <MachineTag />
-          </h3>
-        </div>
-      ) : null}
+      {view === "both" && query.data && query.data.items.length > 0 ? <ColumnHeads /> : null}
       {query.data?.items.map((c) => (
         <article key={c.id} className={styles.clause} data-clause={c.clause_no}>
           <ClauseHead clause={c} canShowImage={version.redistributable} onPage={setPage} />
-          {view === "source" ? <p className={styles.clauseText}>{c.excerpt}</p> : null}
-          {view === "ko" ? <Translation clause={c} /> : null}
-          {view === "both" ? (
-            <div className={styles.cols}>
-              <p className={styles.clauseText}>{c.excerpt}</p>
-              <Translation clause={c} />
-            </div>
-          ) : null}
+          <ClauseText view={view} excerpt={c.excerpt} translation={c.translation} />
         </article>
       ))}
       {page !== null ? <PageImageDialog vid={version.id} page={page} sourceUrl={sourceUrl} onClose={() => setPage(null)} /> : null}
@@ -226,20 +174,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
           <section className={styles.panel}>
             <h2>{t("title")}</h2>
             <div className={styles.row}>
-              <div className={styles.viewSwitch} role="group" aria-label={t("view_label")}>
-                {VIEWS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={`${styles.pill} ${v === view ? styles.pillActive : ""}`}
-                    aria-pressed={v === view}
-                    onClick={() => setParam("view", v)}
-                  >
-                    {t(VIEW_LABEL[v])}
-                  </button>
-                ))}
-              </div>
-              {view !== "source" ? <MachineTag /> : null}
+              <ViewSwitch view={view} onChange={(v) => setParam("view", v)} />
               <form onSubmit={onSearch} className={styles.row} role="search">
                 <input type="search" aria-label={t("search_label")} placeholder={t("search_placeholder")} value={text} onChange={(e) => setText(e.target.value)} />
                 <Button type="submit">{d("search_button")}</Button>

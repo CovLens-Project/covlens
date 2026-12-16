@@ -1,0 +1,232 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import type { components } from "@covlens/contracts";
+import { Badge, Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
+import { labelFor } from "../../../../../../components/ui/labels";
+import { ApiError, api } from "../../../../../../lib/api";
+import { fill } from "../../../../../../lib/format";
+import styles from "../../../projects.module.css";
+import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
+import { ProjectFrame } from "../../ProjectHeader";
+import { NotRedistributable, PageImageBox } from "../../documents/[did]/PageImageDialog";
+import { authorLabel, formatThreshold } from "../format";
+
+type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
+type Evidence = RuleVersionDetail["evidence"] extends (infer E)[] | undefined ? E : never;
+type ClauseEvidence = components["schemas"]["ClauseEvidence"];
+
+const r = (key: string) => labelFor("rules", key);
+const c = (key: string) => labelFor("clause_view", key);
+
+function ClauseEvidenceItem({ ev, view }: { ev: ClauseEvidence; view: ReturnType<typeof parseView> }) {
+  const [open, setOpen] = useState(false);
+  const page = ev.page;
+  return (
+    <article className={styles.clause} data-evidence-kind="clause" data-clause={ev.clause_no}>
+      <div className={styles.clauseHead}>
+        <span>{fill(r("evidence_clause"), { doc: ev.document_title, version: ev.version_label, clause: ev.clause_no })}</span>
+        {page !== null && page !== undefined ? <span>· {fill(c("page"), { page })}</span> : null}
+        {ev.page_image_url ? (
+          <Button size="sm" onClick={() => setOpen(true)}>
+            {page !== null && page !== undefined ? fill(c("view_page"), { page }) : r("view_page_image")}
+          </Button>
+        ) : null}
+      </div>
+      <ClauseText view={view} excerpt={ev.excerpt} translation={{ status: ev.translation_status, text_ko: ev.translation_ko }} />
+      {ev.page_image_url ? null : <NotRedistributable sourceUrl={ev.source_url} />}
+      {open && ev.page_image_url ? (
+        <Dialog open title={c("page_image_title")} cancelLabel={c("close")} onCancel={() => setOpen(false)} size="wide">
+          <PageImageBox
+            url={ev.page_image_url}
+            alt={fill(c("page_image_alt"), { page: page ?? 0 })}
+            bboxes={ev.bbox ? [ev.bbox] : []}
+          />
+        </Dialog>
+      ) : null}
+    </article>
+  );
+}
+
+function SummaryEvidence({ ev }: { ev: Exclude<Evidence, ClauseEvidence> }) {
+  let text: string;
+  let mock = false;
+  switch (ev.kind) {
+    case "document":
+      text = fill(r("evidence_document"), { doc: ev.document_title, role: labelFor("document_role", ev.role) });
+      mock = ev.is_mock;
+      break;
+    case "model_cell":
+      text = fill(r("evidence_model_cell"), { sheet: ev.sheet, cell: ev.cell, value: ev.value ?? r("value_missing") });
+      mock = ev.is_mock;
+      break;
+    case "actual_row":
+      text = fill(r("evidence_actual_row"), { doc: ev.document_title, row: ev.row });
+      mock = ev.is_mock;
+      break;
+    case "calc":
+      text = fill(r("evidence_calc"), { formula: ev.formula_id, result: ev.result });
+      break;
+  }
+  return (
+    <p className={styles.row} data-evidence-kind={ev.kind}>
+      {text}
+      {mock ? <Badge flag="mock" /> : null}
+    </p>
+  );
+}
+
+function EvidencePanel({ evidence }: { evidence: readonly Evidence[] }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const view = parseView(search.get("view"));
+  const hasClause = evidence.some((e) => e.kind === "clause");
+
+  function setView(v: string) {
+    const next = new URLSearchParams(search.toString());
+    next.set("view", v);
+    router.replace(`${pathname}?${next.toString()}`);
+  }
+
+  return (
+    <section className={styles.panel} aria-label={r("evidence_title")}>
+      <h2>{r("evidence_title")}</h2>
+      {evidence.length === 0 ? <p className={styles.muted}>{r("no_evidence")}</p> : null}
+      {hasClause ? (
+        <div className={styles.row}>
+          <ViewSwitch view={view} onChange={setView} />
+        </div>
+      ) : null}
+      {hasClause && view === "both" ? <ColumnHeads /> : null}
+      {evidence.map((e) =>
+        e.kind === "clause" ? <ClauseEvidenceItem key={e.evidence_id} ev={e} view={view} /> : <SummaryEvidence key={e.evidence_id} ev={e} />,
+      )}
+    </section>
+  );
+}
+
+function Condition({ rule }: { rule: RuleVersionDetail }) {
+  const rows: [string, string][] = [
+    [r("metric"), rule.metric],
+    [r("comparator"), rule.comparator],
+    [r("threshold"), formatThreshold(rule.threshold)],
+    [r("period"), rule.period ?? "-"],
+    [r("consequence"), rule.consequence ?? "-"],
+    [r("formula"), rule.formula_id ?? r("no_formula")],
+  ];
+  const deductions = rule.deductions ?? [];
+  return (
+    <section className={styles.panel} aria-label={r("condition_title")}>
+      <h2>{r("condition_title")}</h2>
+      <dl className={styles.cards}>
+        {rows.map(([k, v]) => (
+          <div key={k} className={styles.card}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+        <div className={styles.card}>
+          <dt>{r("deductions")}</dt>
+          <dd>{deductions.length === 0 ? r("no_deductions") : deductions.map((d) => JSON.stringify(d)).join(", ")}</dd>
+        </div>
+      </dl>
+      <h3>{r("quote_title")}</h3>
+      {rule.quote ? <blockquote className={styles.clauseText}>{rule.quote}</blockquote> : <p className={styles.muted}>{r("no_quote")}</p>}
+    </section>
+  );
+}
+
+function Approvals({ rule }: { rule: RuleVersionDetail }) {
+  const approvals = rule.approvals ?? [];
+  return (
+    <section className={styles.panel} aria-label={r("approvals_title")}>
+      <h2>{r("approvals_title")}</h2>
+      {approvals.length === 0 ? <p className={styles.muted}>{r("no_approvals")}</p> : null}
+      <ul>
+        {approvals.map((a) => (
+          <li key={`${a.approved_by}-${a.approved_at}`}>
+            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {a.approved_at} · {labelFor("approval_scope", a.scope)}
+            {a.run_id ? ` · ${fill(r("approval_run"), { run: a.run_id.slice(0, 8) })}` : ""}
+            {a.revoked_reason ? ` · ${r("revoked_reason")}: ${a.revoked_reason}` : ""}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function StatusNote({ status }: { status: RuleVersionDetail["status"] }) {
+  const key = { reused: "reused_note", pending_approval: "pending_note", needs_human: "needs_human_note", run_approved: "run_approved_note", human_revised: null }[status];
+  return key ? <p role="note">{r(key)}</p> : null;
+}
+
+export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
+  const query = useQuery({ queryKey: ["rule-version", rvid], queryFn: () => api.get("/v1/rule-versions/{rvid}", { params: { rvid } }) });
+  const rule = query.data;
+  const interpretations = rule?.interpretations ?? [];
+  return (
+    <ProjectFrame pid={pid} active="rules">
+      <p>
+        <Link className={styles.link} href={`/projects/${pid}/rules`}>
+          {r("back")}
+        </Link>
+      </p>
+      {query.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
+      {query.isError ? (
+        <p role="alert" className={styles.error}>
+          {query.error instanceof ApiError ? query.error.message : labelFor("projects", "load_error")}
+        </p>
+      ) : null}
+      {rule ? (
+        <>
+          <section className={styles.panel}>
+            <h2 className={styles.row}>
+              {r("detail_title")} · {rule.slot_key}
+              <RuleStatusBadge status={rule.status} />
+              {rule.is_mock ? <Badge flag="mock" /> : null}
+            </h2>
+            <p className={styles.muted}>
+              {r("col_author")} {authorLabel(rule.author)}
+            </p>
+            <StatusNote status={rule.status} />
+            <p>
+              {r("supersedes")}:{" "}
+              {rule.supersedes_id ? (
+                <Link className={styles.link} href={`/projects/${pid}/rules/${rule.supersedes_id}`}>
+                  {rule.supersedes_id.slice(0, 8)}
+                </Link>
+              ) : (
+                <span className={styles.muted}>{r("no_supersedes")}</span>
+              )}
+            </p>
+            <p className={styles.muted}>{r("approve_elsewhere")}</p>
+          </section>
+          <div className={styles.cols}>
+            <div>
+              <Condition rule={rule} />
+              {rule.status === "needs_human" ? (
+                <section className={styles.panel} aria-label={r("interpretations_title")}>
+                  <h2>{r("interpretations_title")}</h2>
+                  <p className={styles.muted}>{r("interpretations_note")}</p>
+                  <ul>
+                    {interpretations.map((i) => (
+                      <li key={i.label}>
+                        <strong>{i.label}</strong> {i.description}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              <Approvals rule={rule} />
+            </div>
+            <EvidencePanel evidence={rule.evidence ?? []} />
+          </div>
+        </>
+      ) : null}
+    </ProjectFrame>
+  );
+}

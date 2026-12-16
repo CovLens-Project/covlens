@@ -5,6 +5,10 @@ type ProjectDetail = components["schemas"]["ProjectDetail"];
 type DocumentDetail = components["schemas"]["DocumentDetail"];
 type DocumentVersionOut = components["schemas"]["DocumentVersionOut"];
 type ClauseOut = components["schemas"]["ClauseOut"];
+type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
+type MappingOut = components["schemas"]["MappingOut"];
+
+const MOCK_S3_URL = "http://mock-s3.local";
 
 // Invented names and sentences only: nothing here comes from real contracts (CLAUDE.md rule 2).
 export const PID_VL = "10000000-0000-4000-8000-0000000000a1";
@@ -155,4 +159,129 @@ export const CLAUSES: ClauseOut[] = [
     page_to: null,
     translation: { status: "failed", text_ko: null, check_notes: [] },
   }),
+];
+
+// Rules and mappings: invented values, every item marked as mock.
+const rid = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
+export const RID_REUSED = rid(1);
+export const RID_PENDING = rid(2);
+export const RID_NEEDS_HUMAN = rid(3);
+export const RID_RUN_APPROVED = rid(4);
+export const RID_REVISED = rid(5);
+const USER_OPERATOR = "00000000-0000-4000-8000-000000000001";
+const USER_REVIEWER = "00000000-0000-4000-8000-000000000002";
+
+function rule(n: number, over: Partial<RuleVersionDetail>): RuleVersionDetail {
+  return {
+    id: rid(n),
+    project_id: PID_VL,
+    slot_key: `MOCK-AV-0${n}`,
+    metric: "가용률",
+    comparator: ">=",
+    threshold: { value: 87, unit: "%" },
+    status: "reused",
+    author: "llm:mock-extractor",
+    is_mock: true,
+    period: "모의 2분기",
+    consequence: "내부 검토 요청",
+    formula_id: "availability_v1",
+    quote: null,
+    deductions: [],
+    approvals: [],
+    evidence: [],
+    interpretations: null,
+    supersedes_id: null,
+    input_refs: {},
+    ...over,
+  };
+}
+
+export const RULES: RuleVersionDetail[] = [
+  rule(1, {
+    status: "reused",
+    quote: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+    approvals: [{ approved_by: USER_REVIEWER, scope: "long_term", approved_at: "2030-06-01T09:00:00Z", run_id: null, revoked_reason: null }],
+    evidence: [
+      {
+        kind: "clause",
+        evidence_id: "clause:mock:A",
+        document_title: "모의_VL_조건서.pdf",
+        version_label: "모의 v1",
+        clause_no: "A",
+        excerpt: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+        translation_status: "done",
+        translation_ko: "시연 조건 A에서 해당 분기의 가용률은 87% 이상이다.",
+        page: 1,
+        bbox: [0.1, 0.2, 0.6, 0.28],
+        page_image_url: `${MOCK_S3_URL}/covlens/pages/1.png`,
+        source_url: "https://example.test/mock-source",
+      },
+      { kind: "model_cell", evidence_id: "cell:mock:Inputs!B2", sheet: "모의_VL_모델 Inputs", cell: "B2", value: 89, model_version: "모의 모델 v1", is_mock: true },
+    ],
+  }),
+  rule(2, {
+    status: "pending_approval",
+    slot_key: "MOCK-AV-02",
+    metric: "제외 정전 적용 요건",
+    threshold: { value: "근거 미확인" },
+    comparator: "==",
+    formula_id: null,
+    quote: "Mock clause B. The supporting evidence was not supplied.",
+    supersedes_id: rid(5),
+    evidence: [
+      {
+        kind: "clause",
+        evidence_id: "clause:mock:B",
+        document_title: "모의_VL_누락증빙.pdf",
+        version_label: "모의 v1",
+        clause_no: "B",
+        excerpt: "Mock clause B. The supporting evidence was not supplied.",
+        translation_status: "check_failed",
+        translation_ko: "이 항목의 예외는 별도 증빙으로 확인한다.",
+        page: 1,
+        bbox: null,
+        page_image_url: null,
+        source_url: "https://example.test/mock-source",
+      },
+      { kind: "document", evidence_id: "doc:mock:failed", document_title: "모의_VL_누락증빙.pdf", role: "reference", is_mock: true },
+    ],
+  }),
+  rule(3, {
+    status: "needs_human",
+    slot_key: "MOCK-AV-03",
+    metric: "변경·유예 교차참조",
+    formula_id: null,
+    quote: "Mock clause C. Cláusula de ejemplo sobre la disponibilidad mínima.",
+    interpretations: [
+      { label: "해석 1 (모의)", description: "유예 기간에는 기준값을 적용하지 않는다." },
+      { label: "해석 2 (모의)", description: "유예 기간에도 기준값을 그대로 적용한다." },
+    ],
+  }),
+  rule(4, {
+    status: "run_approved",
+    slot_key: "MOCK-AV-04",
+    author: "mock_defaults",
+    metric: "상업운전개시일",
+    comparator: "==",
+    threshold: { value: "2030-05-16" },
+    formula_id: null,
+    approvals: [{ approved_by: USER_OPERATOR, scope: "run", approved_at: "2030-10-02T09:00:00Z", run_id: RUN.id, revoked_reason: null }],
+  }),
+  rule(5, {
+    status: "human_revised",
+    slot_key: "MOCK-AV-05",
+    author: "user:mock-reviewer",
+    metric: "보고 기한",
+    comparator: "<=",
+    threshold: { value: 10, unit: "일" },
+    formula_id: "report_days_v1",
+    deductions: [{ name: "모의 휴일", days: 2 }],
+    approvals: [{ approved_by: USER_REVIEWER, scope: "long_term", approved_at: "2030-07-01T09:00:00Z", run_id: null, revoked_reason: "모의 사유: 기준일 재확인" }],
+  }),
+];
+
+export const MAPPINGS: MappingOut[] = [
+  { id: "b0000000-0000-4000-8000-000000000001", project_id: PID_VL, metric: "가용률", sheet: "모의_VL_모델 Inputs", cell: "B2", status: "proposed", definition_note: "모의 데이터의 모델 가정 위치입니다.", is_mock: true },
+  { id: "b0000000-0000-4000-8000-000000000002", project_id: PID_VL, metric: "보고 기한", sheet: "모의_VL_모델 Inputs", cell: "B5", status: "approved", definition_note: null, is_mock: true },
+  { id: "b0000000-0000-4000-8000-000000000003", project_id: PID_VL, metric: "정전 시간", sheet: "모의_VL_모델 Outages", cell: "C9", status: "run_approved", definition_note: "이 실행에만 쓰는 모의 위치", is_mock: true },
 ];

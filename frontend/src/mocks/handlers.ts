@@ -1,6 +1,6 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
-import { CLAUSES, DOCUMENTS, PROJECTS, VID_CONTRACT, projectDetail } from "./data";
+import { CLAUSES, DOCUMENTS, MAPPINGS, PROJECTS, RULES, VID_CONTRACT, projectDetail } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type LoginRequest = components["schemas"]["LoginRequest"];
@@ -14,6 +14,8 @@ type DocumentDetail = components["schemas"]["DocumentDetail"];
 type DocumentOut = components["schemas"]["DocumentOut"];
 type ProjectSummary = components["schemas"]["ProjectSummary"];
 type ClauseOut = components["schemas"]["ClauseOut"];
+type RuleVersionOut = components["schemas"]["RuleVersionOut"];
+type MappingOut = components["schemas"]["MappingOut"];
 type PageImageResponse = components["schemas"]["PageImageResponse"];
 type ListResponse<T> = { items: T[]; total: number };
 
@@ -182,6 +184,39 @@ export const handlers = [
       expires_at: "2030-01-01T00:05:00Z",
       bboxes: [[0.1, 0.2, 0.6, 0.28]],
     };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, ({ params, request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    const items: RuleVersionOut[] = RULES.filter((r) => r.project_id === params.pid)
+      .filter((r) => status === null || status === "" || r.status === status)
+      .map((r): RuleVersionOut => ({
+        id: r.id,
+        project_id: r.project_id,
+        slot_key: r.slot_key,
+        metric: r.metric,
+        comparator: r.comparator,
+        threshold: r.threshold,
+        status: r.status,
+        author: r.author,
+        is_mock: r.is_mock,
+        period: r.period,
+        consequence: r.consequence,
+        formula_id: r.formula_id,
+        quote: r.quote,
+        deductions: r.deductions,
+        approvals: r.approvals,
+      }));
+    const out: ListResponse<RuleVersionOut> = { items, total: items.length };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/rule-versions/:rvid`, ({ params }) => {
+    const r = RULES.find((x) => x.id === params.rvid);
+    return r ? HttpResponse.json(r) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/mappings`, ({ params }) => {
+    const items: MappingOut[] = MAPPINGS.filter((m) => m.project_id === params.pid);
+    const out: ListResponse<MappingOut> = { items, total: items.length };
     return HttpResponse.json(out);
   }),
 ];
