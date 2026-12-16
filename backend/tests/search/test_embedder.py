@@ -1,14 +1,18 @@
 import math
 import os
+import re
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
 
+from covlens.search.chunks import split_text
 from covlens.search.embedder import (
     EMBEDDING_DIM,
     BgeM3OnnxEmbedder,
     FakeEmbedder,
+    content_budget,
+    count_tokens,
     get_embedder,
 )
 from covlens.settings import Settings
@@ -87,3 +91,58 @@ def test_real_model_dense_vector() -> None:
 
 def test_prod_with_path_passes_settings() -> None:
     assert make(**PROD_WITH_MODEL).bge_m3_path == "/opt/covlens/models/bge-m3"
+
+
+class _Encoding:
+    def __init__(self, spans: list[tuple[int, int]]) -> None:
+        self.offsets = spans
+        self.special_tokens_mask = [0] * len(spans)
+
+
+class _FakeTokenizer:
+    """Whitespace tokens; honors enable_truncation like the real `tokenizers` object."""
+
+    def __init__(self) -> None:
+        self.max_length: int | None = None
+
+    def enable_truncation(self, max_length: int) -> None:
+        self.max_length = max_length
+
+    def no_truncation(self) -> None:
+        self.max_length = None
+
+    def enable_padding(self) -> None:
+        pass
+
+    def encode(self, text: str, add_special_tokens: bool = True) -> _Encoding:
+        spans = [m.span() for m in re.finditer(r"\S+", text)]
+        return _Encoding(spans if self.max_length is None else spans[: self.max_length])
+
+
+class _FakeSession:
+    def get_inputs(self) -> list[object]:
+        return []
+
+
+def _embedder_with_fake_tokenizers() -> BgeM3OnnxEmbedder:
+    return BgeM3OnnxEmbedder(
+        "/nonexistent",
+        tokenizer_factory=lambda _path: _FakeTokenizer(),
+        session=_FakeSession(),
+    )
+
+
+def test_bge_token_spans_are_not_truncated() -> None:
+    embedder = _embedder_with_fake_tokenizers()
+    text = " ".join(f"w{i}" for i in range(1500))
+    assert len(embedder.token_spans(text)) == 1500
+    assert embedder._embed_tokenizer.max_length == 512
+
+
+def test_bge_split_keeps_every_chunk_within_budget() -> None:
+    embedder = _embedder_with_fake_tokenizers()
+    text = " ".join(f"w{i}" for i in range(1500))
+    chunks = split_text(text, embedder)
+    assert "".join(chunks) == text
+    assert len(chunks) >= 3
+    assert all(count_tokens(embedder, c) <= content_budget(embedder) for c in chunks)

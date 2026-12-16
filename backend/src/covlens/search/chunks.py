@@ -47,6 +47,19 @@ def split_text(text: str, embedder: Embedder) -> list[str]:
     budget = content_budget(embedder)
     if count_tokens(embedder, text) <= budget:
         return [text]
+    return _check_budget(_split_long(text, embedder, budget), embedder, budget)
+
+
+def _check_budget(chunks: list[str], embedder: Embedder, budget: int) -> list[str]:
+    # An over-budget chunk would be truncated silently at embedding time, losing text.
+    for chunk in chunks:
+        tokens = count_tokens(embedder, chunk)
+        if tokens > budget:
+            raise ValueError(f"chunk has {tokens} tokens, over the budget of {budget}")
+    return chunks
+
+
+def _split_long(text: str, embedder: Embedder, budget: int) -> list[str]:
     chunks: list[str] = []
     current = ""
     for piece in _pieces(text):

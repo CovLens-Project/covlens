@@ -1,5 +1,6 @@
 import uuid
 
+import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -181,3 +182,14 @@ async def test_full_text_and_vector_search(sessions: async_sessionmaker[AsyncSes
             )
         ).scalar_one()
     assert nearest == ids["term"]
+
+
+def test_over_budget_chunk_raises_instead_of_truncating() -> None:
+    class TruncatedCountEmbedder(FakeEmbedder):
+        # Mimics the old bug: a tokenizer that stops counting at max_tokens.
+        def token_spans(self, text: str) -> list[tuple[int, int]]:
+            return super().token_spans(text)[: self.max_tokens]
+
+    text = " ".join(f"w{i}" for i in range(1500))
+    with pytest.raises(ValueError, match="over the budget"):
+        split_text(text, TruncatedCountEmbedder())

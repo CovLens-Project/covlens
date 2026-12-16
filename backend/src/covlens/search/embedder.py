@@ -9,7 +9,7 @@ import logging
 import math
 import re
 import struct
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -85,31 +85,51 @@ class BgeM3OnnxEmbedder:
     model in this repository's CI (the model is not available there).
     """
 
-    def __init__(self, model_dir: str | Path, max_tokens: int = MAX_TOKENS) -> None:
-        # Imported here because CI installs only `--extra dev` (no onnxruntime/tokenizers).
-        import onnxruntime as ort  # type: ignore[import-untyped,import-not-found,unused-ignore]
-        from tokenizers import Tokenizer  # type: ignore[import-untyped,import-not-found,unused-ignore]
-
+    def __init__(
+        self,
+        model_dir: str | Path,
+        max_tokens: int = MAX_TOKENS,
+        *,
+        tokenizer_factory: Callable[[Path], Any] | None = None,
+        session: Any | None = None,
+    ) -> None:
+        """`tokenizer_factory` and `session` exist so tests can inject fakes without the model."""
         directory = Path(model_dir)
         tokenizer_path = directory / "tokenizer.json"
         onnx_files = sorted(directory.glob("*.onnx"))
-        if not tokenizer_path.is_file() or not onnx_files:
+        needs_files = tokenizer_factory is None or session is None
+        if needs_files and (not tokenizer_path.is_file() or not onnx_files):
             raise FileNotFoundError(
-                f"bge-m3 model directory must hold tokenizer.json and an .onnx file: {directory}"
+                f"bge-m3 model directory must hold tokenizer.json and .onnx file: {directory}"
             )
+        if tokenizer_factory is None:
+            # Imported here because CI installs only `--extra dev` (no onnxruntime/tokenizers).
+            from tokenizers import Tokenizer  # type: ignore[import-untyped,import-not-found,unused-ignore]
+
+            def tokenizer_factory(path: Path) -> Any:
+                return Tokenizer.from_file(str(path))
+
+        if session is None:
+            import onnxruntime as ort  # type: ignore[import-untyped,import-not-found,unused-ignore]
+
+            session = ort.InferenceSession(str(onnx_files[0]), providers=["CPUExecutionProvider"])
+            logger.info("loaded bge-m3 onnx model, file=%s", onnx_files[0].name)
         self.dim = EMBEDDING_DIM
         self.max_tokens = max_tokens
         self.reserved_tokens = SPECIAL_TOKENS
-        self._tokenizer = Tokenizer.from_file(str(tokenizer_path))
-        self._tokenizer.enable_truncation(max_length=max_tokens)
-        self._tokenizer.enable_padding()
-        self._session = ort.InferenceSession(str(onnx_files[0]), providers=["CPUExecutionProvider"])
+        # Two tokenizers on purpose: truncation is a property of the tokenizer object, and the
+        # splitter must see every token while the model input must stay within max_tokens.
+        self._split_tokenizer = tokenizer_factory(tokenizer_path)
+        self._split_tokenizer.no_truncation()
+        self._embed_tokenizer = tokenizer_factory(tokenizer_path)
+        self._embed_tokenizer.enable_truncation(max_length=max_tokens)
+        self._embed_tokenizer.enable_padding()
+        self._session = session
         self._input_names = {i.name for i in self._session.get_inputs()}
-        logger.info("loaded bge-m3 onnx model, file=%s", onnx_files[0].name)
 
     def token_spans(self, text: str) -> list[TokenSpan]:
-        # A separate untruncated encoding: chunking must see every token.
-        encoding = self._tokenizer.encode(text, add_special_tokens=False)
+        # Uses the untruncated tokenizer: chunking must see every token of a long clause.
+        encoding = self._split_tokenizer.encode(text, add_special_tokens=False)
         return [
             (s, e)
             for (s, e), mask in zip(encoding.offsets, encoding.special_tokens_mask, strict=True)
@@ -121,7 +141,7 @@ class BgeM3OnnxEmbedder:
             return []
         import numpy as np
 
-        encodings = self._tokenizer.encode_batch(list(texts))
+        encodings = self._embed_tokenizer.encode_batch(list(texts))
         feeds: dict[str, Any] = {
             "input_ids": np.array([e.ids for e in encodings], dtype=np.int64),
             "attention_mask": np.array([e.attention_mask for e in encodings], dtype=np.int64),
