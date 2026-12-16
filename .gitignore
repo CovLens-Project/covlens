@@ -35,3 +35,6 @@ eval/results/
 # Local build output
 dist/
 build/
+
+# TypeScript incremental build info
+*.tsbuildinfo
