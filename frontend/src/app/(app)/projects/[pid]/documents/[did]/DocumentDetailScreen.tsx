@@ -130,7 +130,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
           <section className={styles.panel}>
             <h2 className={styles.row}>
               {d("detail_title")} · {doc.title}
-              {doc.is_mock ? <Badge flag="mock" /> : null}
+             
             </h2>
             <p className={styles.row}>
               <span>{labelFor("document_role", doc.role)}</span>
@@ -155,7 +155,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
               <p className={styles.muted}>
                 {d("version")} {version.version_label} · {d("valid_from")} {version.valid_from ?? "-"} · {d("valid_to")} {version.valid_to ?? "-"} · {d("language")} {version.language} ·{" "}
                 {labelFor("ingest_status", version.ingest_status)}
-                {version.is_mock ? <Badge flag="mock" /> : null}
+               
               </p>
             ) : null}
             {failures.length > 0 ? (

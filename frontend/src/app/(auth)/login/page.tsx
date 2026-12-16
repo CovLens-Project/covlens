@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Button, MockAccounts, MockBanner } from "../../../components/ui";
+import { Button, MockAccounts } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
 import { setSession, takeLogoutReason } from "../../../lib/auth";
@@ -41,9 +41,7 @@ export default function LoginPage() {
   }
 
   return (
-    <>
-      <MockBanner />
-      <div className={styles.page}>
+    <div className={styles.page}>
       <section className={styles.intro}>
         <div>
           <p className={styles.brand}>{labelFor("shell", "brand")}</p>
@@ -83,7 +81,6 @@ export default function LoginPage() {
           </Button>
         </form>
       </main>
-      </div>
-    </>
+    </div>
   );
 }

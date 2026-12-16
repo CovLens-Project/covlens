@@ -1,4 +1,5 @@
-/* Design tokens. Values from docs/planning/10_DESIGN_SYSTEM.md unless a comment names another source. */
+/* Design tokens. Values from the asset-centred wireframe v3 (CovLens_Wireframe_수정본.html), which
+   renders at html{zoom:.8}; the same zoom is set in global.css, so these are the pre-zoom values. */
 :root {
   /* colors (10 doc, "색상") */
   --black: #0b0c0b;
@@ -28,50 +29,55 @@
 
   /* typography (10 doc, "글자·간격") */
   --font-sans: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
-  --fs-body: 14.96px;
+  --fs-body: 16px;
   --lh-body: 1.65;
-  --fs-page-title: 29.92px;
-  --fs-section-title: 17.6px;
-  --fs-panel-title: 18.48px;
-  --fs-table-head: 14.08px;
-  --fs-kpi: 33.44px;
+  --fs-page-title: 34px;
+  --fs-section-title: 21px;
+  --fs-panel-title: 21px;
+  --fs-table-head: 16px;
+  --fs-kpi: 26px;
   --fw-title: 800;
   --fw-table-head: 600;
 
   /* spacing */
-  --s1: 3.52px;
-  --s2: 7.04px;
-  --s3: 10.56px;
-  --s4: 14.08px;
-  --s5: 21.12px;
-  --s6: 28.16px;
-  --row-gap: 8.8px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --row-gap: 10px;
 
   /* radii and panel padding */
-  --radius-control: 7.04px;
-  --radius-panel: 8.8px;
+  --radius-control: 8px;
+  --radius-panel: 10px;
   --radius-pill: 999px;
-  --panel-padding: 16.72px;
+  --radius-card: 14px;
+  --panel-padding: 19px;
 
   /* focus and motion */
-  --focus-width: 1.76px;
-  --focus-offset: 1.76px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
   --dur-fast: 160ms;
   --dur-slow: 240ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* layout */
-  --topbar-height: 63.36px;
-  --crumb-min-height: 49.28px;
-  --body-max-width: 1337.6px;
-  --body-padding-x: 28.16px;
-  --button-min-height: 38.72px;
-  --dialog-narrow: 528px;
-  --dialog-wide: 1232px;
+  --topbar-height: 72px;
+  --crumb-min-height: 56px;
+  --body-max-width: 1520px;
+  --body-padding-x: 32px;
+  --button-min-height: 44px;
+  --dialog-narrow: 600px;
+  --dialog-wide: 1400px;
   --scrim: rgba(11, 12, 11, 0.45); /* 10 doc: near-black at 45% */
 
-  /* not in the 10 doc; measured from capture 02 */
-  --nav-item-height: 44px; /* 캡처 02에서 측정 (y 10-54) */
+  --nav-item-height: 48px;
+  --primary-min-height: 52px;
+  --ok-bg: #eef1ea;
+  --ok-fg: #46603c;
+  --none-bg: #efefed;
+  --none-fg: #5c5c58;
   --shadow-dialog: 0 12px 40px rgba(11, 12, 11, 0.18); /* no source; soft shadow so the dialog lifts off the scrim */
 }
 

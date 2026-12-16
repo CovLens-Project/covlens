@@ -118,7 +118,7 @@ export function ChecklistScreen({ rid }: { rid: string }) {
           <section className={runStyles.panel}>
             <div className={runStyles.head}>
               <h1 className={styles.heading}>
-                {t("checklist_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span> {run.data.is_mock ? <Badge flag="mock" /> : null}
+                {t("checklist_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span>
               </h1>
               <span role="status" data-progress={`${done}/${items.length}`}>
                 {fill(t("progress"), { done, total: items.length })}

@@ -28,11 +28,6 @@ export function Table<Row>({ columns, rows, rowKey, emptyText }: TableProps<Row>
               </th>
             ))}
           </tr>
-          <tr className={styles.rule} aria-hidden="true">
-            <td colSpan={columns.length}>
-              <div />
-            </td>
-          </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (

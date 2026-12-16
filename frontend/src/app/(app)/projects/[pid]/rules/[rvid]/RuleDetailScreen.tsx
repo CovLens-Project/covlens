@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { components } from "@covlens/contracts";
-import { Badge, Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
+import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import { fill } from "../../../../../../lib/format";
@@ -53,19 +53,15 @@ function ClauseEvidenceItem({ ev, view }: { ev: ClauseEvidence; view: ReturnType
 
 function SummaryEvidence({ ev }: { ev: Exclude<Evidence, ClauseEvidence> }) {
   let text: string;
-  let mock = false;
   switch (ev.kind) {
     case "document":
       text = fill(r("evidence_document"), { doc: ev.document_title, role: labelFor("document_role", ev.role) });
-      mock = ev.is_mock;
       break;
     case "model_cell":
       text = fill(r("evidence_model_cell"), { sheet: ev.sheet, cell: ev.cell, value: ev.value ?? r("value_missing") });
-      mock = ev.is_mock;
       break;
     case "actual_row":
       text = fill(r("evidence_actual_row"), { doc: ev.document_title, row: ev.row });
-      mock = ev.is_mock;
       break;
     case "calc":
       text = fill(r("evidence_calc"), { formula: ev.formula_id, result: ev.result });
@@ -74,7 +70,6 @@ function SummaryEvidence({ ev }: { ev: Exclude<Evidence, ClauseEvidence> }) {
   return (
     <p className={styles.row} data-evidence-kind={ev.kind}>
       {text}
-      {mock ? <Badge flag="mock" /> : null}
     </p>
   );
 }
@@ -187,7 +182,7 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
             <h2 className={styles.row}>
               {r("detail_title")} · {rule.slot_key}
               <RuleStatusBadge status={rule.status} />
-              {rule.is_mock ? <Badge flag="mock" /> : null}
+             
             </h2>
             <p className={styles.muted}>
               {r("col_author")} {authorLabel(rule.author)}

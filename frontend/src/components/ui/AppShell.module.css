@@ -2,49 +2,57 @@
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: var(--s3); top: var(--s3); z-index: 200; background: var(--surface); padding: var(--s2); }
 
+/* Wireframe v3 GNB: brand + tagline left, menu centred, icons right. */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
+  gap: var(--s6);
   height: var(--topbar-height);
   padding: 0 var(--s6);
   background: var(--black);
   color: var(--on-black);
 }
-.brand { display: inline-flex; align-items: center; gap: var(--s3); color: var(--on-black); font-size: 20px; font-weight: 800; letter-spacing: -0.01em; text-decoration: none; } /* size: 캡처 02에서 측정 */
+.brand { display: inline-flex; align-items: center; gap: var(--s3); justify-self: start; color: var(--on-black); font-size: 24px; font-weight: 800; letter-spacing: -0.4px; text-decoration: none; white-space: nowrap; }
 .tagline {
-  margin-left: var(--s4);
+  margin-left: var(--s1);
   padding-left: var(--s4);
-  border-left: 1px solid var(--bar2);
+  border-left: 1.25px solid var(--bar2);
   color: var(--on-black-2);
-  font-size: 14px; /* 캡처 02에서 측정 */
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
-.menu { display: flex; gap: var(--s5); margin-left: 56px; } /* gap 32px and offset 56px: 캡처 02에서 측정 */
+.menu { display: flex; gap: var(--s1); }
 .menuItem {
   display: inline-flex;
   align-items: center;
+  gap: var(--s2);
   height: var(--nav-item-height);
-  padding: 0 16px; /* 캡처 02에서 측정 */
+  padding: 11px 18px;
   border-radius: var(--radius-control);
-  color: var(--on-black-2);
-  font-weight: 600;
+  color: var(--on-black);
+  font-weight: 700;
+  white-space: nowrap;
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease);
 }
 .menuItem:hover, .active { background: var(--bar2); color: var(--on-black); }
 .menuItem:focus-visible { outline-color: var(--on-black); }
 
-.crumbs { background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbs { background: var(--surface); border-bottom: 1.25px solid var(--line); }
 .crumbsInner {
   display: flex;
   align-items: center;
   min-height: var(--crumb-min-height);
-  padding: var(--s4) var(--s6); /* vertical padding: 캡처 02 bar is ~54px tall, above the 49.28 minimum */
+  padding: var(--s4) var(--s6);
   color: var(--muted);
+  font-size: 15px;
 }
-.sep { margin: 0 5px; }
+.sep { margin: 0 4px; }
 .crumbsInner a { color: var(--muted); text-decoration: none; }
 .crumbsInner a:hover { text-decoration: underline; }
 .crumbsInner a.crumbLink { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } /* capture 04 */
@@ -56,8 +64,8 @@
   padding: var(--s6) var(--body-padding-x) 56px;
 }
 
-.user { display: flex; align-items: center; gap: var(--s3); margin-left: auto; color: var(--on-black-2); }
-.userName { display: inline-flex; align-items: center; gap: var(--s2); font-size: 14px; } /* same size as the tagline */
+.user { display: flex; align-items: center; gap: var(--s4); justify-self: end; color: var(--on-black-2); }
+.userName { display: inline-flex; align-items: center; gap: var(--s2); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .iconButton {
   display: inline-flex;
   align-items: center;

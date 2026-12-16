@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { RunStatus, components } from "@covlens/contracts";
-import { Badge, Icon, Stepper, useCrumbs, type Step } from "../../../components/ui";
+import { Icon, Stepper, useCrumbs, type Step } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import styles from "./runs.module.css";
 
@@ -16,7 +16,7 @@ const STILL_RUNNING: readonly RunStatus[] = ["queued", "running"];
 
 const p = (key: string) => labelFor("run_progress", key);
 
-// Run header shared by the progress, findings and review screens (captures 30, 33, 39):
+// Run header shared by the progress, findings and review screens (wireframe v3 .qhead):
 // asset line, pinned inputs, and the four run steps.
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
   useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs/new" }, { label: `${run.project.name} · ${run.run_no}` }]);
@@ -38,14 +38,14 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
       <section className={styles.frame}>
         <div className={styles.frameHead}>
           <span className={styles.frameIcon}>
-            <Icon name="layers" size={18} />
+            <Icon name="layers" size={22} />
           </span>
           <div>
             <p className={styles.frameName}>
-              {run.project.name} {run.is_mock ? <Badge flag="mock" /> : null}
+              {run.project.name}
             </p>
             <p className={styles.frameMeta}>
-              {run.run_no} · {p("period")} {run.period.start} ~ {run.period.end} · {p("reference_date")} {run.reference_date} · {labelFor("run_mode", run.mode)}
+              {run.run_no} · {p("period")} {run.period.start} ~ {run.period.end} · {p("reference_date")} {run.reference_date}
             </p>
           </div>
         </div>
@@ -57,7 +57,6 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
             run.inputs.map((i) => (
               <span key={`${i.role}-${i.sha256}`} className={styles.chip}>
                 {i.title} · {i.version_label} · {i.sha256.slice(0, 8)}
-                {i.is_mock ? <> <Badge flag="mock" /></> : null}
               </span>
             ))
           )}

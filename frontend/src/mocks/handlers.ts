@@ -39,8 +39,8 @@ export const MOCK_S3_BASE = "https://mock-s3.local";
 export const MOCK_PASSWORD = "mock-pass";
 
 export const MOCK_USERS = {
-  operator: { id: "00000000-0000-4000-8000-000000000001", email: "operator@mock.test", display_name: "모의 운용역", role: "operator" },
-  reviewer: { id: "00000000-0000-4000-8000-000000000002", email: "reviewer@mock.test", display_name: "모의 검토자", role: "reviewer" },
+  operator: { id: "00000000-0000-4000-8000-000000000001", email: "operator@mock.test", display_name: "김운용", role: "operator" },
+  reviewer: { id: "00000000-0000-4000-8000-000000000002", email: "reviewer@mock.test", display_name: "박검토", role: "reviewer" },
 } as const satisfies Record<string, UserOut>;
 
 const tokenFor = (user: UserOut) => `mock-token-${user.role}`;

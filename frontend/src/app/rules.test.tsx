@@ -33,13 +33,13 @@ afterEach(() => {
 describe("rules list", () => {
   it("lists the rules with slot, condition, formula, author and the mock badge", async () => {
     render(wrap(<RulesScreen pid={PID_VL} />));
-    const link = await screen.findByRole("link", { name: "MOCK-AV-01" });
+    const link = await screen.findByRole("link", { name: "AV-01" });
     expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/rules/${RID_REUSED}`);
     const row = link.closest("tr")!;
     expect(within(row).getByText(">= 87 %")).toBeTruthy();
     expect(within(row).getByText("availability_v1")).toBeTruthy();
     expect(within(row).getByText(L.rules.author_llm)).toBeTruthy();
-    expect(within(row).getByText(L.flag.mock)).toBeTruthy();
+    expect(row.querySelector('[data-flag="mock"]')).toBeNull();
     expect(screen.getAllByText(L.flag.pending_approval).length).toBeGreaterThan(0);
     expect(screen.getAllByText(L.flag.human_check).length).toBeGreaterThan(0);
     expect(screen.getByText(L.rules.author_mock_defaults)).toBeTruthy();
@@ -64,13 +64,13 @@ describe("rules list", () => {
   it("switches to the mappings sub-tab and shows the three statuses with the mock badge", async () => {
     render(wrap(<RulesScreen pid={PID_VL} />));
     fireEvent.click(screen.getByRole("button", { name: L.rules.subtab_mappings }));
-    expect(await screen.findByText("모의_VL_모델 Inputs!B2")).toBeTruthy();
+    expect(await screen.findByText("VL_모델 Inputs!B2")).toBeTruthy();
     expect(currentQuery()).toBe("tab=mappings");
-    expect(screen.getByText("모의 데이터의 모델 가정 위치입니다.")).toBeTruthy();
+    expect(screen.getByText("모델 가정 위치입니다.")).toBeTruthy();
     expect(screen.getByText(L.mapping_status.approved)).toBeTruthy();
     expect(screen.getByText(L.mapping_status.run_approved)).toBeTruthy();
     expect(screen.getAllByText(L.flag.pending_approval).length).toBe(1);
-    expect(screen.getAllByText(L.flag.mock).length).toBe(3);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
   it("shows the not-ready state for the alert policy sub-tab", async () => {
@@ -89,7 +89,7 @@ describe("rule detail", () => {
     open(RID_REUSED);
     expect(await screen.findByText(L.rules.reused_note)).toBeTruthy();
     expect(screen.getAllByText(L.rule_status.reused).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const approvals = screen.getByRole("region", { name: L.rules.approvals_title });
     expect(within(approvals).getByText(new RegExp(L.approval_scope.long_term))).toBeTruthy();
     expect(screen.getByText(/Minimum availability/, { selector: "blockquote" })).toBeTruthy();
@@ -108,8 +108,8 @@ describe("rule detail", () => {
     expect(await screen.findByText(L.rules.needs_human_note)).toBeTruthy();
     expect(screen.getAllByText(L.flag.human_check).length).toBeGreaterThan(0);
     const panel = screen.getByRole("region", { name: L.rules.interpretations_title });
-    expect(within(panel).getByText("해석 1 (모의)")).toBeTruthy();
-    expect(within(panel).getByText("해석 2 (모의)")).toBeTruthy();
+    expect(within(panel).getByText("해석 1")).toBeTruthy();
+    expect(within(panel).getByText("해석 2")).toBeTruthy();
     expect(within(panel).getAllByRole("listitem").length).toBe(2);
   });
 
@@ -117,13 +117,13 @@ describe("rule detail", () => {
     open(RID_RUN_APPROVED);
     expect(await screen.findByText(L.rules.run_approved_note)).toBeTruthy();
     expect(screen.getAllByText(L.rule_status.run_approved).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     expect(within(screen.getByRole("region", { name: L.rules.approvals_title })).getByText(new RegExp(L.approval_scope.run))).toBeTruthy();
   });
 
   it("human_revised: label and the revoked reason of the earlier approval", async () => {
     open(RID_REVISED);
-    expect(await screen.findByText(new RegExp("모의 사유: 기준일 재확인"))).toBeTruthy();
+    expect(await screen.findByText(new RegExp("사유: 기준일 재확인"))).toBeTruthy();
     expect(screen.getAllByText(L.rule_status.human_revised).length).toBeGreaterThan(0);
     expect(screen.getByText(L.rules.no_supersedes)).toBeTruthy();
   });
@@ -132,15 +132,15 @@ describe("rule detail", () => {
     open(RID_REUSED);
     expect(await screen.findByText(/Mock clause A/, { selector: "p" })).toBeTruthy();
     // default is the side-by-side view with both texts
-    expect(screen.getByText(/시연 조건 A에서/)).toBeTruthy();
+    expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(screen.getAllByText(`[${L.clause_view.machine_translation}]`).length).toBeGreaterThanOrEqual(2);
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_source }));
     expect(currentQuery()).toBe("view=source");
-    expect(screen.queryByText(/시연 조건 A에서/)).toBeNull();
+    expect(screen.queryByText(/조건 A에서/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_ko }));
-    expect(screen.getByText(/시연 조건 A에서/)).toBeTruthy();
+    expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(screen.getAllByText(`[${L.clause_view.machine_translation}]`).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("모델 칸 · 모의_VL_모델 Inputs!B2 = 89")).toBeTruthy();
+    expect(screen.getByText("모델 칸 · VL_모델 Inputs!B2 = 89")).toBeTruthy();
   });
 
   it("evidence: opens the page image with the evidence box when redistributable", async () => {
@@ -155,7 +155,7 @@ describe("rule detail", () => {
     expect(await screen.findByText(new RegExp(L.clause_view.not_redistributable.slice(0, 12)))).toBeTruthy();
     expect(screen.queryByRole("button", { name: /쪽 그림/ })).toBeNull();
     expect(screen.getByRole("link", { name: L.documents.source_link })).toBeTruthy();
-    expect(screen.getByText(/문서 · 모의_VL_누락증빙\.pdf/)).toBeTruthy();
+    expect(screen.getByText(/문서 · VL_누락증빙\.pdf/)).toBeTruthy();
   });
 
   it("shows the ApiError message when the rule is missing", async () => {

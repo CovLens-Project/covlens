@@ -1,21 +1,20 @@
-/* 10 doc: transparent head, no vertical rules, light row lines, full-width heavy line under the head
-   plus a 75% secondary line on the left; wide tables scroll inside their area. */
+/* Wireframe v3 tables: full grid in line2, grey head, 12x14 cells; wide tables scroll inside their area. */
 .scroll { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; }
+.table { width: 100%; border-collapse: collapse; border: 1.25px solid var(--line2); background: var(--surface); font-size: 15px; }
 .table th {
-  position: relative;
-  padding: var(--s3) var(--s4);
-  background: transparent;
-  border-bottom: 2px solid var(--ink);
+  padding: 12px 14px;
+  border: 1.25px solid var(--line2);
+  background: var(--sub);
+  color: var(--muted);
   font-size: var(--fs-table-head);
   font-weight: var(--fw-table-head);
+  letter-spacing: 0.3px;
   text-align: left;
-  color: var(--muted);
+  white-space: nowrap;
+  vertical-align: top;
 }
-.table td { padding: var(--s4); border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table td { padding: 12px 14px; border: 1.25px solid var(--line2); font-size: 16px; vertical-align: middle; }
 .table tbody tr { transition: background var(--dur-fast) var(--ease); }
-.table tbody tr:hover { background: #fcfcfb; }
+.table tbody tr:hover { background: var(--sub); }
 .right { text-align: right !important; }
 .empty { text-align: center; color: var(--muted); padding: var(--s6) var(--s4); }
-.rule td { padding: 0; border: 0; padding-top: 3px; }
-.rule div { width: 75%; border-bottom: 1px solid var(--line2); }

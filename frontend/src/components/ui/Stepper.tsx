@@ -13,8 +13,8 @@ export type Step = {
   state?: "done" | "locked";
 };
 
-// Asset tabs (capture 04) and run steps (capture 39) share this look: black numbered icon
-// square, current item outlined on a grey card, connector line between items.
+// Run steps (wireframe v3 .ssteps): black numbered icon square, current item ringed on a grey
+// card, connector line between items.
 export function Stepper({ steps, current, label, title }: { steps: readonly Step[]; current: string; label: string; title?: string }) {
   return (
     <nav aria-label={label} className={styles.stepper}>
@@ -29,7 +29,7 @@ export function Stepper({ steps, current, label, title }: { steps: readonly Step
                 <span className={styles.num} aria-hidden="true">
                   {i + 1}
                 </span>
-                <Icon name={s.icon} size={20} />
+                <Icon name={s.icon} size={22} />
                 {s.state === "done" ? (
                   <span className={styles.tick} aria-hidden="true">
                     <Icon name="check" size={10} strokeWidth={3} />

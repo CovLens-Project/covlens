@@ -177,8 +177,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
         <section className={runStyles.panel}>
           <div className={runStyles.head}>
             <h1 className={styles.heading}>
-              {t("title")} <span className={styles.headingSub}>{run.data.project.name} · {run.data.run_no}</span>{" "}
-              {run.data.is_mock ? <Badge flag="mock" /> : null}
+              {t("title")} <span className={styles.headingSub}>{run.data.project.name} · {run.data.run_no}</span>
             </h1>
             {parentId !== null ? (
               <div className={runStyles.row} role="group" aria-label={t("run_switch_label")}>

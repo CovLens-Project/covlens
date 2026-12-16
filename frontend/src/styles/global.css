@@ -12,6 +12,9 @@ body {
   padding: 0;
 }
 
+/* Wireframe v3 is drawn at 80%; tokens hold its pre-zoom values. */
+html { zoom: 0.8; }
+
 body {
   background: var(--bg);
   color: var(--ink);
@@ -28,7 +31,8 @@ a {
 h1 {
   font-size: var(--fs-page-title);
   font-weight: var(--fw-title);
-  line-height: 1.25;
+  letter-spacing: -1px;
+  line-height: 1.35;
   margin: 0;
 }
 
@@ -37,17 +41,19 @@ h1 {
   outline-offset: var(--focus-offset);
 }
 
-/* Form controls (captures 03, 39): white box, grey outline, 7.04px corners; selects get a thin chevron. */
+/* Form controls (wireframe v3 intake): white box, grey outline, 8px corners; selects get a thin chevron. */
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 select,
 textarea {
   min-height: var(--button-min-height);
   padding: 0 var(--s3);
-  border: 1px solid var(--line2);
+  border: 1.25px solid var(--line2);
   border-radius: var(--radius-control);
   background-color: var(--surface);
   color: var(--ink);
   font: inherit;
+  font-size: 15px;
+  font-weight: 500;
   transition: border-color var(--dur-fast) var(--ease);
 }
 textarea { padding: var(--s2) var(--s3); }
@@ -63,4 +69,5 @@ select {
 }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--black); width: 16px; height: 16px; }
 button { font: inherit; }
-h2 { font-size: var(--fs-section-title); font-weight: var(--fw-title); }
+h2 { font-size: var(--fs-section-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
+small { color: var(--muted); }

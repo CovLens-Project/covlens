@@ -7,7 +7,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import styles from "./AppShell.module.css";
 import { Icon } from "./Icon";
 import { labelFor } from "./labels";
-import { MockBanner } from "./MockBanner";
 
 // Hrefs follow the G-03..G-08 routes in 07_WORK_BREAKDOWN. `roles` omitted means both roles see the item;
 // 05 §1: a reviewer holds every operator permission, so only the review queue is role-limited.
@@ -68,13 +67,12 @@ export function AppShell({ children, crumbs, user, onLogout }: AppShellProps) {
       <a className={styles.skip} href="#main">
         {shell("skip_to_content")}
       </a>
-      <MockBanner />
       <header className={styles.topbar}>
         <Link href="/" className={styles.brand}>
-          <Icon name="logo" size={30} strokeWidth={1.6} />
+          <Icon name="logo" size={36} strokeWidth={1.6} />
           {shell("brand")}
+          <span className={styles.tagline}>{shell("tagline")}</span>
         </Link>
-        <span className={styles.tagline}>{shell("tagline")}</span>
         <nav aria-label={shell("menu_label")} className={styles.menu}>
           {items.map((item) => {
             const active = isActive(pathname, item.href);
@@ -93,7 +91,7 @@ export function AppShell({ children, crumbs, user, onLogout }: AppShellProps) {
         {user ? (
           <div className={styles.user}>
             <span className={styles.userName}>
-              <Icon name="user" size={22} />
+              <Icon name="user" size={24} />
               {user.displayName} · {labelFor("role", user.role)}
             </span>
             <button type="button" className={styles.iconButton} onClick={onLogout} aria-label={labelFor("auth", "logout")} title={labelFor("auth", "logout")}>

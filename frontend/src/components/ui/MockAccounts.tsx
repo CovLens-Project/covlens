@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { isMockMode } from "../../lib/mock-mode";
-import styles from "./MockBanner.module.css";
+import styles from "./MockAccounts.module.css";
 import { labelFor } from "./labels";
 
 type Accounts = { emails: string[]; password: string };
