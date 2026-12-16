@@ -83,7 +83,11 @@ function Disabled({ children }: { children: ReactNode }) {
 function NextAction({ run }: { run: RunDetail }) {
   switch (run.status) {
     case "waiting_review":
-      return <Disabled>{t("next_review")}</Disabled>;
+      return (
+        <Link className={styles.link} href={`/runs/${run.id}/review`}>
+          {t("next_review")}
+        </Link>
+      );
     case "waiting_publish":
       return <Disabled>{t("next_publish")}</Disabled>;
     case "waiting_supplement":

@@ -43,8 +43,30 @@ export function previewFor(req: RunRequest): RunPreviewResponse {
 type Stored = { run: RunDetail; reads: number };
 const runs = new Map<string, Stored>();
 
+// Status a decision moved a run to; it wins over the seeded or simulated status afterwards.
+const statusOverride = new Map<string, RunStatus>();
+
 export function resetRuns(): void {
   runs.clear();
+  statusOverride.clear();
+}
+
+export function setRunStatus(rid: string, status: RunStatus): void {
+  statusOverride.set(rid, status);
+}
+
+// Created runs only reach waiting_review after enough reads; seeded runs are always there.
+export function isWaitingReview(rid: string): boolean {
+  const o = statusOverride.get(rid);
+  if (o !== undefined) return o === "waiting_review";
+  if (seeded(rid)) return true;
+  const s = runs.get(rid);
+  return s !== undefined && s.reads > PHASES.length;
+}
+
+function withOverride(run: RunDetail): RunDetail {
+  const o = statusOverride.get(run.id);
+  return o === undefined ? run : { ...run, status: o, current_node: o === "waiting_review" ? run.current_node : null };
 }
 
 const NODES: readonly { node: string; label: string; stage: 1 | 2 | 3 }[] = [
@@ -130,16 +152,17 @@ function seeded(rid: string): RunDetail | undefined {
 
 // Reads a run without advancing its mock progress; the findings handlers only need its identity.
 export function peekRun(rid: string): RunDetail | undefined {
-  return seeded(rid) ?? runs.get(rid)?.run;
+  const run = seeded(rid) ?? runs.get(rid)?.run;
+  return run && withOverride(run);
 }
 
 export function readRun(rid: string): RunDetail | undefined {
   const fixed = seeded(rid);
-  if (fixed) return fixed;
+  if (fixed) return withOverride(fixed);
   const s = runs.get(rid);
   if (!s) return undefined;
   s.reads += 1;
   const { steps, status, current } = stepsAt(s.reads);
-  return { ...s.run, steps, status, current_node: current };
+  return withOverride({ ...s.run, steps, status, current_node: current });
 }
 
