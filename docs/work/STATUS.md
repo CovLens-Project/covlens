@@ -1,6 +1,6 @@
 # 작업 상태
 
-Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md`. 상태 값은 `.claude/skills/orchestrate/SKILL.md` 참고.
+Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md`, 진행 순서는 `IMPLEMENTATION_PLAN.md`. 상태 값은 `.claude/skills/orchestrate/SKILL.md` 참고.
 
 | ID | 상태 | 브랜치 · PR | 비고 |
 | --- | --- | --- | --- |
