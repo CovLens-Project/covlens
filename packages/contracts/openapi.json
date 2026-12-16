@@ -137,26 +137,14 @@
               }
             ],
             "title": "Run Id"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/ApprovalScope"
           }
         },
         "required": [
           "approved_by",
-          "scope",
           "approved_at"
         ],
         "title": "ApprovalRecord",
         "type": "object"
-      },
-      "ApprovalScope": {
-        "enum": [
-          "long_term",
-          "run"
-        ],
-        "title": "ApprovalScope",
-        "type": "string"
       },
       "AssetProfile": {
         "additionalProperties": false,
@@ -249,10 +237,6 @@
             "title": "Input Sets",
             "type": "array"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "llm_calls": {
             "items": {
               "$ref": "#/components/schemas/LlmCallSummary"
@@ -296,7 +280,6 @@
         },
         "required": [
           "run_id",
-          "is_mock",
           "events",
           "input_sets",
           "rule_version_ids",
@@ -1550,7 +1533,6 @@
       "ExclusionReason": {
         "enum": [
           "not_valid_on_reference_date",
-          "mock_in_public_run",
           "superseded"
         ],
         "title": "ExclusionReason",
@@ -1714,10 +1696,6 @@
             "title": "Interpretation Results",
             "type": "array"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "item_key": {
             "title": "Item Key",
             "type": "string"
@@ -1772,7 +1750,6 @@
           "verdict",
           "reason_codes",
           "flags",
-          "is_mock",
           "evidence"
         ],
         "title": "FindingDetail",
@@ -1797,10 +1774,6 @@
             "format": "uuid",
             "title": "Input Set Id",
             "type": "string"
-          },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
           },
           "item_key": {
             "title": "Item Key",
@@ -1844,8 +1817,7 @@
           "stage",
           "verdict",
           "reason_codes",
-          "flags",
-          "is_mock"
+          "flags"
         ],
         "title": "FindingRow",
         "type": "object"
@@ -1855,7 +1827,6 @@
           "human_check",
           "pending_approval",
           "provisional",
-          "mock",
           "unexplained"
         ],
         "title": "Flag",
@@ -1905,10 +1876,6 @@
             "title": "At",
             "type": "string"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -1957,8 +1924,7 @@
           "at",
           "kind",
           "actor",
-          "summary",
-          "is_mock"
+          "summary"
         ],
         "title": "HistoryItem",
         "type": "object"
@@ -2147,13 +2113,6 @@
             "title": "Id",
             "type": "string"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/RunMode"
-          },
           "period_end": {
             "format": "date",
             "title": "Period End",
@@ -2191,9 +2150,7 @@
         "required": [
           "id",
           "run_no",
-          "mode",
           "status",
-          "is_mock",
           "period_start",
           "period_end",
           "updated_at"
@@ -3007,10 +2964,6 @@
             "title": "Id",
             "type": "string"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "published_at": {
             "format": "date-time",
             "title": "Published At",
@@ -3056,7 +3009,6 @@
           "id",
           "run_id",
           "version",
-          "is_mock",
           "published_by",
           "published_at",
           "verdict_table",
@@ -3161,10 +3113,6 @@
             "title": "Input Set Id",
             "type": "string"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "run_id": {
             "format": "uuid",
             "title": "Run Id",
@@ -3189,7 +3137,6 @@
           "run_id",
           "input_set_id",
           "version",
-          "is_mock",
           "sections",
           "validation"
         ],
@@ -3216,10 +3163,6 @@
       "ReportListItem": {
         "additionalProperties": false,
         "properties": {
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "project_id": {
             "format": "uuid",
             "title": "Project Id",
@@ -3283,7 +3226,6 @@
           "run_id",
           "run_no",
           "project_id",
-          "is_mock",
           "published",
           "updated_at"
         ],
@@ -3987,10 +3929,6 @@
       "RunDetail": {
         "additionalProperties": false,
         "properties": {
-          "apply_mock_defaults": {
-            "title": "Apply Mock Defaults",
-            "type": "boolean"
-          },
           "counts": {
             "$ref": "#/components/schemas/RunCounts"
           },
@@ -4041,19 +3979,12 @@
             "title": "Inputs",
             "type": "array"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
           "missing": {
             "items": {
               "type": "string"
             },
             "title": "Missing",
             "type": "array"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/RunMode"
           },
           "parent_run_id": {
             "anyOf": [
@@ -4120,15 +4051,12 @@
           "id",
           "run_no",
           "project",
-          "mode",
-          "is_mock",
           "period",
           "reference_date",
           "status",
           "counts",
           "created_at",
           "updated_at",
-          "apply_mock_defaults",
           "steps",
           "inputs",
           "exclusions",
@@ -4224,14 +4152,6 @@
         "title": "RunLink",
         "type": "object"
       },
-      "RunMode": {
-        "enum": [
-          "public",
-          "mock"
-        ],
-        "title": "RunMode",
-        "type": "string"
-      },
       "RunPreviewResponse": {
         "additionalProperties": false,
         "properties": {
@@ -4282,17 +4202,8 @@
         "type": "object"
       },
       "RunRequest": {
-        "additionalProperties": false,
-        "description": "Body of both `POST /runs:preview` and `POST /runs` (05 §2.4).",
+        "description": "Body of both `POST /runs:preview` and `POST /runs` (05 §2.4).\n\nUnknown fields are ignored, not rejected: clients written before D-32 still send the\nremoved `mode` and `apply_mock_defaults`.",
         "properties": {
-          "apply_mock_defaults": {
-            "default": false,
-            "title": "Apply Mock Defaults",
-            "type": "boolean"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/RunMode"
-          },
           "period": {
             "$ref": "#/components/schemas/Period"
           },
@@ -4310,8 +4221,7 @@
         "required": [
           "project_id",
           "period",
-          "reference_date",
-          "mode"
+          "reference_date"
         ],
         "title": "RunRequest",
         "type": "object"
@@ -4419,13 +4329,6 @@
             "title": "Id",
             "type": "string"
           },
-          "is_mock": {
-            "title": "Is Mock",
-            "type": "boolean"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/RunMode"
-          },
           "period": {
             "$ref": "#/components/schemas/Period"
           },
@@ -4465,8 +4368,6 @@
           "id",
           "run_no",
           "project",
-          "mode",
-          "is_mock",
           "period",
           "reference_date",
           "status",

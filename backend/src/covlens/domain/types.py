@@ -19,13 +19,7 @@ class Flag(StrEnum):
     HUMAN_CHECK = "human_check"
     PENDING_APPROVAL = "pending_approval"
     PROVISIONAL = "provisional"
-    MOCK = "mock"
     UNEXPLAINED = "unexplained"
-
-
-class RunMode(StrEnum):
-    PUBLIC = "public"
-    MOCK = "mock"
 
 
 class RunStatus(StrEnum):
@@ -59,7 +53,6 @@ class RuleStatus(StrEnum):
 
 class ApprovalScope(StrEnum):
     LONG_TERM = "long_term"
-    RUN = "run"
 
 
 class DecisionAction(StrEnum):
@@ -149,7 +142,6 @@ class MappingStatus(StrEnum):
 
 class ExclusionReason(StrEnum):
     NOT_VALID_ON_REFERENCE_DATE = "not_valid_on_reference_date"
-    MOCK_IN_PUBLIC_RUN = "mock_in_public_run"
     SUPERSEDED = "superseded"
 
 

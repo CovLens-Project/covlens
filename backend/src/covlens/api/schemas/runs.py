@@ -1,26 +1,29 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from covlens.api.schemas.common import ApiModel, Period, ProjectRef
 from covlens.domain.types import (
     DocumentRole,
     ExclusionReason,
-    RunMode,
     RunStatus,
     StepStatus,
 )
 
 
 class RunRequest(ApiModel):
-    """Body of both `POST /runs:preview` and `POST /runs` (05 §2.4)."""
+    """Body of both `POST /runs:preview` and `POST /runs` (05 §2.4).
+
+    Unknown fields are ignored, not rejected: clients written before D-32 still send the
+    removed `mode` and `apply_mock_defaults`.
+    """
+
+    model_config = ConfigDict(extra="ignore")
 
     project_id: UUID
     period: Period
     reference_date: date
-    mode: RunMode
-    apply_mock_defaults: bool = False
 
 
 class RunStep(ApiModel):
@@ -65,8 +68,6 @@ class RunSummary(ApiModel):
     id: UUID
     run_no: str
     project: ProjectRef
-    mode: RunMode
-    is_mock: bool
     period: Period
     reference_date: date
     status: RunStatus
@@ -79,7 +80,6 @@ class RunSummary(ApiModel):
 
 
 class RunDetail(RunSummary):
-    apply_mock_defaults: bool
     input_set_id: UUID | None = None
     steps: list[RunStep]
     inputs: list[RunInput]

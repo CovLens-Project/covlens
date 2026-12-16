@@ -88,6 +88,34 @@ class Resolver:
             )
         return Resolution(status="ok", clause_ids=ids, version_ids=versions)
 
+    def resolve_scope(
+        self, refs: Sequence[EvidenceRef], item_id: str, project: str
+    ) -> tuple[list[IndexedVersion], list[str]]:
+        """Versions a query is limited to, and the entries that could not be mapped (D-31).
+
+        An entry with no indexed file is recorded like a missing clause reference, so the
+        evaluator sees it in the mapping failures instead of a silently smaller scope.
+        """
+        found: list[IndexedVersion] = []
+        missing: list[str] = []
+        for ref in refs:
+            matches = [v for v in self.candidates(ref, project) if v.project == project]
+            label = f"{ref.doc}@{ref.version}"
+            if not matches:
+                missing.append(label)
+                self.failures.append(
+                    MappingFailure(
+                        item_id=item_id,
+                        ref=f"{label}#scope",
+                        reason="no_source",
+                        detail="no indexed file for this scope entry",
+                    )
+                )
+            for v in matches:
+                if v not in found:
+                    found.append(v)
+        return found, missing
+
     def _fail(
         self, item_id: str, ref: EvidenceRef, reason: ResolveStatus, detail: str
     ) -> Resolution:

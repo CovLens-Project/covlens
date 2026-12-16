@@ -21,11 +21,87 @@ EMBED_BATCH = 16
 _BOUNDARY = re.compile(r"(?<=[.!?。！？])\s+|\n+")
 
 
+# D-31: a clause whose text beyond its heading has at most this many non-space characters is a
+# title-only parent. Its one-line text loses semantic queries to the paragraphs below it.
+HEADING_ONLY_MAX_EXTRA_CHARS = 0
+# D-31: first-line excerpt length per child, and the number of children excerpted (VL SC4 has 97).
+CHILD_EXCERPT_CHARS = 120
+MAX_CHILDREN_INDEXED = 40
+_KEY_BOUNDARY = ".(:"
+# A first line that is only a number ("7.1(a)", "(a)", "SC4", "12.") carries no meaning.
+_NUMBER_ONLY = re.compile(
+    r"(?:\([A-Za-z0-9]+\)|[A-Za-z]{0,3}\s?\d+(?:\.\d+)*(?:\([A-Za-z0-9]+\))*[.)]?)"
+)
+
+
 class ClauseText(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     clause_id: uuid.UUID
     text: str
+
+
+class ClauseRef(BaseModel):
+    """One clause of a version, as needed to build its index text."""
+
+    model_config = ConfigDict(frozen=True)
+
+    clause_id: uuid.UUID
+    clause_no: str
+    heading: str | None
+    text: str
+
+
+def _is_heading_only(clause: ClauseRef) -> bool:
+    heading = (clause.heading or "").strip()
+    rest = clause.text.strip().replace(heading, "", 1) if heading else clause.text.strip()
+    return len("".join(rest.split())) <= HEADING_ONLY_MAX_EXTRA_CHARS
+
+
+def _parent_key(key: str, keys: set[str]) -> str | None:
+    """Longest other key that `key` extends at a `.`, `(` or `:` boundary (SC4 is not SC40)."""
+    best: str | None = None
+    for other in keys:
+        n = len(other)
+        if (
+            0 < n < len(key)
+            and key.startswith(other)
+            and key[n] in _KEY_BOUNDARY
+            and (best is None or n > len(best))
+        ):
+            best = other
+    return best
+
+
+def _first_line(clause: ClauseRef) -> str:
+    for raw in clause.text.splitlines():
+        line = raw.strip()
+        if line and line != clause.clause_no and not _NUMBER_ONLY.fullmatch(line):
+            return line[:CHILD_EXCERPT_CHARS]
+    return ""
+
+
+def index_texts(clauses: Sequence[ClauseRef]) -> dict[uuid.UUID, str]:
+    """Text to embed and full-text index per clause (D-31); `clauses.text` is not changed.
+
+    Title-only parents get the first line of each direct child appended.
+    """
+    keys = {c.clause_no for c in clauses}
+    children: dict[str, list[ClauseRef]] = {}
+    for c in clauses:
+        parent = _parent_key(c.clause_no, keys)
+        if parent is not None:
+            children.setdefault(parent, []).append(c)
+    result: dict[uuid.UUID, str] = {}
+    for c in clauses:
+        result[c.clause_id] = c.text
+        if not _is_heading_only(c):
+            continue
+        lines = [_first_line(k) for k in children.get(c.clause_no, [])[:MAX_CHILDREN_INDEXED]]
+        lines = [ln for ln in lines if ln]
+        if lines:
+            result[c.clause_id] = "\n".join([c.text.rstrip(), *lines])
+    return result
 
 
 def _pieces(text: str) -> list[str]:

@@ -15,7 +15,6 @@ class HistoryItem(ApiModel):
     project_id: UUID | None = None
     actor: str
     summary: str
-    is_mock: bool
 
 
 class AuditEvent(ApiModel):
@@ -49,7 +48,6 @@ class RunLink(ApiModel):
 
 class AuditResponse(ApiModel):
     run_id: UUID
-    is_mock: bool
     events: list[AuditEvent]
     input_sets: list[InputSetAudit]
     rule_version_ids: list[UUID]

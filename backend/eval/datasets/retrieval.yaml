@@ -8,6 +8,8 @@ meta:
   changelog:
     - {date: 2026-12-16, reason: "E-06 first draft: demo-clause queries in ko/en/es, all unverified candidates"}
     - {date: 2026-12-16, reason: "B-02 real structure: paragraph keys are SC4.18 / SC4.21 (numbering restarts per special condition; the splitter now emits SC<n>.<para>). Condition SC4 chosen from CASE-2 text 'SC4 para 18'; verified stays false"}
+    - {date: 2026-12-16, reason: "D-31 version scope: every query with as_of null now carries scope (document@version of the expected clause) so the search sees one version per document, as intake does. Expected clauses and verified flags unchanged"}
+    - {date: 2026-12-16, reason: "Mock-document queries RET-24..31 added for the mock signed terms, allowed-outage designation and outage notice PDFs; all unverified"}
 items:
   - id: RET-01
     query: "interconnector availability target and minimum availability target (SC4)"
@@ -17,6 +19,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
     verified: false
@@ -31,6 +34,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
     verified: false
@@ -45,6 +49,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
     verified: false
@@ -59,6 +64,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
     verified: false
@@ -73,6 +79,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}, {doc: VL-10, version: "2025-07-11", clause: "SC4.21"}]
     verified: false
@@ -87,6 +94,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4.18"}]
     verified: false
@@ -101,6 +109,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC4.18"}]
     verified: false
@@ -115,6 +124,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC3"}]
     verified: false
@@ -129,6 +139,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["VL-10@2025-07-11"]
     match: any
     expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
     verified: false
@@ -171,6 +182,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1"}]
     verified: false
@@ -185,6 +197,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1(e)"}]
     verified: false
@@ -199,6 +212,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: all
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1(f)"}, {doc: contract, version: "2016-06-20", clause: "18"}]
     verified: false
@@ -213,6 +227,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1(f)"}]
     verified: false
@@ -227,6 +242,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1(d)"}, {doc: contract, version: "2016-06-20", clause: "10.1(l)"}]
     verified: false
@@ -241,6 +257,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "7.1(b)"}]
     verified: false
@@ -255,6 +272,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "10.1(l)"}]
     verified: false
@@ -269,6 +287,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "10.1(k)"}]
     verified: false
@@ -283,6 +302,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "10.1(k)"}]
     verified: false
@@ -297,6 +317,7 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "18"}]
     verified: false
@@ -311,6 +332,7 @@ items:
     kind: exact
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "Anexo III"}]
     verified: false
@@ -325,9 +347,130 @@ items:
     kind: semantic
     demo: true
     as_of: null
+    scope: ["contract@2016-06-20"]
     match: any
     expected: [{doc: contract, version: "2016-06-20", clause: "Anexo III"}]
     verified: false
     source: "CASE-3 cross_reference_finding.corroboration"
     notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
     mock: false
+  - id: RET-24
+    query: "OUT-2025-02가 허용 정전으로 지정됐는지"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11", "VL-AO-2025-02@2025-10-17", "VL-NOT-2025-03@2025-10-10"]
+    match: any
+    expected: [{doc: VL-AO-2025-02, version: "2025-10-17", clause: "3"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-02 (written designation as Allowed Outage)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-25
+    query: "designation of 705,600 MWh as Allowed Outage for the Relevant Year"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11", "VL-AO-2025-02@2025-10-17", "VL-NOT-2025-03@2025-10-10"]
+    match: any
+    expected: [{doc: VL-AO-2025-02, version: "2025-10-17", clause: "3"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-02 (705,600 MWh designated)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-26
+    query: "OUT-2025-03 Exceptional Event 신청 여부"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11", "VL-AO-2025-02@2025-10-17", "VL-NOT-2025-03@2025-10-10"]
+    match: any
+    expected: [{doc: VL-NOT-2025-03, version: "2025-10-10", clause: "5"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 (no paragraph 21 application, no Authority direction)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-27
+    query: "licensee opinion Exceptional Event no application under paragraph 21"
+    lang: en
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11", "VL-AO-2025-02@2025-10-17", "VL-NOT-2025-03@2025-10-10"]
+    match: any
+    expected: [{doc: VL-NOT-2025-03, version: "2025-10-10", clause: "5"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-28
+    query: "21일 넘는 정전 통지는 승인이 아니다"
+    lang: ko
+    project: vl
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["VL-10@2025-07-11", "VL-AO-2025-02@2025-10-17", "VL-NOT-2025-03@2025-10-10"]
+    match: any
+    expected: [{doc: VL-NOT-2025-03, version: "2025-10-10", clause: "1"}, {doc: VL-NOT-2025-03, version: "2025-10-10", clause: "5"}]
+    verified: false
+    source: "CASE-2 expected.treatment OUT-2025-03 (SC4 paragraph 4 notice is not an approval)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF. Either clause satisfies the item."
+    mock: true
+  - id: RET-29
+    query: "fecha de operación comercial del contrato firmado COD"
+    lang: es
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["contract@2016-06-20", "signed_terms@2017-01-27"]
+    match: any
+    expected: [{doc: signed_terms, version: "2017-01-27", clause: "3"}]
+    verified: false
+    source: "CASE-3 expected.contract_cod (COD 2019-06-30 in the signed terms summary)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-30
+    query: "체결 계약에서 COD를 바꿀 수 있는 한도"
+    lang: ko
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["contract@2016-06-20", "signed_terms@2017-01-27"]
+    match: any
+    expected: [{doc: signed_terms, version: "2017-01-27", clause: "4"}]
+    verified: false
+    source: "CASE-3 clause_checks 7.1(f) (COD not changeable beyond 2022-06-30)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true
+  - id: RET-31
+    query: "convenios modificatorios del contrato firmado"
+    lang: es
+    project: at
+    slot_key: null
+    kind: semantic
+    demo: false
+    as_of: null
+    scope: ["contract@2016-06-20", "signed_terms@2017-01-27"]
+    match: any
+    expected: [{doc: signed_terms, version: "2017-01-27", clause: "5"}]
+    verified: false
+    source: "CASE-3 expected.contract_cod (no amendment as of 2019-12-31)"
+    notes: "Mock document; clause keys 1..N come from the numbered-heading split. Confirm against the mock PDF."
+    mock: true

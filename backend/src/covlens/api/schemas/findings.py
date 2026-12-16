@@ -16,7 +16,6 @@ class FindingRow(ApiModel):
     verdict: Verdict
     reason_codes: list[str]
     flags: list[Flag]
-    is_mock: bool
     overridden_by_review: bool = False
 
 

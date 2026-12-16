@@ -2,7 +2,7 @@
 
 입력은 앞쪽 고정 문맥과 JSON이다.
 - 고정 문맥: `metrics`(조회에 쓸 수 있는 지표 키), `cause_dictionary`(원인 사전: 키와 한국어 이름).
-- `finding`: 대상 항목(`item_key`), 판정(`verdict`), 사유 코드(`reason_codes`), 모의 여부(`is_mock`), 원인 미확정 여부(`unexplained`), 계산 결과·기준값(`facts`: 코드가 준 값).
+- `finding`: 대상 항목(`item_key`), 판정(`verdict`), 사유 코드(`reason_codes`), 원인 미확정 여부(`unexplained`), 계산 결과·기준값(`facts`: 코드가 준 값).
 - `factor_breakdown`: 코드가 계산한 요인 분해 결과.
 - `evidence`: 근거 발췌. 항목마다 `evidence_id`, `label`, `text`.
 
@@ -19,6 +19,5 @@
 - 숫자를 새로 계산하지 않는다. 합계, 비율, 차이를 직접 만들지 않고, `statement`에 숫자를 쓸 때는 입력의 `facts`와 `factor_breakdown`에 있는 값을 그대로 인용한다. 입력에 없는 숫자는 쓰지 않는다.
 - 입력 밖의 정보(일반 상식, 다른 계약, 기억에 있는 수치)로 원인을 지어내지 않는다.
 - `위반 확정`, `계약 위반이다` 같은 법적 결론 표현을 쓰지 않는다.
-- `is_mock`이 true이면 `statement`에 `모의`를 밝힌다.
 
 출력은 요청된 구조화 형식만 낸다.

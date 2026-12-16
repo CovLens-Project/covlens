@@ -12,8 +12,8 @@ const PERIOD_LABEL: Record<string, string> = { [RID_R1]: "2030/31 1분기", [RID
 export function runSummary(rid: string): RunSummary {
   const run = readRun(rid);
   if (!run) throw new Error(`unknown mock run ${rid}`);
-  const { id, run_no, project, mode, is_mock, period, reference_date, status, current_node, counts, created_at, updated_at } = run;
-  return { id, run_no, project, mode, is_mock, period, reference_date, status, current_node, counts, created_at, updated_at, period_label: PERIOD_LABEL[rid] ?? null };
+  const { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at } = run;
+  return { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at, period_label: PERIOD_LABEL[rid] ?? null };
 }
 
 // Newest first, as the asset history tab lists them.
@@ -34,7 +34,6 @@ export function reportsFor(projectId: string | null): ReportListItem[] {
       published: true,
       published_at: "2030-07-03T07:40:00Z",
       updated_at: "2030-07-03T07:40:00Z",
-      is_mock: false,
     },
   ];
   return projectId === null ? all : all.filter((r) => r.project_id === projectId);

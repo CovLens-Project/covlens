@@ -600,13 +600,7 @@ export interface components {
             revoked_reason?: string | null;
             /** Run Id */
             run_id?: string | null;
-            scope: components["schemas"]["ApprovalScope"];
         };
-        /**
-         * ApprovalScope
-         * @enum {string}
-         */
-        ApprovalScope: "long_term" | "run";
         /** AssetProfile */
         AssetProfile: {
             asset_type: components["schemas"]["AssetType"];
@@ -643,8 +637,6 @@ export interface components {
             events: components["schemas"]["AuditEvent"][];
             /** Input Sets */
             input_sets: components["schemas"]["InputSetAudit"][];
-            /** Is Mock */
-            is_mock: boolean;
             /** Llm Calls */
             llm_calls: components["schemas"]["LlmCallSummary"][];
             next_run?: components["schemas"]["RunLink"] | null;
@@ -1077,7 +1069,7 @@ export interface components {
          * ExclusionReason
          * @enum {string}
          */
-        ExclusionReason: "not_valid_on_reference_date" | "mock_in_public_run" | "superseded";
+        ExclusionReason: "not_valid_on_reference_date" | "superseded";
         /** Explanation */
         Explanation: {
             /** Factors */
@@ -1117,8 +1109,6 @@ export interface components {
             input_set_id: string;
             /** Interpretation Results */
             interpretation_results?: components["schemas"]["InterpretationResult"][];
-            /** Is Mock */
-            is_mock: boolean;
             /** Item Key */
             item_key: string;
             /** Next Test Date */
@@ -1155,8 +1145,6 @@ export interface components {
              * Format: uuid
              */
             input_set_id: string;
-            /** Is Mock */
-            is_mock: boolean;
             /** Item Key */
             item_key: string;
             /**
@@ -1181,7 +1169,7 @@ export interface components {
          * Flag
          * @enum {string}
          */
-        Flag: "human_check" | "pending_approval" | "provisional" | "mock" | "unexplained";
+        Flag: "human_check" | "pending_approval" | "provisional" | "unexplained";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1203,8 +1191,6 @@ export interface components {
              * Format: date-time
              */
             at: string;
-            /** Is Mock */
-            is_mock: boolean;
             /** Kind */
             kind: string;
             /** Project Id */
@@ -1278,9 +1264,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Is Mock */
-            is_mock: boolean;
-            mode: components["schemas"]["RunMode"];
             /**
              * Period End
              * Format: date
@@ -1567,8 +1550,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Is Mock */
-            is_mock: boolean;
             /**
              * Published At
              * Format: date-time
@@ -1627,8 +1608,6 @@ export interface components {
              * Format: uuid
              */
             input_set_id: string;
-            /** Is Mock */
-            is_mock: boolean;
             /**
              * Run Id
              * Format: uuid
@@ -1647,8 +1626,6 @@ export interface components {
         };
         /** ReportListItem */
         ReportListItem: {
-            /** Is Mock */
-            is_mock: boolean;
             /**
              * Project Id
              * Format: uuid
@@ -1923,8 +1900,6 @@ export interface components {
         };
         /** RunDetail */
         RunDetail: {
-            /** Apply Mock Defaults */
-            apply_mock_defaults: boolean;
             counts: components["schemas"]["RunCounts"];
             /**
              * Created At
@@ -1944,11 +1919,8 @@ export interface components {
             input_set_id?: string | null;
             /** Inputs */
             inputs: components["schemas"]["RunInput"][];
-            /** Is Mock */
-            is_mock: boolean;
             /** Missing */
             missing: string[];
-            mode: components["schemas"]["RunMode"];
             /** Parent Run Id */
             parent_run_id?: string | null;
             period: components["schemas"]["Period"];
@@ -2004,11 +1976,6 @@ export interface components {
             run_no: string;
             status: components["schemas"]["RunStatus"];
         };
-        /**
-         * RunMode
-         * @enum {string}
-         */
-        RunMode: "public" | "mock";
         /** RunPreviewResponse */
         RunPreviewResponse: {
             /** Exclusions */
@@ -2025,14 +1992,11 @@ export interface components {
         /**
          * RunRequest
          * @description Body of both `POST /runs:preview` and `POST /runs` (05 §2.4).
+         *
+         *     Unknown fields are ignored, not rejected: clients written before D-32 still send the
+         *     removed `mode` and `apply_mock_defaults`.
          */
         RunRequest: {
-            /**
-             * Apply Mock Defaults
-             * @default false
-             */
-            apply_mock_defaults: boolean;
-            mode: components["schemas"]["RunMode"];
             period: components["schemas"]["Period"];
             /**
              * Project Id
@@ -2083,9 +2047,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Is Mock */
-            is_mock: boolean;
-            mode: components["schemas"]["RunMode"];
             period: components["schemas"]["Period"];
             /** Period Label */
             period_label?: string | null;

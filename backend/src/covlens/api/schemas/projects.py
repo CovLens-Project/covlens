@@ -10,7 +10,6 @@ from covlens.domain.types import (
     AssetType,
     Country,
     Readiness,
-    RunMode,
     RunStatus,
     Strategy,
 )
@@ -19,9 +18,7 @@ from covlens.domain.types import (
 class LatestRunBrief(ApiModel):
     id: UUID
     run_no: str
-    mode: RunMode
     status: RunStatus
-    is_mock: bool
     period_start: date
     period_end: date
     updated_at: datetime

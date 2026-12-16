@@ -114,8 +114,8 @@ def test_case2_verdict_caution_with_two_reasons() -> None:
     )
     assert out.result.verdict == Verdict.CAUTION
     assert out.result.reason_codes == [R.MODEL_MISMATCH, R.BELOW_TARGET]
-    # Provisional (as_of before the end of the relevant year); inputs include mock values.
-    assert set(out.result.flags) == {Flag.PROVISIONAL, Flag.MOCK}
+    # Provisional (as_of before the end of the relevant year).
+    assert set(out.result.flags) == {Flag.PROVISIONAL}
 
 
 def test_case2_rerun_without_approval_document() -> None:
@@ -199,7 +199,6 @@ def test_case3_unprovable_items_are_undeterminable(missing: str) -> None:
         load_rules("case3_atsolar_cod.yaml"),
         missing_inputs=[missing],
         as_of=date.fromisoformat(case["as_of"]),
-        uses_mock=True,
     )
     assert out.result.verdict == Verdict.UNDETERMINABLE
     assert out.result.reason_codes == [R.MISSING_INPUT]
@@ -234,7 +233,7 @@ def test_mock_variant_all_normal_while_period_open() -> None:
     assert out.calcs["margin"].result["margin_mwh"] == case["expected"]["headroom_to_MAT_mwh"]
     assert out.result.verdict == Verdict.NORMAL
     assert out.result.reason_codes == []
-    assert set(out.result.flags) == {Flag.PROVISIONAL, Flag.MOCK}
+    assert set(out.result.flags) == {Flag.PROVISIONAL}
 
 
 def test_mock_variant_flags_follow_the_reference_date() -> None:
@@ -243,7 +242,7 @@ def test_mock_variant_flags_follow_the_reference_date() -> None:
     out = run_availability(case, rules, deducted=set(), as_of=date(2026, 3, 31))
     assert out.result.verdict == Verdict.NORMAL
     assert out.result.reason_codes == []
-    assert out.result.flags == [Flag.MOCK]  # period closed: no provisional flag; mock stays
+    assert out.result.flags == []  # period closed: no provisional flag
 
 
 def test_alert_thresholds_come_from_project_config() -> None:

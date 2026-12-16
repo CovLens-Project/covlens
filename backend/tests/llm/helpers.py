@@ -61,8 +61,8 @@ def new_run_id(session_scope: Callable[[], Any]) -> uuid.UUID:
         s.flush()
 
         run = Run(
-            project_id=project.id, run_no=f"R-{uuid.uuid4().hex[:6]}", mode="public",
-            apply_mock_defaults=False, period_start=dt.date(2026, 1, 1),
+            project_id=project.id, run_no=f"R-{uuid.uuid4().hex[:6]}",
+            period_start=dt.date(2026, 1, 1),
             period_end=dt.date(2026, 3, 31), tz="UTC", reference_date=dt.date(2026, 3, 31),
             status="queued", missing=[], requested_by=user.id,
         )  # fmt: skip

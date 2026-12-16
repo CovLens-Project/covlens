@@ -58,6 +58,8 @@ class Metric(BaseModel):
     higher_is_better: bool = True
     count: bool = False  # a number of items, not a score: shown as an integer, never provisional
     note: str = ""
+    # Shown for comparison only: no target, never counted as a drop (D-31).
+    reference: bool = False
 
     @property
     def provisional(self) -> bool:
@@ -96,6 +98,7 @@ def make_metric(
     higher_is_better: bool = True,
     count: bool = False,
     note: str = "",
+    reference: bool = False,
 ) -> Metric:
     return Metric(
         name=name,
@@ -110,6 +113,7 @@ def make_metric(
         higher_is_better=higher_is_better,
         count=count,
         note=note,
+        reference=reference,
     )
 
 
@@ -119,6 +123,8 @@ def drops(
     """Metrics that got worse since the previous run, with the previous value."""
     out: list[tuple[Metric, float]] = []
     for m in current:
+        if m.reference:
+            continue
         before = previous.get(m.name)
         if before is None or m.value is None:
             continue

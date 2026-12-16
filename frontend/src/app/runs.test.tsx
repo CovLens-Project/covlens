@@ -61,12 +61,12 @@ describe("intake two steps", () => {
     expect(screen.getByText(L.run_intake.invalid_period)).toBeTruthy();
   });
 
-  // One intake flow (2026-12-16): no run-mode choice or mock-defaults option on screen.
-  it("offers no run-mode choice and sends a public run without mock defaults", async () => {
-    const bodies: { mode: string; apply_mock_defaults: boolean }[] = [];
+  // One intake flow (D-32): no run-mode choice or mock-defaults option on screen or in the request.
+  it("offers no run-mode choice and sends no run mode or mock-defaults field", async () => {
+    const bodies: Record<string, unknown>[] = [];
     server.use(
       http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, async ({ request }) => {
-        bodies.push((await request.json()) as { mode: string; apply_mock_defaults: boolean });
+        bodies.push((await request.json()) as Record<string, unknown>);
         return HttpResponse.json({ inputs: [], exclusions: [], missing: [], version_conflicts: [], warnings: [] });
       }),
     );
@@ -76,7 +76,8 @@ describe("intake two steps", () => {
     expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.run_intake.next }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ mode: "public", apply_mock_defaults: false });
+    expect(bodies[0]).not.toHaveProperty("mode");
+    expect(bodies[0]).not.toHaveProperty("apply_mock_defaults");
   });
 
   it("step 2 lists selected versions without a mock badge and the excluded version with its reason", async () => {
@@ -150,7 +151,7 @@ describe("run progress", () => {
     const res = await fetch(`${MOCK_API_BASE}/v1/runs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ project_id: pid, period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", mode: "mock" }),
+      body: JSON.stringify({ project_id: pid, period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30" }),
     });
     return ((await res.json()) as { run: { id: string } }).run.id;
   }
@@ -195,9 +196,9 @@ describe("run progress", () => {
       http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => {
         calls += 1;
         return HttpResponse.json({
-          id: "r1", run_no: "RUN-F", project: { id: PID_VL, code: "VL-001", name: "Viking Link" }, mode: "mock", is_mock: true,
+          id: "r1", run_no: "RUN-F", project: { id: PID_VL, code: "VL-001", name: "Viking Link" },
           period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", status: "failed", counts: {},
-          created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", apply_mock_defaults: false, steps: [], inputs: [], exclusions: [], missing: [],
+          created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", steps: [], inputs: [], exclusions: [], missing: [],
           warnings: [{ code: "NODE_FAILED", message: "모의 실패 사유" }],
         });
       }),
@@ -213,9 +214,9 @@ describe("run progress", () => {
     server.use(
       http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () =>
         HttpResponse.json({
-          id: "r2", run_no: "RUN-S", project: { id: PID_VL, code: "VL-001", name: "Viking Link" }, mode: "public", is_mock: false,
+          id: "r2", run_no: "RUN-S", project: { id: PID_VL, code: "VL-001", name: "Viking Link" },
           period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", status: "waiting_supplement", counts: {},
-          created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", apply_mock_defaults: false, steps: [], inputs: [], exclusions: [], missing: [], warnings: [],
+          created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", steps: [], inputs: [], exclusions: [], missing: [], warnings: [],
         }),
       ),
     );
