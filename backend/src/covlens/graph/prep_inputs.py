@@ -28,6 +28,12 @@ SIGNED_TERMS_ROLE = DocumentRole.SIGNED_TERMS.value
 TEXT_MIMES = frozenset({PDF_MIME, DOCX_MIME})
 
 
+def is_text_source(role: str, mime: str) -> bool:
+    """Whether a version is indexed as clauses. Shared by `index_clauses` and the
+    `document.ingest` handler so both pick the same documents."""
+    return role in TEXT_ROLES and mime in TEXT_MIMES
+
+
 async def run_input_versions(
     session: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID, roles: Collection[str]
 ) -> list[tuple[str, DocumentVersion]]:

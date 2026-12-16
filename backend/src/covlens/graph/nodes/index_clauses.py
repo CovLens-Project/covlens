@@ -7,7 +7,7 @@ from sqlalchemy import update
 
 from covlens.db.models import DocumentVersion, Project
 from covlens.graph.deps import get_deps, get_sessions
-from covlens.graph.prep_inputs import TEXT_MIMES, TEXT_ROLES, run_input_versions
+from covlens.graph.prep_inputs import TEXT_ROLES, is_text_source, run_input_versions
 from covlens.graph.prep_nodes import PrepTally, isolated
 from covlens.graph.state import RunState
 from covlens.ingest.pipeline import index_version
@@ -27,7 +27,7 @@ async def run(state: RunState) -> dict[str, Any]:
             session, run_id, uuid.UUID(state["input_set_id"]), TEXT_ROLES
         )
     # Other formats (an xlsx regulatory model) are not text sources.
-    targets = [(role, v) for role, v in inputs if v.mime in TEXT_MIMES]
+    targets = [(role, v) for role, v in inputs if is_text_source(role, v.mime)]
 
     tally = PrepTally(NODE)
     clauses = 0

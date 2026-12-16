@@ -5,6 +5,7 @@ import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
 from covlens.db.session import (
@@ -13,9 +14,12 @@ from covlens.db.session import (
     make_sync_engine,
     make_sync_session_factory,
 )
+from covlens.domain.types import JobKind
 from covlens.graph.deps import NodeDeps
-from covlens.graph.handlers import make_run_handlers
-from covlens.graph.runner import open_runner
+from covlens.graph.handlers import JobHandler, make_run_handlers
+from covlens.graph.ingest_handler import make_ingest_handlers
+from covlens.graph.runner import GraphRunner, open_runner
+from covlens.ingest.pipeline import PipelineDeps
 from covlens.llm.calllog import SqlCallLog
 from covlens.llm.client import make_backend
 from covlens.logging import configure_logging
@@ -23,9 +27,19 @@ from covlens.search.embedder import get_embedder
 from covlens.settings import get_settings
 from covlens.storage.s3 import S3Storage
 from covlens.worker.loop import Worker, install_signal_handlers
-from covlens.worker.queue import JobQueue
+from covlens.worker.queue import MAX_ATTEMPTS, JobQueue
 
 logger = logging.getLogger("covlens.worker")
+
+
+def build_handlers(
+    runner: GraphRunner, sessions: async_sessionmaker[AsyncSession], deps: PipelineDeps
+) -> dict[JobKind, JobHandler]:
+    """Every job kind the API enqueues needs a handler here; an unknown kind fails (I-47)."""
+    return {
+        **make_run_handlers(runner),
+        **make_ingest_handlers(sessions, deps, max_attempts=MAX_ATTEMPTS),
+    }
 
 
 async def run() -> None:
@@ -58,7 +72,7 @@ async def run() -> None:
         )
         async with open_runner(sessions, deps=deps) as runner:
             worker = Worker(JobQueue(sessions), settings)
-            for kind, handler in make_run_handlers(runner).items():
+            for kind, handler in build_handlers(runner, sessions, deps).items():
                 worker.register(kind, handler)
             install_signal_handlers(worker)
             await worker.run()
