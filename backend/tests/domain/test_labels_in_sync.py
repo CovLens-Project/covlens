@@ -12,6 +12,9 @@ LABELS = json.loads(
     (Path(__file__).parents[3] / "packages/contracts/labels.ko.json").read_text(encoding="utf-8")
 )
 
+# UI-only sections: not backed by an enum, so they are excluded from the sync checks.
+NON_ENUM_SECTIONS = {"nav", "shell"}
+
 # Enums that appear in API payloads, and the labels.ko.json section for each.
 # JobKind is queue-internal and never reaches the API.
 API_ENUMS: dict[str, type[StrEnum]] = {
@@ -54,4 +57,5 @@ def test_every_api_enum_is_registered() -> None:
         if isinstance(obj, type) and issubclass(obj, StrEnum) and obj is not StrEnum
     }
     assert all_enums - set(API_ENUMS.values()) == {types.JobKind}
-    assert set(LABELS) == set(API_ENUMS)
+    assert set(LABELS) - NON_ENUM_SECTIONS == set(API_ENUMS)
+    assert set(LABELS) >= NON_ENUM_SECTIONS

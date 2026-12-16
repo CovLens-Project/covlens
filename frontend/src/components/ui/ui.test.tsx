@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Badge, Button, Dialog, FlagBadges, Table } from "./index";
 import { isActive } from "./AppShell";
+import { labelFor } from "./labels";
 
 afterEach(cleanup);
 
@@ -127,5 +128,16 @@ describe("isActive", () => {
     expect(isActive("/assets/1", "/")).toBe(false);
     expect(isActive("/assets/1", "/assets")).toBe(true);
     expect(isActive("/assetsx", "/assets")).toBe(false);
+  });
+});
+
+describe("labelFor shell groups", () => {
+  it("reads nav and shell text from labels.ko.json", () => {
+    expect(labelFor("nav", "dashboard")).toBe(LABELS_KO.nav.dashboard);
+    expect(labelFor("shell", "brand")).toBe(LABELS_KO.shell.brand);
+  });
+
+  it("throws on an unknown nav key", () => {
+    expect(() => labelFor("nav", "nope")).toThrow(/nav\.nope/);
   });
 });
