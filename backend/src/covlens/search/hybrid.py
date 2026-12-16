@@ -2,7 +2,7 @@
 
 Three branches each give a ranked list of clauses:
   vector   pgvector cosine distance, exact scan (no approximate index at this size)
-  keyword  `plainto_tsquery('simple')` with `ts_rank`
+  keyword  query tokens OR-ed in `to_tsquery('simple')`, ranked by `ts_rank_cd` (D-33)
   exact    clause number written in the query (normalized like B-02) equals `clauses.clause_no`,
            and numbers in the query ("1.400", "97%") that appear in the clause body
 The branches are merged with reciprocal rank fusion. `mode` picks one family of branches so
@@ -35,6 +35,15 @@ RRF_K = 60
 # Chunks (or clauses) taken from each branch before merging. Far above any `k` a node asks for.
 BRANCH_LIMIT = 50
 EXCERPT_MAX_CHARS = 300  # evidence is an excerpt, never the whole clause text (CLAUDE.md)
+
+# D-33: `plainto_tsquery` ANDs every word, so a sentence-like query matched nothing in the
+# 2nd evaluation round. Tokens are OR-ed instead; ts_rank_cd then puts clauses that share
+# more of them on top. 3+ chars drops stop-word-like noise ("of", "de", "a"); the cap keeps a
+# pasted paragraph from building a huge tsquery.
+KEYWORD_MIN_TOKEN_CHARS = 3
+KEYWORD_MAX_TOKENS = 32
+# Letters and digits only (Unicode), so no tsquery operator or quote can get through.
+_WORD = re.compile(r"[^\W_]+")
 
 SearchMode = Literal["hybrid", "vector", "keyword"]
 
@@ -126,6 +135,17 @@ def extract_numbers(query: str) -> list[str]:
     return out
 
 
+def keyword_tokens(query: str) -> list[str]:
+    """Lower-cased, de-duplicated query words for the OR-ed full-text branch (D-33)."""
+    out: list[str] = []
+    for word in _WORD.findall(query.lower()):
+        if len(word) >= KEYWORD_MIN_TOKEN_CHARS and word not in out:
+            out.append(word)
+            if len(out) == KEYWORD_MAX_TOKENS:
+                break
+    return out
+
+
 def rrf_merge(rankings: Mapping[str, Sequence[uuid.UUID]]) -> dict[uuid.UUID, float]:
     """Sum of 1/(RRF_K + rank) over the branches, ranks starting at 1."""
     scores: dict[uuid.UUID, float] = {}
@@ -182,8 +202,11 @@ async def _vector_branch(
 
 
 async def _keyword_branch(session: AsyncSession, query: str, f: ClauseFilter) -> list[uuid.UUID]:
-    tsq = func.plainto_tsquery(cast("simple", REGCONFIG), query)
-    rank = func.ts_rank(ClauseChunk.tsv, tsq)
+    tokens = keyword_tokens(query)
+    if not tokens:
+        return []
+    tsq = func.to_tsquery(cast("simple", REGCONFIG), " | ".join(tokens))
+    rank = func.ts_rank_cd(ClauseChunk.tsv, tsq)
     stmt = (
         _clause_scope(f)
         .join(ClauseChunk, ClauseChunk.clause_id == Clause.id)
