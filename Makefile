@@ -52,4 +52,4 @@ seed-demo:      ## 시연 자료 올리기: make seed-demo SOURCES_DIR=/path/to/
 	cd $(BACKEND) && $(UV) python -m covlens.db.seed_demo $(SOURCES_DIR)
 
 eval:           ## 검색·추출 평가 (실제 API 키 필요, 비용 발생, 수동 실행)
-	cd $(BACKEND) && $(UV) python -m eval.run
+	cd $(BACKEND) && $(UV) python -m eval.run --layer $(or $(LAYER),all)

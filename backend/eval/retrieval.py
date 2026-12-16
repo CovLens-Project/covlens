@@ -1,0 +1,322 @@
+"""Retrieval layer (10 §3.1): hybrid_search in three modes against the mapped answers.
+
+No LLM is called on this path. Embedding is local (fake in tests, bge-m3 in real runs).
+"""
+
+import uuid
+from collections import defaultdict
+from typing import get_args
+
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from covlens.eval_datasets import RetrievalItem
+from covlens.search.embedder import Embedder
+from covlens.search.hybrid import ClauseFilter, ClauseHit, SearchMode, hybrid_search
+from eval.indexing import IndexedVersion
+from eval.mapping import Resolver
+from eval.metrics import (
+    Metric,
+    first_expected_rank,
+    is_satisfied,
+    make_metric,
+    mean_reciprocal_rank,
+    ratio,
+)
+
+K = 8
+MODES: tuple[SearchMode, ...] = get_args(SearchMode)
+
+
+class Placed(BaseModel):
+    rank: int
+    clause_no: str
+    doc: str
+    version: str
+    vector_rank: int | None
+    keyword_rank: int | None
+    exact_rank: int | None
+
+
+class ModeOutcome(BaseModel):
+    top: list[Placed]
+    first_rank: int | None
+    satisfied: bool
+    filter_violations: list[str]
+
+
+class QueryOutcome(BaseModel):
+    item_id: str
+    query: str
+    lang: str
+    kind: str
+    demo: bool
+    verified: bool
+    mock: bool
+    status: str  # ok | no_source
+    expected: list[str]
+    expected_langs: list[str]
+    unmapped: list[str]
+    modes: dict[str, ModeOutcome] = {}
+
+
+def _violations(
+    hits: list[ClauseHit],
+    item: RetrievalItem,
+    resolver: Resolver,
+    allowed_mock: bool,
+) -> list[str]:
+    """Checks the SQL filter from outside: project, date validity and mock use."""
+    out: list[str] = []
+    for h in hits:
+        v = resolver.version(h.document_version_id)
+        if v.project != item.project:
+            out.append(f"{h.clause_no}: other project {v.project}")
+        if item.as_of is not None and not v.valid_on(item.as_of):
+            out.append(f"{h.clause_no}: version {v.label} not valid on {item.as_of}")
+        if v.is_mock and not allowed_mock:
+            out.append(f"{h.clause_no}: mock version {v.label} in a non-mock query")
+    return out
+
+
+async def run_query(
+    session: AsyncSession,
+    embedder: Embedder,
+    item: RetrievalItem,
+    resolver: Resolver,
+    versions: list[IndexedVersion],
+) -> QueryOutcome:
+    groups: list[set[uuid.UUID]] = []
+    labels: list[str] = []
+    langs: list[str] = []
+    unmapped: list[str] = []
+    mock_expected = False
+    for ref in item.expected:
+        res = resolver.resolve(ref, item.id, item.project)
+        text = f"{ref.doc}@{ref.version or '*'}#{ref.clause}"
+        if res.ok:
+            groups.append(set(res.clause_ids))
+            labels.append(text)
+            for vid in res.version_ids:
+                v = resolver.version(vid)
+                langs.append(v.language)
+                mock_expected = mock_expected or v.is_mock
+        else:
+            unmapped.append(text)
+    evaluable = bool(groups) and (item.match == "any" or not unmapped)
+    outcome = QueryOutcome(
+        item_id=item.id,
+        query=item.query,
+        lang=item.lang,
+        kind=item.kind,
+        demo=item.demo,
+        verified=item.verified,
+        mock=item.mock or mock_expected,
+        status="ok" if evaluable else "no_source",
+        expected=labels,
+        expected_langs=sorted(set(langs)),
+        unmapped=unmapped,
+    )
+    if not evaluable:
+        return outcome
+    project_versions = [v for v in versions if v.project == item.project]
+    allow_mock = outcome.mock
+    flt = ClauseFilter(
+        project_id=project_versions[0].project_id,
+        document_version_ids=[v.version_id for v in project_versions],
+        reference_date=item.as_of,
+        include_mock=allow_mock,
+    )
+    for mode in MODES:
+        hits = await hybrid_search(session, embedder, item.query, flt, k=K, mode=mode)
+        ranked = [str(h.clause_id) for h in hits]
+        str_groups = [{str(c) for c in g} for g in groups]
+        outcome.modes[mode] = ModeOutcome(
+            top=[
+                Placed(
+                    rank=i,
+                    clause_no=h.clause_no,
+                    doc=resolver.version(h.document_version_id).code,
+                    version=resolver.version(h.document_version_id).label,
+                    vector_rank=h.ranks.vector,
+                    keyword_rank=h.ranks.keyword,
+                    exact_rank=h.ranks.exact_clause_no,
+                )
+                for i, h in enumerate(hits, start=1)
+            ],
+            first_rank=first_expected_rank(str_groups, ranked),
+            satisfied=is_satisfied(item.match, str_groups, ranked),
+            filter_violations=_violations(hits, item, resolver, allow_mock),
+        )
+    return outcome
+
+
+def _counts(rows: list[QueryOutcome]) -> tuple[int, int]:
+    return sum(1 for r in rows if r.verified), sum(1 for r in rows if r.mock)
+
+
+def _recall(
+    name: str,
+    label: str,
+    rows: list[QueryOutcome],
+    mode: str,
+    *,
+    target: float | None = None,
+    note: str = "",
+) -> Metric:
+    ok = [r for r in rows if r.status == "ok"]
+    v, m = _counts(ok)
+    return make_metric(
+        name,
+        label,
+        ratio(sum(1 for r in ok if r.modes[mode].satisfied), len(ok)),
+        n=len(ok),
+        verified_n=v,
+        mock_n=m,
+        comparator=">=" if target is not None else None,
+        target=target,
+        note=note,
+    )
+
+
+def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
+    """10 §3.1 table. Targets are the starting criteria, not statistical claims (10 §1)."""
+    ok = [o for o in outcomes if o.status == "ok"]
+    no_source = [o for o in outcomes if o.status != "ok"]
+    out: list[Metric] = []
+
+    out.append(_recall("recall_at_8", "Recall@8 (전체, hybrid)", ok, "hybrid", target=0.90))
+    out.append(
+        _recall(
+            "recall_at_8_demo",
+            "Recall@8 (시연 조항, hybrid)",
+            [o for o in ok if o.demo],
+            "hybrid",
+            target=1.0,
+        )
+    )
+    v, m = _counts(ok)
+    out.append(
+        make_metric(
+            "mrr",
+            "MRR (hybrid)",
+            mean_reciprocal_rank([o.modes["hybrid"].first_rank for o in ok]),
+            n=len(ok),
+            verified_n=v,
+            mock_n=m,
+            note="이전 실행과 비교",
+        )
+    )
+    for lang in ("ko", "en", "es"):
+        out.append(
+            _recall(
+                f"recall_lang_{lang}",
+                f"Recall@8 ({lang} 질의)",
+                [o for o in ok if o.lang == lang],
+                "hybrid",
+            )
+        )
+    for target_lang in ("en", "es"):
+        out.append(
+            _recall(
+                f"recall_cross_ko_{target_lang}",
+                f"언어 교차 Recall@8 (ko 질의 → {target_lang} 조항)",
+                [o for o in ok if o.lang == "ko" and target_lang in o.expected_langs],
+                "hybrid",
+                target=0.85,
+            )
+        )
+    exact = [o for o in ok if o.kind == "exact"]
+    ev, em = _counts(exact)
+    out.append(
+        make_metric(
+            "exact_top1",
+            "정확 일치 1위 (조 번호·숫자 질의)",
+            ratio(sum(1 for o in exact if o.modes["hybrid"].first_rank == 1), len(exact)),
+            n=len(exact),
+            verified_n=ev,
+            mock_n=em,
+            comparator=">=",
+            target=1.0,
+        )
+    )
+    fv, fm = _counts(ok)
+    clean = sum(1 for o in ok if all(not mo.filter_violations for mo in o.modes.values()))
+    out.append(
+        make_metric(
+            "filter_accuracy",
+            "필터 정확도 (사업·판·기준일)",
+            ratio(clean, len(ok)),
+            n=len(ok),
+            verified_n=fv,
+            mock_n=fm,
+            comparator=">=",
+            target=1.0,
+        )
+    )
+    modes = {mode: _recall(f"recall_{mode}", f"Recall@8 ({mode})", ok, mode) for mode in MODES}
+    out.extend(modes.values())
+    values = [modes["vector"].value, modes["keyword"].value, modes["hybrid"].value]
+    if None in values:
+        config_value: float | None = None
+    else:
+        vec, kw, hyb = values  # type: ignore[misc]
+        # 10 §3.1: the merged result must not be lower than at least one single branch.
+        config_value = 1.0 if hyb >= min(vec, kw) - 1e-9 else 0.0
+    cv, cm = _counts(ok)
+    out.append(
+        make_metric(
+            "config_hybrid_not_below_both",
+            "구성 비교 (합친 결과 ≥ 단독 중 하나)",
+            config_value,
+            n=len(ok),
+            verified_n=cv,
+            mock_n=cm,
+            comparator=">=",
+            target=1.0,
+            note="hybrid가 vector·keyword 둘 다보다 높은지는 표의 세 값으로 본다",
+        )
+    )
+    out.append(
+        make_metric(
+            "items_no_source",
+            "자료 없음 항목 수 (점수에서 제외, 목록 참조)",
+            float(len(no_source)),
+            n=len(outcomes),
+            higher_is_better=False,
+            count=True,
+            note="매핑 실패는 결과의 mapping_failures에 있다",
+        )
+    )
+    return out
+
+
+def failures(outcomes: list[QueryOutcome], top: int = 50) -> list[dict[str, object]]:
+    """Hybrid misses with the real top 8 so the evaluator can see what took the place."""
+    rows: list[dict[str, object]] = []
+    for o in outcomes:
+        if o.status != "ok" or o.modes["hybrid"].satisfied:
+            continue
+        rows.append(
+            {
+                "item_id": o.item_id,
+                "query": o.query,
+                "expected": o.expected,
+                "top8": [p.model_dump() for p in o.modes["hybrid"].top],
+                "other_modes": {
+                    m: [p.model_dump() for p in o.modes[m].top] for m in MODES if m != "hybrid"
+                },
+                "verified": o.verified,
+                "mock": o.mock,
+            }
+        )
+    return rows[:top]
+
+
+def by_mode_summary(outcomes: list[QueryOutcome]) -> dict[str, dict[str, float | None]]:
+    out: dict[str, dict[str, float | None]] = defaultdict(dict)
+    ok = [o for o in outcomes if o.status == "ok"]
+    for mode in MODES:
+        out[mode]["recall"] = ratio(sum(1 for o in ok if o.modes[mode].satisfied), len(ok))
+        out[mode]["mrr"] = mean_reciprocal_rank([o.modes[mode].first_rank for o in ok])
+    return dict(out)
