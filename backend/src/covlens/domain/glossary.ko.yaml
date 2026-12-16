@@ -5,23 +5,26 @@
 #   check and sent to the model as the fixed rendering.
 # status `draft`: the Korean rendering is a contract-practice suggestion with no pairing in docs/
 #   (a domain reviewer must confirm it). Sent to the model as a recommendation only; never enforced.
+# aliases (optional): Korean practice wordings people use in questions (D-36, I-46). They widen
+#   the search expansion only; translation prompts and the translation check read `ko` alone.
+#   Aliases are domain-review items whatever the entry's status.
 common:
-  - {term: Availability, ko: 가용률, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", status: confirmed}
-  - {term: Long-stop Date, ko: 최종 기한, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", status: confirmed}
-  - {term: COD, ko: 상업운전개시일, lang: en, source: "docs/planning/03_DATA_PLAN.md (상업운전개시일(COD))", status: confirmed}
-  - {term: Commercial Operation Date, ko: 상업운전개시일, lang: en, source: "미확인(도메인 검토 필요): English long form is not in docs/; Korean is in planning 03", status: draft}
+  - {term: Availability, ko: 가용률, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", aliases: [가동률], status: confirmed}
+  - {term: Long-stop Date, ko: 최종 기한, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", aliases: [롱스톱], status: confirmed}
+  - {term: COD, ko: 상업운전개시일, lang: en, source: "docs/planning/03_DATA_PLAN.md (상업운전개시일(COD))", aliases: [준공, 상업운전일, 상업운전 개시], status: confirmed}
+  - {term: Commercial Operation Date, ko: 상업운전개시일, lang: en, source: "미확인(도메인 검토 필요): English long form is not in docs/; Korean is in planning 03", aliases: [준공, 상업운전일, 상업운전 개시], status: draft}
   - {term: Allowed Outage, ko: 허용 정전, lang: en, source: "미확인(도메인 검토 필요): Korean 허용 정전 is in planning 05; English wording is not in docs/", status: draft}
-  - {term: Force Majeure, ko: 불가항력, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
-  - {term: Liquidated Damages, ko: 손해배상 예정액, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
+  - {term: Force Majeure, ko: 불가항력, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", aliases: [천재지변], status: draft}
+  - {term: Liquidated Damages, ko: 손해배상 예정액, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", aliases: [지체상금], status: draft}
   - {term: Termination, ko: 해지, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
-  - {term: Disponibilidad, ko: 가용률, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
-  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
-  - {term: Fuerza Mayor, ko: 불가항력, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+  - {term: Disponibilidad, ko: 가용률, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [가동률], status: draft}
+  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [준공, 상업운전일, 상업운전 개시], status: draft}
+  - {term: Fuerza Mayor, ko: 불가항력, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", aliases: [천재지변], status: draft}
 projects:
   vl:
     - {term: Interconnector Outage, ko: 송전선 정전, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
     - {term: Exceptional Event, ko: 예외 사건, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
     - {term: Licensee, ko: 인가 사업자, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
   at:
-    - {term: Garantía de Cumplimiento, ko: 이행보증, lang: es, source: "미확인(도메인 검토 필요): Korean 이행보증 is in planning 05; Spanish wording is not in docs/", status: draft}
+    - {term: Garantía de Cumplimiento, ko: 이행보증, lang: es, source: "미확인(도메인 검토 필요): Korean 이행보증 is in planning 05; Spanish wording is not in docs/", aliases: [이행보증금, 보증], status: draft}
     - {term: Terminación, ko: 해지, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}

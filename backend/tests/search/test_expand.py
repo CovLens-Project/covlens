@@ -60,3 +60,59 @@ def test_short_term_matches_at_a_word_edge(query: str) -> None:
 @pytest.mark.parametrize("query", ["분해지도를 본다", "해지되면 어떻게 되나", "철해지 조건"])
 def test_short_term_inside_another_word_is_ignored(query: str) -> None:
     assert expand_for_vector(query, ENTRIES) == query
+
+
+def alias_entry(term: str, ko: str, aliases: list[str], lang: str = "es") -> GlossaryEntry:
+    return GlossaryEntry.model_validate(
+        {
+            "term": term,
+            "ko": ko,
+            "lang": lang,
+            "source": "MOCK",
+            "status": "draft",
+            "aliases": aliases,
+        }
+    )
+
+
+def test_alias_expands_to_term() -> None:
+    es = [alias_entry("Fecha de Operación Comercial", "상업운전개시일", ["준공"])]
+    en = [alias_entry("Commercial Operation Date", "상업운전개시일", ["준공"], lang="en")]
+    assert expand_for_vector("준공 지연 시 보증", es).endswith("Fecha de Operación Comercial")
+    assert expand_for_vector("준공 지연 시 보증", en).endswith("Commercial Operation Date")
+
+
+def test_short_alias_follows_short_term_rule() -> None:
+    at = [alias_entry("Garantía de Cumplimiento", "이행보증", ["이행보증금", "보증"])]
+    assert "Garantía" in expand_for_vector("보증 증액", at)
+    assert "Garantía" in expand_for_vector("보증을 늘린다", at)
+    assert expand_for_vector("보증금리", at) == "보증금리"
+    assert expand_for_vector("지급보증서", at) == "지급보증서"
+
+
+def test_real_glossary_adds_bojeung_only_for_at() -> None:
+    from covlens.llm.glossary import load_glossary
+
+    g = load_glossary()
+    at = expand_for_vector("보증 증액", g.entries_for("at", "es"))
+    vl = expand_for_vector("보증 증액", g.entries_for("vl", "en"))
+    assert "Garantía de Cumplimiento" in at
+    assert vl == "보증 증액"
+    cod = expand_for_vector("준공 지연", g.entries_for("vl", "en"))
+    assert "Commercial Operation Date" in cod
+
+
+def test_yaml_aliases_load_as_listed() -> None:
+    from covlens.llm.glossary import load_glossary
+
+    g = load_glossary()
+    found = {e.term: e.aliases for e in [*g.common, *(x for p in g.projects.values() for x in p)]}
+    assert found["COD"] == ["준공", "상업운전일", "상업운전 개시"]
+    assert found["Fecha de Operación Comercial"] == ["준공", "상업운전일", "상업운전 개시"]
+    assert found["Garantía de Cumplimiento"] == ["이행보증금", "보증"]
+    assert found["Disponibilidad"] == ["가동률"]
+    assert found["Force Majeure"] == ["천재지변"]
+    assert found["Liquidated Damages"] == ["지체상금"]
+    assert found["Long-stop Date"] == ["롱스톱"]
+    others = [a for k, v in found.items() if k != "Garantía de Cumplimiento" for a in v]
+    assert "보증" not in others
