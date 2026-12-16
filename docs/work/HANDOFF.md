@@ -1,10 +1,10 @@
 # 세션 인계
 
-마지막 갱신: 2026-12-17 01:55 KST · Orchestrator 세션(클라우드, Opus · High) · main `3958f69`
+마지막 갱신: 2026-12-17 03:30 KST · Orchestrator 세션(클라우드, Opus · High) · main `b453db1`
 
 ## 지금 어디까지
 
-3단계 임계 경로 D-02~D-08 그래프 노드가 모두 병합됐다(#89, #91~#96). 검토·보고서 API F-03 쓰기·F-04·F-05도 병합됐다(#90, #97, #98). 이제 그래프 처음부터 발행까지 API로 진행할 수 있다. 검색 평가 6회차(PC, 잠정)에서 질의 31개와 holdout 9개가 모두 8위 안에 들었다(R@8 100%, `docs/reviews/eval_2026-12-16.md`).
+관문 3을 확인했다. 가짜 LLM으로 CASE-1~3가 API·작업 큐·실제 노드를 거쳐 처음부터 발행까지 돈다(`backend/tests/e2e/`, #99). 두 멈춤, 다섯 재개 경로, 자동 발행, 다음 기간 규칙 재사용도 확인했다. 이때 드러난 설계 빈틈 4건(I-47)은 D-43으로 정하고 #101·#102로 고쳤다. e2e xfail은 0개다. 화면 G-08(초안 편집·발행본·감사)도 #100으로 병합됐다. 배포 자동화(H-02·H-03)는 아직이다.
 
 ## 진행 중인 작업
 
@@ -23,20 +23,33 @@
 
 ## 다음에 할 일 (순서대로)
 
-1. **관문 3 확인 테스트.** 가짜 LLM으로 CASE-1~3가 `run.start`부터 발행까지 돈다. 두 멈춤(human_review, publish_gate)을 API(F-04 결정 → F-05 발행)로 넘긴다. 다섯 재개 경로를 확인한다. 막히는 곳은 해당 작업에 수정 PR을 낸다.
-2. **G-08 초안·발행 화면.** PUT 요청 `{sections:[{key, sentences:[{text, evidence_ids}]}]}`, 문제 코드 라벨 `draft_issue`(labels.ko.json), 오류 409 `RUN_NOT_WAITING_PUBLISH`·`DRAFT_HAS_ISSUES`(details.issues). 검토 화면(G-07)은 F-04 실제 응답 모양과 오류 코드(D-41)에 맞춘다.
-3. H-02 운영 compose(infra/라 needs-human), H-03 배포 워크플로.
-4. document.ingest 워커(번역 B-09 연결, 색인은 `patterns_for(role)`), I-01 시연 시드.
-5. 후속 묶음
-   - D-39: `RuleStatus.REJECTED` 마이그레이션, `RULE_REJECTED` 사유 코드
-   - D-41: 결정 대상 행 존재 확인 422, `compare._clause_evidence`를 공개 이름으로, 새 판 등록 시 `waiting_review` 무효화(03 §2.3, `waiting_supplement`는 예외), 오류 코드 라벨
-   - D-42: `publications.review_comment` 칸 검토, 후속 조치 스냅숏 판정 이름·원인 메모(F-06)
-   - D-03: check_xref LLM 연결, 실제 COD 출처, 재분류·재번역
-   - `clause_labels.confidence` 타입
-   - 매핑 승인 뒤 재계산
-   - explain의 LLM 호출을 트랜잭션 밖으로
-6. 평가 개선: 짧은 표제어 활용형("해지하는"), xref 불일치 표시 20~31%, VL-05·VL-17 수치 번호 오인식, AT-15 조항 감소, AT-06 `Anexo VII` 중복. 고친 뒤 PC 7회차(새 DB `covlens_eval_v7`·`_ext_v7`).
-7. 화면 계약 메모: RunCounts excluded·unevaluated(#62), follow-up log kind(#74), period_label·자산 달력(#75), rules_label(#77), `{"error"}` 핸들러 통일, timezone·code 검증, model_mapping config_key.
+1. **화면 후속.** 결정 화면에 `missing_type` 승인 버튼("해당 조항 없음 확인")과 교차참조 불일치 요청(`why=cross_reference_mismatch`, impact 표시)을 넣는다. 판정의 `pending_approval` 표지가 제안 매핑에서도 붙는다는 점을 반영한다.
+2. **document.ingest 워커 핸들러.** 지금은 핸들러가 없어 등록하면 `failed`가 쌓인다. 번역(B-09) 연결, 색인은 `patterns_for(role)`로 한다. I-01 시연 시드와 실제 COD 입력 경로(API, I-47 남은 것)도 여기서 한다.
+3. **H-02 운영 compose, H-03 배포 워크플로.** `infra/`라 needs-human이다. AWS 준비 스크립트를 실행했는지 상훈에게 확인한다.
+4. **I-47·D-39~D-42 후속**
+   - 평가 `_payload_for`에 `expected_formula`를 넘기고, eval RULE-03을 정리한다.
+   - 골든 `slot_key`를 정리한다.
+   - `cell:` 근거 방어
+   - 교차참조 요청을 닫는 e2e
+   - `RuleStatus.REJECTED` 마이그레이션
+   - 결정 대상 존재 422
+   - `compare._clause_evidence` 공개
+   - 새 판 등록 시 `waiting_review` 무효화
+   - 오류 코드 라벨 정리
+   - `publications.review_comment`
+   - 후속 조치 스냅숏 보강
+   - check_xref 결과 캐시
+   - 매핑 철회 개념
+5. **평가 개선 뒤 PC 7회차.** 개선 대상은 활용형("해지하는"), xref 불일치 표시 20~31%, VL-05·VL-17 수치 번호 오인식, AT-15 조항 감소, AT-06 `Anexo VII` 중복이다. 7회차는 VL 자리가 둘로 바뀐 것까지 반영해서 돌린다.
+6. **I-02.** CASE-1~3를 실제 문서와 실제 API로 돌린다(상훈 PC, API 키 필요).
+7. **화면 계약 메모**
+   - RunCounts의 excluded·unevaluated(#62)
+   - follow-up log kind(#74)
+   - period_label·자산 달력(#75)
+   - rules_label(#77)
+   - `{"error"}` 핸들러 통일
+   - timezone·code 검증
+   - model_mapping config_key
 
 ## 최근 결정·이슈
 
@@ -46,7 +59,9 @@
 - D-40 초안 검증 재사용, 발행 방어
 - D-41 검토 API 제출 검증, 보완 대기 기록(`review_submitted` 감사 이벤트)
 - D-42 초안 편집은 새 버전, 발행은 최신 버전과 `ResumePayload.publish_request`
+- D-43 제안 매핑으로 1차 판정, VL 규칙 셋(최소·목표·모델 가정), 교차참조 확인, 누락 유형은 커버리지
 - I-46 평가 3~6회차와 advisor 진단
+- I-47 관문 3 테스트가 찾은 빈틈 4건(해결)
 
 ## 환경 메모
 
@@ -58,6 +73,8 @@
 
 ## 주의
 
+- e2e 테스트(`tests/e2e`, 약 30초)는 moto S3와 테스트 DB가 필요하다. graph 테스트는 실행마다 자기 사업을 쓴다(공유 VL 사업 오염 방지).
+- VL 항목 키는 이제 `availability_minimum:availability_pct:vl.margin_to_min`이다(대표 규칙 기준).
 - 09 결정은 PR에 섞지 말고 main에 직접 넣는다. 섞이면 `needs-human`이 된다.
 - 발행 경로: `publish_gate`와 `publish`는 상태의 `draft_id`가 아니라 같은 input set의 최신 초안을 쓴다(D-42).
 - 일반 보완은 재개 작업이 없다. `:resume-after-supplement`가 `review_submitted` 감사 이벤트의 결정 id로 재개한다(D-41).
