@@ -1223,6 +1223,18 @@ export interface components {
          * @enum {string}
          */
         Flag: "human_check" | "pending_approval" | "provisional" | "unexplained";
+        /**
+         * FollowUp
+         * @description A to-do recorded with the published report; owner and due date may be filled in later.
+         */
+        FollowUp: {
+            /** Due */
+            due?: string | null;
+            /** Item */
+            item: string;
+            /** Owner */
+            owner?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1699,6 +1711,13 @@ export interface components {
             version: number;
             /** Watchlist */
             watchlist: components["schemas"]["WatchlistProposal"][];
+        };
+        /** PublishRequest */
+        PublishRequest: {
+            /** Comment */
+            comment?: string | null;
+            /** Follow Ups */
+            follow_ups?: components["schemas"]["FollowUp"][];
         };
         /** PublishResponse */
         PublishResponse: {
@@ -4360,7 +4379,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

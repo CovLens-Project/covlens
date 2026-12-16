@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import Field
@@ -41,6 +41,20 @@ class ReportDraft(ApiModel):
 
 class ReportDraftPutRequest(ApiModel):
     sections: list[ReportSection]
+
+
+class FollowUp(ApiModel):
+    """A to-do recorded with the published report; owner and due date may be filled in later."""
+
+    item: str = Field(min_length=1)
+    owner: str | None = None
+    due: date | None = None
+
+
+class PublishRequest(ApiModel):
+    # Stored with the publication (wireframe v3 검토 · 발행).
+    comment: str | None = None
+    follow_ups: list[FollowUp] = Field(default_factory=list)
 
 
 class PublishResponse(ApiModel):

@@ -7,8 +7,8 @@ import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { RID_R2 } from "../mocks/findings";
 import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
-import { checkAll, checklistOf, decisionsOf } from "../mocks/review";
-import { resetRuns } from "../mocks/runs";
+import { checkAll, checklistOf, decisionsOf, publishOf } from "../mocks/review";
+import { resetRuns, setRunStatus } from "../mocks/runs";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { ChecklistScreen } from "./(app)/runs/[rid]/review/ChecklistScreen";
 import { DecisionScreen } from "./(app)/runs/[rid]/review/DecisionScreen";
@@ -305,5 +305,47 @@ describe("mock flow", () => {
     const steps = await screen.findByRole("navigation", { name: L.run_progress.steps_title });
     const link = await within(steps).findByRole("link", { name: new RegExp(L.review.checklist_title) });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/review`);
+  });
+});
+
+describe("review and publish", () => {
+  it("shows the report summary and waits for the decision before a draft exists", async () => {
+    checkAll(RID_R2, MOCK_USERS.reviewer.id);
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    const sig = await screen.findByRole("group", { name: L.review.sig_label });
+    expect(within(sig).getByText(L.review.draft_pending)).toBeTruthy();
+    expect(sig.querySelector('[data-verdict-count="suspected_breach"]')?.textContent).toContain("1");
+    expect(await screen.findByText(new RegExp(L.review.all_checked_line.split(" {")[0]!.replace("✓ ", "")))).toBeTruthy();
+    expect(screen.queryByRole("button", { name: L.review.publish })).toBeNull();
+  });
+
+  it("publishes with the opinion and follow-ups once the run waits at the publish gate", async () => {
+    checkAll(RID_R2, MOCK_USERS.reviewer.id);
+    setRunStatus(RID_R2, "waiting_publish");
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    const read = await screen.findByRole("button", { name: L.review.read_report });
+    fireEvent.click(read);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: L.review.close }));
+    fireEvent.change(screen.getByRole("textbox", { name: L.review.comment_title }), { target: { value: "근거 확인함" } });
+    fireEvent.click(screen.getByRole("button", { name: L.review.add_follow }));
+    fireEvent.change(screen.getByRole("textbox", { name: L.review.col_item }), { target: { value: "정전 기록 받기" } });
+    expect(screen.getByText(L.review.follow_gap.replace("{count}", "1"))).toBeTruthy();
+    const publish = screen.getByRole("button", { name: L.review.publish }) as HTMLButtonElement;
+    await waitFor(() => expect(publish.disabled).toBe(false));
+    fireEvent.click(publish);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(L.review.publish_confirm_gap.replace("{count}", "1"))).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: L.review.publish }));
+    await waitFor(() => expect(publishOf(RID_R2)).toEqual({ comment: "근거 확인함", follow_ups: [{ item: "정전 기록 받기", owner: null, due: null }] }));
+    expect(await screen.findByText(L.review.published_line.replace("{n}", "1"))).toBeTruthy();
+  });
+
+  it("does not let an operator publish", async () => {
+    login("operator");
+    setRunStatus(RID_R2, "waiting_publish");
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    await screen.findByRole("button", { name: L.review.read_report });
+    expect((screen.getByRole("button", { name: L.review.publish }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

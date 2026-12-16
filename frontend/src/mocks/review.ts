@@ -1,18 +1,47 @@
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { RULES } from "./data";
 import { findingDetail, listFindings } from "./findings";
 
 type ChecklistItem = components["schemas"]["ChecklistItem"];
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
 type DecisionIn = components["schemas"]["DecisionIn"];
+type PublishRequest = components["schemas"]["PublishRequest"];
+type ReportDraft = components["schemas"]["ReportDraft"];
+type RunDetail = components["schemas"]["RunDetail"];
 
 // Invented review state for the mock deployment; every title and note says it is a mock.
 const checklists = new Map<string, ChecklistItem[]>();
 const decided = new Map<string, DecisionIn[]>();
+const published = new Map<string, PublishRequest>();
 
 export function resetReview(): void {
   checklists.clear();
   decided.clear();
+  published.clear();
+}
+
+export function recordPublish(rid: string, body: PublishRequest): void {
+  published.set(rid, body);
+}
+
+export function publishOf(rid: string): PublishRequest | undefined {
+  return published.get(rid);
+}
+
+// A short draft built from the run's own findings; the real one comes from the draft node (03 §2.3).
+export function reportDraftOf(run: RunDetail): ReportDraft {
+  const rows = listFindings(run.id, { input_set_id: null, type: null, state: null });
+  return {
+    run_id: run.id,
+    input_set_id: run.input_set_id ?? "00000000-0000-4000-8000-000000000000",
+    version: 1,
+    edited_by: null,
+    sections: [
+      { key: "summary", title: "요약", sentences: [{ text: `${run.project.name} ${run.period_label ?? ""} 점검 결과입니다.`, evidence: [] }] },
+      { key: "findings", title: "항목별 결과", sentences: rows.map((r) => ({ text: `${r.title}: ${LABELS_KO.verdict[r.verdict]}`, evidence: [] })) },
+    ],
+    validation: { passed: true, issues: [] },
+  };
 }
 
 export function checklistOf(rid: string): ChecklistItem[] {

@@ -8,6 +8,7 @@ from covlens.api.routes.system import ERR, protected_router
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.reports import (
     Publication,
+    PublishRequest,
     PublishResponse,
     ReportDraft,
     ReportDraftPutRequest,
@@ -44,7 +45,7 @@ async def put_report_draft(rid: UUID, body: ReportDraftPutRequest, request: Requ
     tags=["reports"],
     responses={409: ERR, 501: ERR},
 )
-async def publish_run(rid: UUID, request: Request) -> PublishResponse:
+async def publish_run(rid: UUID, body: PublishRequest, request: Request) -> PublishResponse:
     raise_not_implemented(request)
 
 

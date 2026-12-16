@@ -4,7 +4,7 @@ import { dashboard } from "./dashboard";
 import { actualsFor, dueChecksFor, reportsFor, runsFor } from "./assets";
 import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
-import { allChecked, checklistOf, putChecklist, recordDecisions, requestsOf, resetReview } from "./review";
+import { allChecked, checklistOf, putChecklist, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { CLAUSES, DOCUMENTS, MAPPINGS, RULES, VID_CONTRACT } from "./data";
 
@@ -31,6 +31,7 @@ type ChecklistItem = components["schemas"]["ChecklistItem"];
 type ChecklistResponse = components["schemas"]["ChecklistResponse"];
 type ChecklistPutRequest = components["schemas"]["ChecklistPutRequest"];
 type ReviewResponse = components["schemas"]["ReviewResponse"];
+type PublishRequest = components["schemas"]["PublishRequest"];
 type DecisionsRequest = components["schemas"]["DecisionsRequest"];
 type DecisionsResponse = components["schemas"]["DecisionsResponse"];
 type ListResponse<T> = { items: T[]; total: number };
@@ -335,7 +336,24 @@ export const handlers = [
     else if (first.action === "reject_run") out = { route: "reject_run", status: "rejected" };
     else if (first.action === "revise") out = { route: "revise_rules", status: "running" };
     else out = { route: "approve", status: "running" };
-    setRunStatus(rid, out.status);
+    // The mock has no graph to resume, so an approval lands straight at the publish gate with its draft.
+    setRunStatus(rid, out.status === "running" && first.action === "approve" ? "waiting_publish" : out.status);
     return HttpResponse.json(out, { status: 202 });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/report-draft`, ({ params }) => {
+    const run = peekRun(String(params.rid));
+    if (!run) return notFound();
+    if (run.status !== "waiting_publish" && run.status !== "published") return HttpResponse.json(errorBody("NO_DRAFT", "draft not written yet"), { status: 409 });
+    return HttpResponse.json(reportDraftOf(run));
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:publish`, async ({ params, request }) => {
+    const rid = String(params.rid);
+    const run = peekRun(rid);
+    if (!run) return notFound();
+    if (!reviewerOf(request)) return forbidden();
+    if (run.status !== "waiting_publish") return HttpResponse.json(errorBody("RUN_NOT_WAITING_PUBLISH", "run is not waiting to publish"), { status: 409 });
+    recordPublish(rid, (await request.json()) as PublishRequest);
+    setRunStatus(rid, "published");
+    return HttpResponse.json({ status: "published" }, { status: 202 });
   }),
 ];
