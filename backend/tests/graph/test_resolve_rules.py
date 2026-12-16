@@ -1,0 +1,509 @@
+"""D-04 part 2: `resolve_rules` branch by branch (03 §4.5) with a scripted fake LLM.
+
+Clause texts are invented MOCK text inserted directly; search is the real hybrid search over
+the hash fake embedder, except where a test patches it to be empty.
+"""
+
+import datetime as dt
+import json
+import uuid
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+from langchain_core.runnables.config import var_child_runnable_config
+from sqlalchemy import Engine, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import sessionmaker
+
+from covlens.db.models import (
+    Approval,
+    Clause,
+    CoverageReport,
+    LlmCall,
+    ReviewRequest,
+    RuleVersion,
+)
+from covlens.graph import rule_bundle
+from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
+from covlens.graph.nodes import resolve_rules
+from covlens.graph.state import RunState
+from covlens.ingest.clauses import clause_evidence_id, hash_clause_text
+from covlens.llm.calllog import InMemoryCallLog, SqlCallLog
+from covlens.llm.fake import FakeBackend, FakeReply
+from covlens.llm.schemas import RuleDraft, Threshold
+from covlens.search.chunks import ClauseText, store_clause_chunks
+from covlens.search.embedder import FakeEmbedder
+from covlens.tools import rules_memory
+
+Sessions = async_sessionmaker[AsyncSession]
+TARGET = "The Interconnector availability target is at least 93.4% in each year."
+OTHER = "Annual availability target shall be 95% of hours."
+QUOTE = "availability target is at least 93.4%"
+SLOT = "availability_target"
+SLOT_TYPE = "interconnector_availability"
+ALWAYS = {
+    "termination_event",
+    "event_of_default",
+    "reporting_obligation",
+    "change_in_law",
+    "cure_period",
+}
+
+
+class World:
+    def __init__(self, engine: Engine, docs: list[list[tuple[str, str, str | None]]]) -> None:
+        """`docs`: per document a list of (clause_no, text, label)."""
+        self.engine = engine
+        tag = uuid.uuid4().hex[:8]
+        self.input_set = uuid.uuid4()
+        self.versions: list[uuid.UUID] = []
+        self.evidence: dict[str, str] = {}
+        with engine.begin() as conn:
+            self.user = conn.execute(
+                text(
+                    "INSERT INTO users (email, password_hash, role, display_name) "
+                    "VALUES (:e, 'h', 'reviewer', 'u') RETURNING id"
+                ),
+                {"e": f"{tag}@x.test"},
+            ).scalar_one()
+            self.project = conn.execute(
+                text(
+                    "INSERT INTO projects (code, name, language, config_key) "
+                    "VALUES (:c, 'MOCK_p', 'en', 'vl') RETURNING id"
+                ),
+                {"c": f"RR{tag}"},
+            ).scalar_one()
+            self.run_id = self._new_run(conn, "R-" + tag)
+            for n, clauses in enumerate(docs):
+                doc = conn.execute(
+                    text(
+                        "INSERT INTO documents (project_id, role, title) "
+                        "VALUES (:p, 'license', :t) RETURNING id"
+                    ),
+                    {"p": self.project, "t": f"MOCK_doc{n}"},
+                ).scalar_one()
+                version = conn.execute(
+                    text(
+                        "INSERT INTO document_versions (document_id, version_label, language, "
+                        "is_mock, s3_key, sha256, size, mime) VALUES "
+                        "(:d, 'v1', 'en', true, 'k', :h, 1, 'application/pdf') RETURNING id"
+                    ),
+                    {"d": doc, "h": uuid.uuid4().hex},
+                ).scalar_one()
+                self.versions.append(version)
+                conn.execute(
+                    text(
+                        "INSERT INTO run_inputs (run_id, input_set_id, role, document_version_id, "
+                        "sha256, s3_key) VALUES (:r, :i, 'license', :v, 'h', 'k')"
+                    ),
+                    {"r": self.run_id, "i": self.input_set, "v": version},
+                )
+                for no, body, label in clauses:
+                    clause = conn.execute(
+                        text(
+                            "INSERT INTO clauses (document_version_id, clause_no, text, text_hash, "
+                            "language, needs_source_check) VALUES (:v, :n, :t, :h, 'en', false) "
+                            "RETURNING id"
+                        ),
+                        {"v": version, "n": no, "t": body, "h": hash_clause_text(body)},
+                    ).scalar_one()
+                    self.evidence[no] = clause_evidence_id(version, no)
+                    if label:
+                        conn.execute(
+                            text(
+                                "INSERT INTO clause_labels (clause_id, label, confidence, source) "
+                                "VALUES (:c, :l, 0.9, 'llm')"
+                            ),
+                            {"c": clause, "l": label},
+                        )
+
+    def _new_run(self, conn: Any, run_no: str) -> uuid.UUID:
+        start = dt.date(2000, 1, 1) + dt.timedelta(days=uuid.uuid4().int % 100_000)
+        return conn.execute(  # type: ignore[no-any-return]
+            text(
+                "INSERT INTO runs (project_id, run_no, period_start, period_end, tz, "
+                "reference_date, status, missing, requested_by) VALUES "
+                "(:p, :n, :s, :e, 'UTC', '2025-12-31', 'queued', '{}', :u) RETURNING id"
+            ),
+            {"p": self.project, "n": run_no, "s": start, "e": start + dt.timedelta(days=89),
+             "u": self.user},
+        ).scalar_one()  # fmt: skip
+
+    def other_run(self) -> uuid.UUID:
+        with self.engine.begin() as conn:
+            return self._new_run(conn, "R-" + uuid.uuid4().hex[:8])
+
+    async def index(self, sessions: Sessions) -> None:
+        async with sessions() as s, s.begin():
+            rows = (
+                await s.scalars(select(Clause).where(Clause.document_version_id.in_(self.versions)))
+            ).all()
+            await store_clause_chunks(
+                s, FakeEmbedder(), [ClauseText(clause_id=c.id, text=c.text) for c in rows]
+            )
+
+    def state(self, *, clauses_failed: bool = False) -> RunState:
+        prep: dict[str, Any] = {}
+        if clauses_failed:
+            prep["clauses"] = {"status": "failed", "reason": "x", "work": 0, "reuse": 0}
+        return {  # type: ignore[typeddict-item]
+            "run_id": str(self.run_id),
+            "project_id": str(self.project),
+            "input_set_id": str(self.input_set),
+            "reference_date": "2025-12-31",
+            "prep": prep,
+        }
+
+
+def draft(world: World, clause_no: str = "SC4", **over: Any) -> RuleDraft:
+    fields: dict[str, Any] = {
+        "slot_key": SLOT,
+        "metric": "availability_pct",
+        "comparator": ">=",
+        "threshold": Threshold(value="93.4", unit="%"),
+        "formula_id": "vl.availability",
+        "input_refs": ["availability_pct"],
+        "quote": QUOTE,
+        "evidence_ids": [world.evidence[clause_no]],
+    }
+    fields.update(over)
+    return RuleDraft(**fields)
+
+
+def bad_quote(world: World) -> RuleDraft:
+    return draft(world, quote="availability is guaranteed at 93.4% always")
+
+
+def ambiguous(world: World) -> RuleDraft:
+    return draft(world, ambiguous=True, ambiguity_note="정전 포함 여부가 두 가지로 읽힌다.")
+
+
+def queue(backend: FakeBackend, task: str, *drafts: RuleDraft) -> None:
+    backend.queue(task, *(FakeReply(output=d) for d in drafts))
+
+
+def tasks(backend: FakeBackend) -> list[str]:
+    return [r.spec.name for r in backend.requests]
+
+
+@pytest.fixture
+def backend() -> FakeBackend:
+    return FakeBackend()
+
+
+@pytest.fixture
+def log() -> InMemoryCallLog:
+    return InMemoryCallLog()
+
+
+@pytest.fixture
+def deps(backend: FakeBackend, log: InMemoryCallLog) -> NodeDeps:
+    return NodeDeps(embedder=FakeEmbedder(), call_log=log, llm_backend=backend)
+
+
+@pytest.fixture
+async def world(migrated_engine: Engine, sessions: Sessions) -> World:
+    w = World(
+        migrated_engine, [[("SC4", TARGET, SLOT_TYPE), ("SC5", "Notices are written.", None)]]
+    )
+    await w.index(sessions)
+    return w
+
+
+async def call_node(state: RunState, sessions: Sessions, deps: NodeDeps) -> dict[str, Any]:
+    token = var_child_runnable_config.set(
+        {"configurable": {SESSION_FACTORY_KEY: sessions, DEPS_KEY: deps}}
+    )
+    try:
+        return await resolve_rules.run(state)
+    finally:
+        var_child_runnable_config.reset(token)
+
+
+async def rules_of(sessions: Sessions, run_id: uuid.UUID) -> dict[str, RuleVersion]:
+    async with sessions() as s:
+        rows = await s.scalars(select(RuleVersion).where(RuleVersion.run_id == run_id))
+        return {r.slot_key: r for r in rows}
+
+
+async def requests_of(sessions: Sessions, run_id: uuid.UUID, kind: str) -> list[ReviewRequest]:
+    async with sessions() as s:
+        rows = await s.scalars(
+            select(ReviewRequest).where(ReviewRequest.run_id == run_id, ReviewRequest.kind == kind)
+        )
+        return list(rows)
+
+
+def empty_search(
+    monkeypatch: pytest.MonkeyPatch, *, hybrid_only: bool, hit: str | None = None
+) -> None:
+    """Search that finds nothing in hybrid mode (and nothing in keyword mode unless `hybrid_only`
+    or the query is `hit`)."""
+    real = rule_bundle.search_clauses
+
+    async def fake(
+        session: Any, embedder: Any, query: str, filters: Any, k: int = 8, *, mode: Any = "hybrid"
+    ) -> Any:
+        if mode == "hybrid" or (not hybrid_only and query != hit):
+            return []
+        if hit is not None and query != hit:
+            return []
+        return await real(session, embedder, query, filters, k, mode=mode)
+
+    monkeypatch.setattr(rule_bundle, "search_clauses", fake)
+
+
+def add_rule(
+    world: World, run_id: uuid.UUID, *, author: str, status: str, hashes: list[str]
+) -> RuleVersion:
+    return RuleVersion(
+        project_id=world.project, slot_key=SLOT, run_id=run_id, input_set_id=world.input_set,
+        metric="availability_pct", comparator=">=", threshold={"value": "93.4", "unit": "%"},
+        formula_id="vl.availability", input_refs=[], evidence_ids=[world.evidence["SC4"]],
+        basis_clause_hashes=hashes, quote=QUOTE, status=status, author=author,
+    )  # fmt: skip
+
+
+async def test_human_revised_rule_is_used_without_extraction(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    async with sessions() as s, s.begin():
+        human = add_rule(
+            world, world.run_id, author=f"user:{world.user}", status="human_revised", hashes=[]
+        )
+        s.add(human)
+    out = await call_node(world.state(), sessions, deps)
+    assert str(human.id) in out["rule_version_ids"]
+    assert backend.requests == []
+    rules = await rules_of(sessions, world.run_id)
+    assert rules[SLOT].status == "human_revised" and rules[SLOT].id == human.id
+
+
+async def test_approved_rule_with_same_hash_is_reused(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    earlier = world.other_run()
+    async with sessions() as s, s.begin():
+        old = add_rule(world, earlier, author="llm:x", status="pending_approval",
+                       hashes=[hash_clause_text(TARGET)])  # fmt: skip
+        s.add(old)
+        await s.flush()
+        await rules_memory.approve_rule(s, old.id, world.user, run_id=earlier,
+                                        approved_at=dt.datetime.now(dt.UTC))  # fmt: skip
+    out = await call_node(world.state(), sessions, deps)
+    rules = await rules_of(sessions, world.run_id)
+    assert rules[SLOT].status == "reused" and rules[SLOT].supersedes_id == old.id
+    assert rules[SLOT].evidence_ids == [world.evidence["SC4"]]
+    assert out["prep"]["rules"]["reuse"] == 1
+    assert "extract_rule" not in tasks(backend)
+
+
+async def test_changed_basis_revokes_approval_and_extracts_again(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    earlier = world.other_run()
+    async with sessions() as s, s.begin():
+        old = add_rule(
+            world, earlier, author="llm:x", status="pending_approval", hashes=["old-hash"]
+        )
+        s.add(old)
+        await s.flush()
+        await rules_memory.approve_rule(s, old.id, world.user, run_id=earlier,
+                                        approved_at=dt.datetime.now(dt.UTC))  # fmt: skip
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    async with sessions() as s:
+        revoked = (await s.scalars(select(Approval).where(Approval.target_id == old.id))).one()
+    assert revoked.revoked_reason == "basis_changed"
+    assert (await rules_of(sessions, world.run_id))[SLOT].status == "pending_approval"
+
+
+async def test_empty_search_falls_back_to_keywords(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_search(monkeypatch, hybrid_only=True)
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    assert (await rules_of(sessions, world.run_id))[SLOT].status == "pending_approval"
+
+
+async def test_no_evidence_leaves_slot_undeterminable_and_asks_for_missing_types(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_search(monkeypatch, hybrid_only=False)
+    out = await call_node(world.state(), sessions, deps)
+    assert tasks(backend) == [] and out["rule_version_ids"] == []
+    async with sessions() as s:
+        report = (
+            await s.scalars(select(CoverageReport).where(CoverageReport.run_id == world.run_id))
+        ).one()
+    slot = report.by_type[SLOT_TYPE]["slots"][0]
+    assert (slot["status"], slot["reason"]) == ("missing", "no_evidence")
+    asked = {
+        r.impact["clause_type"] for r in await requests_of(sessions, world.run_id, "missing_type")
+    }
+    assert asked == ALWAYS | {SLOT_TYPE}
+    assert report.slot_template_version == "1"
+
+
+async def test_missing_type_is_searched_again_by_its_own_words(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_search(monkeypatch, hybrid_only=False, hit="interconnector availability")
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    assert (await rules_of(sessions, world.run_id))[SLOT].status == "pending_approval"
+    asked = {
+        r.impact["clause_type"] for r in await requests_of(sessions, world.run_id, "missing_type")
+    }
+    assert SLOT_TYPE not in asked
+
+
+async def test_failed_validation_is_retried_once_with_the_errors(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", bad_quote(world), draft(world))
+    await call_node(world.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule", "extract_rule"]
+    second = json.loads(backend.requests[1].payload.input)
+    assert second["validation_errors"][0]["code"] == "quote_not_in_evidence"
+    assert "validation_errors" not in json.loads(backend.requests[0].payload.input)
+    assert (await rules_of(sessions, world.run_id))[SLOT].status == "pending_approval"
+
+
+async def test_second_failure_escalates(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", bad_quote(world), bad_quote(world))
+    queue(backend, "extract_rule_escalated", draft(world))
+    await call_node(world.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule", "extract_rule", "extract_rule_escalated"]
+    rule = (await rules_of(sessions, world.run_id))[SLOT]
+    assert rule.status == "pending_approval" and rule.author == "llm:claude-sonnet-5-5"
+
+
+async def test_ambiguous_rule_gets_readings_and_needs_human(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", ambiguous(world))
+    queue(backend, "extract_rule_escalated", ambiguous(world))
+    await call_node(world.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule", "extract_rule_escalated", "compare_interpretations"]
+    rule = (await rules_of(sessions, world.run_id))[SLOT]
+    assert rule.status == "needs_human" and len(rule.interpretations) == 2
+    [request] = await requests_of(sessions, world.run_id, "interpretation")
+    assert request.target_id == rule.id and len(request.options) == 2
+    assert request.why == "정전 포함 여부가 두 가지로 읽힌다."
+
+
+async def test_conflicting_documents_escalate_even_when_the_draft_is_clean(
+    migrated_engine: Engine, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    w = World(migrated_engine, [[("SC4", TARGET, SLOT_TYPE)], [("A1", OTHER, SLOT_TYPE)]])
+    await w.index(sessions)
+    queue(backend, "extract_rule", draft(w))
+    queue(backend, "extract_rule_escalated", draft(w))
+    await call_node(w.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule", "extract_rule_escalated"]
+    assert (await rules_of(sessions, w.run_id))[SLOT].status == "pending_approval"
+
+
+async def test_rule_depending_on_a_mismatched_reference_needs_human(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    async with sessions() as s, s.begin():
+        clause_id = (await s.scalars(select(Clause.id).where(Clause.clause_no == "SC4",
+                     Clause.document_version_id == world.versions[0]))).one()  # fmt: skip
+        await s.execute(
+            text(
+                "INSERT INTO clause_refs (from_clause_id, to_clause_no, kind, broken, mismatch, "
+                "suggested_target) VALUES (:c, '10.1(k)', 'cross_ref', false, true, '10.1(l)')"
+            ),
+            {"c": clause_id},
+        )
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule", "compare_interpretations"]
+    assert (await rules_of(sessions, world.run_id))[SLOT].status == "needs_human"
+    [request] = await requests_of(sessions, world.run_id, "interpretation")
+    assert request.why == "cross_reference_mismatch"
+
+
+async def test_quote_missing_from_the_clause_fails_validation_to_human(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", bad_quote(world), bad_quote(world))
+    queue(backend, "extract_rule_escalated", bad_quote(world))
+    await call_node(world.state(), sessions, deps)
+    rule = (await rules_of(sessions, world.run_id))[SLOT]
+    assert rule.status == "needs_human"
+    [request] = await requests_of(sessions, world.run_id, "interpretation") or await requests_of(
+        sessions, world.run_id, "rule"
+    )
+    assert request.why == "validation_failed: quote_not_in_evidence"
+
+
+async def test_failed_clause_branch_calls_no_llm(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    out = await call_node(world.state(clauses_failed=True), sessions, deps)
+    assert backend.requests == [] and out["rule_version_ids"] == []
+    assert out["prep"]["rules"]["status"] == "partial"
+    assert await requests_of(sessions, world.run_id, "missing_type") == []
+    async with sessions() as s:
+        report = (
+            await s.scalars(select(CoverageReport).where(CoverageReport.run_id == world.run_id))
+        ).one()
+    assert report.by_type[SLOT_TYPE]["slots"][0]["reason"] == "prep_clauses_failed"
+
+
+async def test_every_call_is_in_llm_calls(
+    world: World, sessions: Sessions, migrated_engine: Engine, backend: FakeBackend
+) -> None:
+    factory = sessionmaker(migrated_engine)
+
+    @contextmanager
+    def scope() -> Any:
+        with factory.begin() as s:
+            yield s
+
+    deps = NodeDeps(embedder=FakeEmbedder(), call_log=SqlCallLog(scope), llm_backend=backend)
+    queue(backend, "extract_rule", bad_quote(world), draft(world))
+    await call_node(world.state(), sessions, deps)
+    with factory() as s:
+        rows = list(s.scalars(select(LlmCall).where(LlmCall.run_id == world.run_id)))
+    assert sorted(r.task for r in rows) == sorted(tasks(backend)) and len(rows) == 2
+    assert {r.node for r in rows} == {"resolve_rules"}
+
+
+async def test_second_pass_adds_no_rows(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    calls = len(backend.requests)
+    again = await call_node(world.state(), sessions, deps)
+    assert len(backend.requests) == calls and again["prep"]["rules"]["reuse"] == 1
+    async with sessions() as s:
+        count = len(
+            (await s.scalars(select(RuleVersion).where(RuleVersion.run_id == world.run_id))).all()
+        )
+        reports = len(
+            (
+                await s.scalars(select(CoverageReport).where(CoverageReport.run_id == world.run_id))
+            ).all()
+        )
+    assert (count, reports) == (1, 1)

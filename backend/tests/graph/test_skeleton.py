@@ -326,7 +326,8 @@ async def test_warnings_from_parallel_branches_are_concatenated(
         "map_model",
         "prep_actuals",
     ]
-    assert set(values["prep"]) == {"clauses", "model", "actuals"}
+    # `resolve_rules` adds its own work/reuse summary under "rules" (D-04).
+    assert set(values["prep"]) == {"clauses", "model", "actuals", "rules"}
 
 
 async def test_needs_explain_routes_through_explain(

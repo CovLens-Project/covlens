@@ -148,7 +148,8 @@ def test_case2_rerun_without_approval_document() -> None:
 
 
 @pytest.mark.xfail(
-    strict=True, reason="D-04: resolve_rules/compare must raise the OUT-2025-03 human-check request"
+    strict=True,
+    reason="D-05: compare owns the outage treatment (Authority decision vs notice only)",
 )
 def test_case2_out_2025_03_is_undeterminable_with_human_check() -> None:
     # The Exceptional Event needs an Authority decision and there is only an operator notice.
