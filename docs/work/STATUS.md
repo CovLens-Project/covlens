@@ -23,7 +23,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-06 | todo | | A-01, C-04 |
 | B-07 | todo | | A-01, C-04 |
 | B-08 | todo | | A-03 |
-| B-09 | todo | | B-02, E-02 |
+| B-09 | todo | | B-03, E-02 |
 | E-01 | todo | | A-01 |
 | E-02 | todo | | E-01 |
 | E-03 | todo | | E-01 |

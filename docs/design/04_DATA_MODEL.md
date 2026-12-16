@@ -142,6 +142,7 @@ DB가 아니라 저장소의 YAML에 둔다. 리뷰 가능한 텍스트이고 �
 | 파일 · 키 | 내용 |
 | --- | --- |
 | `domain/clause_types.yaml` | 흐름 상세판의 조건 유형 11종(공통, 사업과 무관). "늘 뽑는 유형" 다섯 개 표시 |
+| `domain/glossary.ko.yaml` | 번역 용어집(D-22). `common`(프로젝트 금융·전력 계약 공통: Availability, COD, Long-stop Date, Force Majeure, Liquidated Damages, Termination, Licensee 등)과 `projects.{code}`(사업별: Ofgem 인가조건, CENACE·PPA 용어). 항목마다 원어, 국문, 언어(en·es), 메모 |
 | `domain/projects/{code}.yaml` `slots` | 자리 틀(slot_key, 유형, 검색 질의, 기대 지표), 틀 판 번호 |
 | `required_inputs` | 점검 항목별 필수 자료 역할 |
 | `metrics` | 표준 지표 사전(이름, 단위, 행 라벨 동의어) |

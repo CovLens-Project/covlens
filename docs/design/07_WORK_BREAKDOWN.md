@@ -78,7 +78,7 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 | B-05 | 하이브리드 검색(메타데이터 필터 + 벡터 + 전문·조 번호 정확 일치, RRF) | B-04 | M | `agent/search/hybrid.py`, `agent/tools/search.py`(`search_clauses`, `get_clause` 두 방식) | 조 번호로 정확 일치가 1위. 필터(사업·판·기준일·언어) 동작 | `pytest tests/search` |
 | B-06 | 엑셀 읽기(값·수식, XLSM 매크로 미실행), 지표 사전 후보, 정의 일치 검사 | A-01, C-04 | M | `agent/ingest/model.py`, `agent/tools/model_cell.py` | 모의 VL 모델에서 `Assumptions!C8`=0.95, 모의 AT 모델의 COD 칸 | `pytest tests/ingest/test_model.py` |
 | B-07 | 실적 정규화(UTC, 단위), 정전 이벤트와 승인·통지 문서 짝짓기, 체결 요약 JSON 읽기 | A-01, C-04 | M | `agent/ingest/actuals.py`, `agent/tools/actuals.py` | CASE-2: OUT-2025-02는 승인, OUT-2025-03은 통지만. 차감은 승인만. CASE-3 계약·실제 COD 읽기 | `pytest tests/ingest/test_actuals.py` |
-| B-09 | 조항 국문 번역: 문서 처리 단계에서 한국어가 아닌 조항을 20개씩 `translate_clauses`, 본문 해시로 재사용, 숫자·날짜·조 번호 보존 검사와 재생성 1회, 상태 기록(D-22) | B-02, E-02 | S | `agent/ingest/translate.py`, `agent/domain/translation_checks.py` | 가짜 LLM으로: 같은 해시는 다시 부르지 않음. 숫자를 빠뜨린 번역은 재생성 뒤 `check_failed`. 번역 실패가 문서 처리를 실패시키지 않음. 모의 VL 조항(영어)과 AT 조항(스페인어) 고정값으로 확인 | `pytest tests/ingest/test_translate.py` |
+| B-09 | 조항 국문 도메인 번역: 문서 처리 단계에서 한국어가 아닌 조항을 20개씩 `translate_clauses`, 용어집·정의어 사전을 프롬프트에 넣음, 본문 해시로 재사용, 숫자·날짜·조 번호 보존 검사와 용어집 준수 검사, 재생성 1회, 상태 기록(D-22) | B-03, E-02 | M | `agent/ingest/translate.py`, `agent/domain/translation_checks.py`, `agent/domain/glossary.ko.yaml`(공통 + VL·AT 용어 초안) | 가짜 LLM으로: 같은 해시는 다시 부르지 않음. 숫자를 빠뜨리거나 용어집 번역어를 안 쓴 번역은 재생성 뒤 `check_failed`. 용어집 용어 첫 등장에 원어 병기. 번역 실패가 문서 처리를 실패시키지 않음. 모의 VL 조항(영어)과 AT 조항(스페인어) 고정값으로 확인 | `pytest tests/ingest/test_translate.py` |
 | B-08 | Elexon 어댑터: 공식 문서로 MID·System Prices 경로 확인 후 구현, 응답 스냅샷 저장 | A-03 | S | `agent/tools/market.py` | 확인한 경로를 코드 주석과 09_DECISIONS에 기록. 녹화 응답으로 테스트. 실패 시 `market_unavailable` | `pytest tests/tools/test_market.py` |
 
 ### E. LLM 연동
@@ -86,7 +86,7 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 | ID | 작업 | 선행 | 크기 | 산출물 | 완료 기준 | 검증 |
 | --- | --- | --- | --- | --- | --- | --- |
 | E-01 | `llm.call(task, payload)`: 작업 표(03 6절), 구조화 출력, 거절 처리, Sonnet 대체 옵션, 호출 기록, 가짜 LLM | A-01 | M | `agent/llm/client.py`, `tasks.py`, `fake.py` | 가짜 LLM으로 모든 작업 호출 가능. `refusal` 시 승격 신호. `llm_calls`에 실제 응답 모델·토큰 기록 | `pytest tests/llm` |
-| E-02 | 프롬프트와 출력 스키마: `classify_clauses`, `check_xref`, `translate_clauses`, `propose_mapping` | E-01 | M | `agent/llm/prompts/*.md`, `schemas.py` | 스키마마다 가짜 응답 테스트. 프롬프트에 원문 전체·모델 값 전체를 넣지 않음(Q-04) | `pytest tests/llm/test_prep_tasks.py` |
+| E-02 | 프롬프트와 출력 스키마: `classify_clauses`, `check_xref`, `translate_clauses`(용어집·정의어를 받는 도메인 번역 프롬프트), `propose_mapping` | E-01 | M | `agent/llm/prompts/*.md`, `schemas.py` | 스키마마다 가짜 응답 테스트. 프롬프트에 원문 전체·모델 값 전체를 넣지 않음(Q-04) | `pytest tests/llm/test_prep_tasks.py` |
 | E-03 | 프롬프트와 출력 스키마: `extract_rule`(+승격), `compare_interpretations` | E-01 | M | 같은 곳 | `RuleDraft`에 인용·근거 ID·기준값·산식 ID·`ambiguous` | `pytest tests/llm/test_rule_tasks.py` |
 | E-04 | 프롬프트와 출력 스키마: `hypotheses`(도구 셋 제한), `questions`, `draft_paragraphs` | E-01 | M | 같은 곳 | 가설 `check.tool`이 셋 밖이면 스키마 거부 | `pytest tests/llm/test_explain_tasks.py` |
 | E-05 | 평가 스크립트 `make eval`: 검색 상위 k, 규칙 추출, 유형 분류, CASE-3 참조 불일치 | B-05, E-02, E-03 | M | `backend/eval/` | 실제 문서·실제 API로 돌고 결과표를 `eval/results/`에 저장. 비용 표시. CI에서는 돌지 않음 | `make eval`(수동, API 키 필요) |
