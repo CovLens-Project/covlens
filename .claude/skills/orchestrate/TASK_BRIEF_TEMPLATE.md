@@ -1,6 +1,6 @@
 # 작업 지시서 (Orchestrator → Implementer)
 
-복사해서 채운다. 이 지시서와 저장소 문서만으로 작업이 가능해야 한다.
+`/orchestrate` skill이 작업마다 복사해서 채운다. 이 지시서와 저장소 문서만으로 작업이 가능해야 한다.
 
 ```text
 작업 ID: <예: D-04>

@@ -10,7 +10,7 @@ covlens/
   README.md  Makefile  compose.yml  .env.example  pnpm-workspace.yaml
   .claude/
     agents/{implementer,verifier}.md     구현·검증 서브에이전트 (Sonnet · Medium)
-    commands/orchestrate.md              /orchestrate: Orchestrator(Opus · High) 진행 절차
+    skills/orchestrate/                  /orchestrate skill: Orchestrator(Opus · High) 절차(SKILL.md), 지시서 양식
     settings.json                        .env·원본 자료 읽기 금지, 위험한 git·rm 명령 금지
   .github/
     workflows/ci.yml                     agent, contracts, web, secrets-and-data 네 작업
@@ -24,8 +24,7 @@ covlens/
   packages/contracts/        openapi.json, 생성된 TS 타입, labels.ko.json
   infra/                     운영 배포 구성 (H 트랙에서 채움)
   docs/
-    design/                  설계 문서 00~09
-    dev/                     ORCHESTRATION, TASK_BRIEF_TEMPLATE
+    design/                  설계 문서 00~10
     work/STATUS.md           작업 상태 (Orchestrator가 갱신)
     reviews/                 리뷰 기록
   plan/                      기획 문서와 화면 캡처
@@ -96,9 +95,18 @@ make lint && make test
 | --- | --- |
 | `CLAUDE.md`(루트) | 읽을 순서, 명령, 절대 규칙, 공통 코딩 규칙, 보안, 커밋·브랜치·PR 규칙. 세션이 자동으로 읽는다 |
 | `backend/CLAUDE.md`, `frontend/CLAUDE.md` | 해당 폴더에서 작업할 때 자동으로 읽히는 Python·TypeScript 규칙 |
-| `docs/dev/ORCHESTRATION.md` | 세 역할, 한 작업의 흐름, 병렬 규칙, 사람에게 묻는 것, 개입 지점 |
-| `docs/dev/TASK_BRIEF_TEMPLATE.md` | Orchestrator가 Implementer에게 주는 지시서 양식 |
+| `.claude/skills/orchestrate/SKILL.md` | `/orchestrate` skill. 세 역할, 한 작업의 흐름, 병렬 규칙, 사람에게 묻는 것, 개입 지점 |
+| `.claude/skills/orchestrate/TASK_BRIEF_TEMPLATE.md` | Orchestrator가 Implementer에게 주는 지시서 양식(skill 폴더에 함께 둠) |
 | `.claude/agents/*.md` | Implementer·Verifier 정의와 보고 형식 |
+
+### 왜 이렇게 나눴나
+
+| 종류 | 위치 | 쓰임 |
+| --- | --- | --- |
+| 늘 지킬 규칙 | `CLAUDE.md`(루트·폴더별) | 세션이 자동으로 읽는다. 코딩·커밋 규칙, 금지 사항 |
+| 역할 | `.claude/agents/` | 모델·노력·도구를 파일에 고정. Verifier는 Edit·Write가 없다 |
+| 반복 절차 | `.claude/skills/orchestrate/` | 사람이 `/orchestrate`로 부를 때만 실행(`disable-model-invocation`). 절차와 양식을 한 폴더에 묶음 |
+| 강제 | `.claude/settings.json`, CI | 지침이 아니라 장치로 막는다. 비밀·원본 자료 읽기, 위험한 git·rm 명령, 커밋 검사 |
 
 ### 오케스트레이션 시작 방법
 

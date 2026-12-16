@@ -20,7 +20,8 @@ backend/         Python 3.12 백엔드: api(FastAPI) + worker(LangGraph), 같은
   tests/{domain,golden,fixtures,...}
 packages/contracts/     OpenAPI 계약, 생성된 TS 타입, 한국어 라벨 사전
 infra/                  운영 compose, Caddyfile, AWS 준비 문서
-docs/design/            설계 문서(00~09)    docs/dev/ 개발 규칙    docs/reviews/ 리뷰 기록
+docs/design/            설계 문서(00~10)    docs/work/ 작업 상태    docs/reviews/ 리뷰 기록
+.claude/                에이전트 정의(agents/), /orchestrate skill(skills/), 권한(settings.json)
 plan/                   기획 문서와 화면 캡처
 ```
 
@@ -117,7 +118,7 @@ make up          # 로컬 postgres + minio + api + worker
 
 ## 오케스트레이션
 
-Orchestrator(Opus · High) · Implementer(Sonnet · Medium) · Verifier(Sonnet · Medium) 구성이다. 절차는 `docs/dev/ORCHESTRATION.md`, 지시서 양식은 `docs/dev/TASK_BRIEF_TEMPLATE.md`, 역할 정의는 `.claude/agents/`. Implementer·Verifier는 이 파일과 맡은 폴더의 CLAUDE.md만 따르면 된다.
+Orchestrator(Opus · High) · Implementer(Sonnet · Medium) · Verifier(Sonnet · Medium) 구성이다. Orchestrator 절차와 지시서 양식은 `/orchestrate` skill(`.claude/skills/orchestrate/`), 역할 정의는 `.claude/agents/`. Orchestrator는 메인 세션(Opus · High)에서 사람이 `/orchestrate <작업ID>`로 시작한다. Implementer·Verifier는 이 파일과 맡은 폴더의 CLAUDE.md만 따르면 된다.
 
 ## 하지 말 것
 
