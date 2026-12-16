@@ -1,12 +1,25 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
+import { CLAUSES, DOCUMENTS, PROJECTS, VID_CONTRACT, projectDetail } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type LoginRequest = components["schemas"]["LoginRequest"];
 type LoginResponse = components["schemas"]["LoginResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
+type UploadRequest = components["schemas"]["UploadRequest"];
+type UploadResponse = components["schemas"]["UploadResponse"];
+type DocumentRegisterRequest = components["schemas"]["DocumentRegisterRequest"];
+type DocumentVersionOut = components["schemas"]["DocumentVersionOut"];
+type DocumentDetail = components["schemas"]["DocumentDetail"];
+type DocumentOut = components["schemas"]["DocumentOut"];
+type ProjectSummary = components["schemas"]["ProjectSummary"];
+type ClauseOut = components["schemas"]["ClauseOut"];
+type PageImageResponse = components["schemas"]["PageImageResponse"];
+type ListResponse<T> = { items: T[]; total: number };
 
 export const MOCK_API_BASE = "http://api.test";
+
+export const MOCK_S3_BASE = "http://mock-s3.local";
 
 export const MOCK_PASSWORD = "mock-pass";
 
@@ -19,6 +32,25 @@ const tokenFor = (user: UserOut) => `mock-token-${user.role}`;
 
 export function errorBody(code: string, message: string): ErrorResponse {
   return { error: { code, message } };
+}
+
+// Documents registered through the mock upload flow; each reports "running" once, then "done".
+const registered = new Map<string, { doc: DocumentDetail; reads: number }>();
+
+export function resetMockState(): void {
+  registered.clear();
+}
+
+const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
+
+function allDocuments(): DocumentDetail[] {
+  return [...DOCUMENTS, ...Array.from(registered.values(), (r) => r.doc)];
+}
+
+function findVersion(vid: string): DocumentVersionOut | undefined {
+  return allDocuments()
+    .flatMap((d) => d.versions)
+    .find((v) => v.id === vid);
 }
 
 export const handlers = [
@@ -35,6 +67,121 @@ export const handlers = [
     const user = Object.values(MOCK_USERS).find((u) => request.headers.get("Authorization") === `Bearer ${tokenFor(u)}`);
     if (!user) return HttpResponse.json(errorBody("TOKEN_EXPIRED", "token expired"), { status: 401 });
     const out: UserOut = user;
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects`, () => {
+    const items: ProjectSummary[] = [...PROJECTS];
+    const out: ListResponse<ProjectSummary> = { items, total: items.length };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid`, ({ params }) => {
+    const p = PROJECTS.find((x) => x.id === params.pid);
+    return p ? HttpResponse.json(projectDetail(p)) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/documents`, ({ params, request }) => {
+    const url = new URL(request.url);
+    const folder = url.searchParams.get("folder");
+    const q = url.searchParams.get("q")?.toLowerCase();
+    const items: DocumentOut[] = allDocuments()
+      .filter((d) => d.project_id === params.pid)
+      .filter((d) => folder === null || folder === "" || d.folder === folder)
+      .filter((d) => q === undefined || q === "" || d.title.toLowerCase().includes(q))
+      .map((d): DocumentOut => ({
+        id: d.id,
+        project_id: d.project_id,
+        role: d.role,
+        folder: d.folder,
+        title: d.title,
+        is_mock: d.is_mock,
+        source_url: d.source_url,
+        latest_version: d.latest_version,
+      }));
+    const out: ListResponse<DocumentOut> = { items, total: items.length };
+    return HttpResponse.json(out);
+  }),
+  http.post(`${MOCK_API_BASE}/v1/uploads`, async ({ request }) => {
+    const body = (await request.json()) as UploadRequest;
+    const out: UploadResponse = {
+      upload_id: "60000000-0000-4000-8000-000000000001",
+      url: `${MOCK_S3_BASE}/covlens/uploads/${encodeURIComponent(body.filename)}`,
+      headers: { "Content-Type": body.mime, "x-amz-meta-mock": "1" },
+      expires_at: "2030-01-01T00:05:00Z",
+    };
+    return HttpResponse.json(out, { status: 201 });
+  }),
+  http.put(`${MOCK_S3_BASE}/covlens/uploads/:name`, () => new HttpResponse(null, { status: 200 })),
+  http.post(`${MOCK_API_BASE}/v1/projects/:pid/documents`, async ({ params, request }) => {
+    const body = (await request.json()) as DocumentRegisterRequest;
+    if (body.title.trim() === "") {
+      return HttpResponse.json(errorBody("VALIDATION_ERROR", "title must not be empty"), { status: 422 });
+    }
+    const did = "70000000-0000-4000-8000-000000000001";
+    const version: DocumentVersionOut = {
+      id: "80000000-0000-4000-8000-000000000001",
+      document_id: did,
+      version_label: body.version_label,
+      valid_from: body.valid_from ?? null,
+      valid_to: body.valid_to ?? null,
+      language: body.language,
+      is_mock: body.is_mock,
+      redistributable: body.redistributable,
+      sha256: "1".repeat(64),
+      size: 1,
+      mime: "application/pdf",
+      ingest_status: "queued",
+      text_extractable: true,
+      note: body.note ?? null,
+      created_at: "2030-01-03T00:00:00Z",
+    };
+    const doc: DocumentDetail = {
+      id: did,
+      project_id: String(params.pid),
+      role: body.role,
+      folder: body.folder,
+      title: body.title,
+      is_mock: body.is_mock,
+      source_url: null,
+      latest_version: version,
+      versions: [version],
+      ingest_failures: [],
+    };
+    registered.set(did, { doc, reads: 0 });
+    return HttpResponse.json(version, { status: 201 });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/documents/:did`, ({ params }) => {
+    const reg = registered.get(String(params.did));
+    if (reg) {
+      reg.reads += 1;
+      const status = reg.reads < 2 ? "running" : "done";
+      const v = { ...reg.doc.versions[0]!, ingest_status: status } satisfies DocumentVersionOut;
+      const out: DocumentDetail = { ...reg.doc, latest_version: v, versions: [v] };
+      return HttpResponse.json(out);
+    }
+    const d = DOCUMENTS.find((x) => x.id === params.did);
+    return d ? HttpResponse.json(d) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/document-versions/:vid/clauses`, ({ params, request }) => {
+    if (!findVersion(String(params.vid))) return notFound();
+    const q = new URL(request.url).searchParams.get("q")?.toLowerCase();
+    const items: ClauseOut[] =
+      params.vid === VID_CONTRACT
+        ? CLAUSES.filter((c) => q === undefined || q === "" || `${c.clause_no} ${c.heading ?? ""} ${c.excerpt}`.toLowerCase().includes(q))
+        : [];
+    const out: ListResponse<ClauseOut> = { items, total: items.length };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/document-versions/:vid/pages/:n`, ({ params }) => {
+    const v = findVersion(String(params.vid));
+    if (!v) return notFound();
+    if (!v.redistributable) {
+      return HttpResponse.json(errorBody("FORBIDDEN", "page images are not available for this document"), { status: 403 });
+    }
+    const out: PageImageResponse = {
+      page: Number(params.n),
+      page_image_url: `${MOCK_S3_BASE}/covlens/pages/${String(params.n)}.png`,
+      expires_at: "2030-01-01T00:05:00Z",
+      bboxes: [[0.1, 0.2, 0.6, 0.28]],
+    };
     return HttpResponse.json(out);
   }),
 ];
