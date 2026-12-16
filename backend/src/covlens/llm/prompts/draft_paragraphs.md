@@ -5,6 +5,7 @@
 - `finding`: 대상 항목, 판정(`verdict`), 사유 코드, 원인 미확정 여부(`unexplained`), 계산 결과·기준값(`facts`: 코드가 준 값).
 - `hypotheses`: 가설과 코드가 정한 결과(`outcome`).
 - `decisions`: 검토자의 결정과 사유.
+- `prior_feedback`: 앞선 답에서 코드가 찾은 문제 목록(있을 때만). 그 문제를 고쳐 다시 쓴다. 숫자 문제는 `facts`의 값으로만 고친다.
 
 출력은 문단 목록이고, 문단은 문장 목록이다. 문장마다 `sentence`와 `evidence_ids`를 가진다.
 
