@@ -32,7 +32,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-06 | done | #42 | 평가 데이터셋(10_EVALUATION) |
 | D-01 | done | #38 | A-02, E-01 |
 | D-02 | done | #89 (CASE-1 버전 선택 xfail 해제) | D-01, C-04 |
-| D-03 | done | #91 (check_xref LLM·실제 COD 출처·재분류는 후속) | D-02, B-03, B-05~B-08, E-02 |
+| D-03 | done | #91, #103 document.ingest 처리기(check_xref LLM·실제 COD 출처·재분류는 후속) | D-02, B-03, B-05~B-08, E-02 |
 | D-04 | done | #92 (CASE-2 OUT-2025-03 골든은 D-05로) | D-03, E-03 |
 | D-05 | done | #93 (D-37) | D-04, C-05 |
 | D-06 | done | #94 (D-38) | D-05, E-04 |
@@ -50,7 +50,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-04 | done | PR #31 (801fc94) | G-02 |
 | G-05 | done | #36 | G-02 |
 | G-06 | done | #45 | G-05 |
-| G-07 | done | #48 | G-06 |
+| G-07 | done | #48, #104 누락 유형 확인·교차참조 표시 | G-06 |
 | G-08 | done | #100 | G-07 |
 | G-09 | todo | | G-08, F-06 |
 | H-01 | done | PR #20 (c6ae036) | 하루 상한 |
