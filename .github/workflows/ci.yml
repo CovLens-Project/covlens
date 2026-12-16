@@ -30,6 +30,14 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U covlens" --health-interval 5s --health-timeout 5s --health-retries 10
+      # minio/minio is no longer on Docker Hub (I-07); same image as compose.yml.
+      minio:
+        image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+          MINIO_DEFAULT_BUCKETS: covlens-test
+        ports: ["9000:9000"]
     env:
       TEST_DATABASE_URL: postgresql+psycopg://covlens:covlens@localhost:5432/covlens_test
       S3_ENDPOINT_URL: http://localhost:9000
@@ -37,13 +45,9 @@ jobs:
       AWS_SECRET_ACCESS_KEY: minioadmin
     steps:
       - uses: actions/checkout@v4
-      - name: Start MinIO
+      - name: Wait for MinIO
         working-directory: .
-        run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:latest server /data
-          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+        run: for i in $(seq 1 60); do curl -sf http://localhost:9000/minio/health/live && exit 0; sleep 2; done; exit 1
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
