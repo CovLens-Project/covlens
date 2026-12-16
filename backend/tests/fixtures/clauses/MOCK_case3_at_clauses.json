@@ -1,0 +1,9 @@
+{
+  "note": "MOCK stand-in for the AT Solar contract clauses in CASE-3; built from expected.cross_reference_finding, not from the source document",
+  "clauses": [
+    {"clause_no": "7.1(d)", "display_no": "7.1(d)", "text": "MOCK. La penalidad por retraso en la fecha COD se aplica según la cláusula 10.1(k)."},
+    {"clause_no": "10.1(k)", "display_no": "cláusula 10.1(k)", "text": "MOCK. La falta de entrega o mantenimiento de la garantía constituye incumplimiento del contrato."},
+    {"clause_no": "10.1(l)", "display_no": "cláusula 10.1(l)", "text": "MOCK. La penalidad por retraso en la fecha COD se calcula por cada día de retraso."},
+    {"clause_no": "Anexo III", "display_no": "Anexo III", "text": "MOCK. La penalidad por retraso se rige por la cláusula 10.1(l)."}
+  ]
+}

@@ -224,7 +224,7 @@ function rule(n: number, over: Partial<RuleVersionDetail>): RuleVersionDetail {
     evidence: [],
     interpretations: null,
     supersedes_id: null,
-    input_refs: {},
+    input_refs: [],
     ...over,
   };
 }

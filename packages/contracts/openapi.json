@@ -4675,9 +4675,11 @@
             "type": "string"
           },
           "input_refs": {
-            "additionalProperties": true,
+            "items": {
+              "type": "string"
+            },
             "title": "Input Refs",
-            "type": "object"
+            "type": "array"
           },
           "interpretations": {
             "anyOf": [
