@@ -23,6 +23,7 @@ class ValidationIssue(ApiModel):
     sentence_index: int | None = None
     code: str
     message: str
+    detail: str = ""  # the offending id, number, date or phrase
 
 
 class ReportValidation(ApiModel):
@@ -39,8 +40,21 @@ class ReportDraft(ApiModel):
     edited_by: UUID | None = None
 
 
+class ReportSentenceIn(ApiModel):
+    text: str
+    # Ids only: the screen need not send evidence objects back (D-42).
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class ReportSectionIn(ApiModel):
+    # An existing item key edits that finding's paragraph; anything else is a paragraph a person
+    # added.
+    key: str
+    sentences: list[ReportSentenceIn]
+
+
 class ReportDraftPutRequest(ApiModel):
-    sections: list[ReportSection]
+    sections: list[ReportSectionIn]
 
 
 class FollowUp(ApiModel):
@@ -102,3 +116,5 @@ class Publication(ApiModel):
     published_by_name: str | None = None
     previous_publication_id: UUID | None = None
     previous_version: int | None = None
+    # The publisher's note, read from the stored bundle (D-42); None for an auto publish.
+    review_comment: str | None = None

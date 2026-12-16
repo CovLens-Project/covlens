@@ -12,11 +12,12 @@ from typing import Any
 import anyio
 from sqlalchemy import func, select
 
-from covlens.db.models import AuditEvent, Publication, ReportDraft, Run
+from covlens.db.models import AuditEvent, Publication, Run
 from covlens.graph.deps import get_deps, get_sessions
-from covlens.graph.nodes.publish_gate import DraftNotPublishable, draft_issues
+from covlens.graph.nodes.publish_gate import DraftNotPublishable, current_draft, draft_issues
 from covlens.graph.publish_bundle import build_bundle, bundle_key
-from covlens.graph.state import RunState
+from covlens.graph.state import PublishRequestPayload, RunState
+from covlens.tools.follow_ups import NewFollowUp, build_snapshot, create_follow_up_rows
 
 ACTOR = "system:publish"
 CONTENT_TYPE = "application/json"
@@ -33,12 +34,19 @@ def _published_by(state: RunState) -> str:
     return str(who)
 
 
+def _publish_request(state: RunState) -> PublishRequestPayload | None:
+    raw = (state.get("review") or {}).get("publish_request")
+    return None if raw is None else PublishRequestPayload.model_validate(raw)
+
+
 async def run(state: RunState) -> dict[str, Any]:
     sessions = get_sessions()
     run_id = uuid.UUID(state["run_id"])
-    draft_id = uuid.UUID(state["draft_id"] or "")
     published_by = _published_by(state)
+    request = _publish_request(state)
     async with sessions() as session, session.begin():
+        draft = await current_draft(session, state)
+        draft_id = draft.id
         existing = await session.scalar(
             select(Publication).where(
                 Publication.run_id == run_id, Publication.report_draft_id == draft_id
@@ -49,10 +57,9 @@ async def run(state: RunState) -> dict[str, Any]:
         issues = await draft_issues(session, state)
         if issues:
             raise DraftNotPublishable(f"draft {draft_id} has {len(issues)} open problem(s)")
-        draft = await session.get(ReportDraft, draft_id)
         run_row = await session.get(Run, run_id)
-        if draft is None or run_row is None:
-            raise LookupError("draft or run not found")
+        if run_row is None:
+            raise LookupError(f"run {run_id} not found")
         newest = await session.scalar(
             select(func.max(Publication.version)).where(Publication.run_id == run_id)
         )
@@ -61,6 +68,7 @@ async def run(state: RunState) -> dict[str, Any]:
         bundle = await build_bundle(
             session, run=run_row, draft=draft, version=version, published_by=published_by,
             published_at=now,
+            review_comment=request.comment if request else None,
         )  # fmt: skip
         key = bundle_key(run_id, version)
         storage = get_deps().need_storage()
@@ -72,13 +80,33 @@ async def run(state: RunState) -> dict[str, Any]:
         )  # fmt: skip
         session.add(publication)
         await session.flush()
+        follow_ups = request.follow_ups if request is not None else []
+        if follow_ups:
+            # Same transaction as the publication, so a retry finds both or neither (D-35).
+            create_follow_up_rows(
+                session,
+                publication,
+                [
+                    NewFollowUp(title=f.item, owner=f.owner, due_date=f.due)
+                    for f in follow_ups
+                ],
+                await build_snapshot(
+                    session, run_id=run_id, input_set_id=draft.input_set_id,
+                    review_comment=request.comment if request else None,
+                ),
+            )  # fmt: skip
         session.add(
             AuditEvent(
                 run_id=run_id,
                 actor=ACTOR,
                 event="published",
                 target=str(publication.id),
-                data={"version": version, "published_by": published_by, "s3_key": key},
+                data={
+                    "version": version,
+                    "published_by": published_by,
+                    "s3_key": key,
+                    "follow_ups": len(follow_ups),
+                },
             )
         )
         publication_id = str(publication.id)

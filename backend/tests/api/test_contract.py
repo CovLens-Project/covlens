@@ -100,6 +100,9 @@ IMPLEMENTED = {
     ("GET", "/runs/{rid}/review"),
     ("POST", "/runs/{rid}/decisions"),
     ("POST", "/runs/{rid}:resume-after-supplement"),
+    ("GET", "/runs/{rid}/report-draft"),
+    ("PUT", "/runs/{rid}/report-draft"),
+    ("POST", "/runs/{rid}:publish"),
     ("GET", "/reports"),
     ("GET", "/publications/{pubid}"),
     ("GET", "/history"),
@@ -155,11 +158,11 @@ def test_bearer_required_in_openapi_except_login_and_health(client: TestClient) 
 
 
 def test_colon_paths_hit_their_own_routes(client: TestClient, auth: dict[str, str]) -> None:
-    resp = _call(client, auth, "POST", "/runs/{rid}:publish")
-    assert resp.json()["error"]["details"]["endpoint"] == "POST /runs/{rid}:publish"
     # Implemented: an unknown run answers its own 404, not the generic one for unknown paths.
     resp = _call(client, auth, "POST", "/runs/{rid}:resume-after-supplement")
     assert resp.json()["error"]["code"] == "RUN_NOT_FOUND"
+    resp = _call(client, auth, "POST", "/runs/{rid}:publish")  # operator: refused before the run
+    assert resp.status_code == 403
     # A colon suffix is never swallowed by GET /runs/{rid}.
     resp = client.get(f"/v1/runs/{RID}:publish", headers=auth)
     assert resp.status_code in (404, 405)

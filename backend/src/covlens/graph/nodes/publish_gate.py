@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from covlens.db.models import AuditEvent, ReportDraft
 from covlens.domain.draft_checks import DraftIssueOut, DraftSections
 from covlens.graph.deps import get_sessions
-from covlens.graph.draft_core import issues_of, load_basis
+from covlens.graph.draft_core import issues_of, latest_draft, load_basis
 from covlens.graph.state import ResumePayload, RunState
 
 ACTOR = "system:publish_gate"
@@ -28,11 +28,22 @@ class DraftNotPublishable(Exception):
     """The stored draft has problems that only a person can fix."""
 
 
-async def draft_issues(session: AsyncSession, state: RunState) -> list[DraftIssueOut]:
-    """Problems of the draft the run points at, recomputed from its stored sentences."""
-    draft = await session.get(ReportDraft, uuid.UUID(state["draft_id"] or ""))
-    if draft is None:
+async def current_draft(session: AsyncSession, state: RunState) -> ReportDraft:
+    """The newest version of the draft the run points at.
+
+    A person's edit through the API is a new version (F-05), so the id kept in the state is
+    only where to look: the gate and `publish` act on the newest version of that round.
+    """
+    first = await session.get(ReportDraft, uuid.UUID(state["draft_id"] or ""))
+    if first is None:
         raise LookupError(f"draft {state['draft_id']} not found")
+    newest = await latest_draft(session, first.run_id, first.input_set_id)
+    return newest or first
+
+
+async def draft_issues(session: AsyncSession, state: RunState) -> list[DraftIssueOut]:
+    """Problems of the newest draft, recomputed from its stored sentences."""
+    draft = await current_draft(session, state)
     basis = await load_basis(
         session,
         run_id=draft.run_id,
@@ -139,5 +150,8 @@ async def run(state: RunState) -> dict[str, Any]:
         issues = await _issues(state)
         if not issues:
             # `publish` reads who published; the review stage may have had another person.
-            return {"review": {**(review or {}), "published_by": str(payload.reviewer_id)}}
+            kept = {**(review or {}), "published_by": str(payload.reviewer_id)}
+            if payload.publish_request is not None:
+                kept["publish_request"] = payload.publish_request.model_dump(mode="json")
+            return {"review": kept}
         await _note_once(state, "publish_blocked", issues)

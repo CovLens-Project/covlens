@@ -37,6 +37,7 @@ NON_ENUM_SECTIONS = {
     "finding_consistency",
     "review",
     "dashboard",
+    "draft_issue",  # a Literal, checked below
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.
@@ -95,3 +96,11 @@ def test_every_api_enum_is_registered() -> None:
     assert all_enums - set(API_ENUMS.values()) == {types.JobKind}
     assert set(LABELS) - NON_ENUM_SECTIONS == set(API_ENUMS)
     assert set(LABELS) >= NON_ENUM_SECTIONS
+
+
+def test_draft_issue_labels_cover_every_problem_code() -> None:
+    from typing import get_args
+
+    from covlens.domain.draft_checks import DraftIssueCode
+
+    assert set(LABELS["draft_issue"]) == set(get_args(DraftIssueCode))

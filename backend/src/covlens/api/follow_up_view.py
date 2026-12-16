@@ -5,7 +5,6 @@ the UTC date, so the filter and the flag on each row can never disagree.
 """
 
 import datetime as dt
-from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -27,6 +26,7 @@ from covlens.db.models.records import AuditEvent
 from covlens.db.models.review import FollowUp, Publication
 from covlens.db.models.runs import Run
 from covlens.domain.types import FollowUpSource, FollowUpStatus
+from covlens.tools.follow_ups import NewFollowUp, create_follow_up_rows
 
 
 def today_utc() -> dt.date:
@@ -48,17 +48,6 @@ class FollowUpSnapshot(ApiModel):
     review_comment: str | None = None
 
 
-@dataclass(frozen=True)
-class NewFollowUp:
-    title: str
-    source: FollowUpSource = FollowUpSource.MANUAL
-    owner: str | None = None
-    due_date: dt.date | None = None
-    finding_id: UUID | None = None
-    # A hand-written or edited item no longer points at findings (screen 52).
-    linked: bool = False
-
-
 async def create_follow_ups(
     db: AsyncSession,
     publication: Publication,
@@ -66,24 +55,7 @@ async def create_follow_ups(
     snapshot: FollowUpSnapshot,
 ) -> list[FollowUp]:
     """Add one open row per item, sharing the publish-time snapshot. The caller commits."""
-    frozen = snapshot.model_dump(mode="json")
-    rows = [
-        FollowUp(
-            run_id=publication.run_id,
-            publication_id=publication.id,
-            finding_id=item.finding_id,
-            title=item.title,
-            owner=item.owner,
-            due_date=item.due_date,
-            status=FollowUpStatus.OPEN.value,
-            source=item.source.value,
-            linked=item.linked,
-            snapshot=frozen,
-            log=[],
-        )
-        for item in items
-    ]
-    db.add_all(rows)
+    rows = create_follow_up_rows(db, publication, items, snapshot.model_dump(mode="json"))
     await db.flush()
     return rows
 

@@ -114,6 +114,8 @@ class Bundle(BaseModel):
     watchlist: list[WatchlistOut]
     questions: list[QuestionOut]
     audit_summary: AuditSummary
+    # The publisher's note (D-42); None for an auto publish or when none was written.
+    review_comment: str | None = None
 
 
 def bundle_key(run_id: uuid.UUID, version: int) -> str:
@@ -128,6 +130,7 @@ async def build_bundle(
     version: int,
     published_by: str,
     published_at: dt.datetime,
+    review_comment: str | None = None,
 ) -> Bundle:
     project = await session.get(Project, run.project_id)
     if project is None:
@@ -254,6 +257,7 @@ async def build_bundle(
         report_draft_id=draft.id,
         published_by=published_by,
         published_at=published_at,
+        review_comment=review_comment,
         judgment_table=table,
         cause_report={
             "paragraphs": draft.sections.get("paragraphs", []),
