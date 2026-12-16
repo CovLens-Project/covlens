@@ -12,9 +12,16 @@ export function MockGate({ children }: { children: ReactNode }) {
     if (process.env.NEXT_PUBLIC_API_MOCKING === "enabled") {
       void import("../mocks/start-browser")
         .then((m) => m.startBrowserMocks())
-        .then(() => {
-          if (!cancelled) setReady(true);
-        });
+        .then(
+          () => {
+            if (!cancelled) setReady(true);
+          },
+          (err: unknown) => {
+            // Render anyway: a failed worker must show as failing API calls, not a blank page.
+            console.error("mock service worker failed to start", err);
+            if (!cancelled) setReady(true);
+          },
+        );
     }
     return () => {
       cancelled = true;
