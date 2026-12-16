@@ -371,6 +371,22 @@ def test_reference_forms_are_normalized_like_clause_numbers() -> None:
     ]
 
 
+def test_percentages_after_keywords_are_not_references() -> None:
+    clause = draft(
+        "Clause 1",
+        "1",
+        "MOCK. Availability of at least Condition 80% and Condition 93.4 per cent, "
+        "or Clause 95 percent, but Condition 8 and Clause 7.1 apply.",
+        "en",
+    )
+    assert [r.to_clause_no for r in find_references(clause)] == ["Condition 8", "7.1"]
+
+
+def test_percentage_ends_a_list_without_dropping_earlier_numbers() -> None:
+    clause = draft("Clause 1", "1", "MOCK. See Clause 5 and 6%.", "en")
+    assert [r.to_clause_no for r in find_references(clause)] == ["5"]
+
+
 def test_lists_yield_one_reference_per_number() -> None:
     clause = draft(
         "Clause 1",

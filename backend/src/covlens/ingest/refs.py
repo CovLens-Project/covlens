@@ -52,9 +52,13 @@ _KEYWORD_REFS = [
     r"(?P<kw>(?i:art[ií]culos?))\s*(?P<nums>" + _list_of(r"\d+", r"\d+") + ")",
     r"(?P<kw>(?i:anexos?))\s+(?P<nums>" + _list_of(_ROMAN, _ROMAN) + ")",
 ]
+# "Condition 80%" and "Condition 93.4 per cent" are quantities, not clause numbers. The
+# `\.\d` guard stops backtracking from reading "Condition 93.4%" as clause "93".
+_NOT_PERCENT = r"(?!%|\s+per\s?cent\b|\s+percent\b|\.\d)"
 # "Special Condition 4" is read by `_SC_PATTERN`, not as a plain "Condition 4".
 _REF_PATTERNS = [
-    re.compile(r"(?<![\w.])(?<!(?i:special) )" + p + r"(?![\w])") for p in _KEYWORD_REFS
+    re.compile(r"(?<![\w.])(?<!(?i:special) )" + p + r"(?![\w])" + _NOT_PERCENT)
+    for p in _KEYWORD_REFS
 ]
 # "SC4", "SC4.18(a)" and "Special Condition 4" all point into the special condition keys.
 _SC_PATTERN = re.compile(
