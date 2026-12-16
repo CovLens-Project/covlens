@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models import Clause, ClauseChunk, Document, DocumentVersion
 from covlens.domain.types import DocumentRole
-from covlens.ingest.clauses import clause_evidence_id, normalize_clause_no
+from covlens.ingest.clauses import clause_evidence_id, find_paragraph_refs, normalize_clause_no
 from covlens.search.embedder import Embedder
 
 logger = logging.getLogger("covlens.search.hybrid")
@@ -40,12 +40,15 @@ SearchMode = Literal["hybrid", "vector", "keyword"]
 
 _CLAUSE_NO_TAIL = r"\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))*"
 _CLAUSE_NO_PATTERNS = (
+    # "SC4.18(a)": a paragraph of a special condition; "Special Condition 4" is "SC4"
+    re.compile(r"\bSC\s?\d+[A-Za-z]?\.\d+(?:\([A-Za-z0-9]{1,4}\))*", re.IGNORECASE),
+    re.compile(r"\bSpecial\s+Conditions?\s+\d+[A-Za-z]?\b", re.IGNORECASE),
+    re.compile(r"\bSC\s?\d+\b", re.IGNORECASE),
     # keyword + number; the space is optional because PDFs give "cláusula10.1(k)"
     re.compile(
         rf"\b(?:clause|cl[aá]usula|condition|paragraph|art[ií]culo)\s*{_CLAUSE_NO_TAIL}",
         re.IGNORECASE,
     ),
-    re.compile(r"\bSC\s?\d+\b", re.IGNORECASE),
     re.compile(r"\bAnexo\s+[IVXLC]+\b", re.IGNORECASE),
     # bare multi-level number: "7.1(d)", "10.1"
     re.compile(r"(?<![\w.,])\d+(?:\.\d+)+(?:\([A-Za-z0-9]{1,4}\))*"),
@@ -93,10 +96,18 @@ class ClauseHit(BaseModel):
 
 def extract_clause_numbers(query: str) -> list[str]:
     """Normalized clause numbers written in the query, in order, without repeats."""
+    # "SC4 paragraph 18" is one key, SC4.18. Longer matches win over the pieces inside them.
+    spans: list[tuple[int, int]] = []
     found: list[tuple[int, str]] = []
+    for start, end, _, key in find_paragraph_refs(query):
+        spans.append((start, end))
+        found.append((start, key))
     for pattern in _CLAUSE_NO_PATTERNS:
         for m in pattern.finditer(query):
+            if any(m.start() < e and s < m.end() for s, e in spans):
+                continue
             found.append((m.start(), normalize_clause_no(m.group(0))))
+            spans.append(m.span())
     out: list[str] = []
     for _, no in sorted(found):
         if no not in out:
@@ -109,7 +120,7 @@ def extract_numbers(query: str) -> list[str]:
     rest = query
     # A bare "1.400" is both a possible clause number and a number; only unambiguous clause
     # references (keyword, SC, Anexo, or a "(x)" suffix) are removed here.
-    for pattern in (*_CLAUSE_NO_PATTERNS[:3], _BARE_WITH_SUFFIX):
+    for pattern in (*_CLAUSE_NO_PATTERNS[:-1], _BARE_WITH_SUFFIX):  # all but the bare number
         rest = pattern.sub(" ", rest)
     out: list[str] = []
     for m in _NUMBER.finditer(rest):

@@ -15,7 +15,12 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models.documents import Clause, ClauseRef
-from covlens.ingest.clauses import ClauseDraft, normalize_clause_no
+from covlens.ingest.clauses import (
+    ClauseDraft,
+    find_paragraph_refs,
+    normalize_clause_no,
+    special_condition_of,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +49,16 @@ _KEYWORD_REFS = [
     r"(?P<kw>(?i:art[ií]culos?))\s*(?P<nums>" + _list_of(r"\d+", r"\d+") + ")",
     r"(?P<kw>(?i:anexos?))\s+(?P<nums>" + _list_of(_ROMAN, _ROMAN) + ")",
 ]
-_REF_PATTERNS = [re.compile(r"(?<![\w.])" + p + r"(?![\w])") for p in _KEYWORD_REFS]
-_SC_PATTERN = re.compile(r"(?<!\w)SC\s?\d+[A-Z]?(?!\w)")
+# "Special Condition 4" is read by `_SC_PATTERN`, not as a plain "Condition 4".
+_REF_PATTERNS = [
+    re.compile(r"(?<![\w.])(?<!(?i:special) )" + p + r"(?![\w])") for p in _KEYWORD_REFS
+]
+# "SC4", "SC4.18(a)" and "Special Condition 4" all point into the special condition keys.
+_SC_PATTERN = re.compile(
+    r"(?<!\w)(?:SC\s?\d+[A-Z]?(?:\.\d+(?:\([A-Za-z]\))*)?|"
+    r"Special\s+Conditions?\s+\d+[A-Z]?)(?![\w])",
+    re.IGNORECASE,
+)
 _NUM_FINDER = re.compile(_NUM)
 _ROMAN_FINDER = re.compile(_ROMAN)
 
@@ -253,12 +266,23 @@ def find_references(clause: ClauseDraft) -> list[RawRef]:
         text = " " * len(clause.display_no) + text[len(clause.display_no) :]
 
     hits: list[tuple[int, str, str]] = []  # (start, raw, normalized)
+    # Paragraph numbers restart in every special condition: cite them as "SC4.18", and
+    # keep the generic rules from also reading the same words as "Condition 4"/"Paragraph 18".
+    paragraphs = find_paragraph_refs(text, special_condition_of(clause.clause_no))
+    taken = [(start, end) for start, end, _, _ in paragraphs]
+    hits.extend((start, raw, number) for start, _, raw, number in paragraphs)
+
+    def free(match: re.Match[str]) -> bool:
+        return not any(match.start() < end and start < match.end() for start, end in taken)
+
     for index, pattern in enumerate(_REF_PATTERNS):
         for match in pattern.finditer(text):
-            for number in _cited_numbers(index, match):
-                hits.append((match.start(), match.group(0), number))
+            if free(match):
+                for number in _cited_numbers(index, match):
+                    hits.append((match.start(), match.group(0), number))
     for match in _SC_PATTERN.finditer(text):
-        hits.append((match.start(), match.group(0), normalize_clause_no(match.group(0))))
+        if free(match):
+            hits.append((match.start(), match.group(0), normalize_clause_no(match.group(0))))
 
     refs: list[RawRef] = []
     seen: set[tuple[str, str]] = set()

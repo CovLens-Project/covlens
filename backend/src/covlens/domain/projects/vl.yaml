@@ -53,7 +53,7 @@ mock_defaults:                  # run-scoped only, never long-term memory (03 §
 clause_patterns:                # 03 §4.2; B-02 splits clauses with these
   - name: special_condition
     lang: en
-    regex: '(?i:\bSC\s?\d+[A-Z]?\b)'            # SC4
+    regex: '(?i:\bSC\s?\d+[A-Z]?\b|Special\s+Condition\s+\d+[A-Z]?(?=\s*:))'  # SC4, "Special Condition 4: Title"
   - name: paragraph
     lang: en
     regex: '(?i:\bparagraphs?\s+\d+(?:\.\d+)*)'  # paragraph 18
@@ -63,3 +63,13 @@ clause_patterns:                # 03 §4.2; B-02 splits clauses with these
   - name: condition
     lang: en
     regex: '(?i:\bCondition\s+\d+)'              # Condition 3
+  - name: condition_paragraph          # "18." on its own line, numbering restarts in each condition
+    lang: en
+    regex: '\d{1,3}\.(?=\s|$)'
+    parent: [special_condition]
+    cue: standalone
+  - name: condition_sub_item           # "(a)" on its own line under a paragraph; deeper "(a)" stays in text
+    lang: en
+    regex: '\([a-z]\)'
+    parent: [condition_paragraph]
+    cue: standalone

@@ -75,3 +75,12 @@ clause_patterns:
   - name: anexo
     lang: es
     regex: '(?i:anexo\s+[IVXL]+)'              # Anexo III
+  - name: clause_number                # "7" + title in another span, bold or large only
+    lang: es
+    regex: '\d{1,3}(?=\s|[^\W\d_]|$)'
+    cue: emphasis
+  - name: sub_item                     # "(d)" under "7.1" -> 7.1(d); deeper "(i)" stays in text
+    lang: es
+    regex: '\([a-z]\)'
+    parent: [subclause, clause_number, clausula]
+    cue: standalone

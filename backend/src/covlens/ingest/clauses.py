@@ -36,9 +36,24 @@ _PAGE_NUMBER_LINE = re.compile(
     r"^\W*(?:(?:page|p\.|pág\.?|página)\s*)?\d{1,4}(?:\s*(?:of|de|/)\s*\d{1,4})?\W*$",
     re.IGNORECASE,
 )
+# A bare number or "(a)" that is a heading must be left-aligned with its siblings; a line this
+# far right of the first one in the document is a deeper level and stays in the parent's text.
+_DEPTH_TOLERANCE_PT = 10.0
+# A line repeated this often at the same place, with this much text, is page furniture.
+_RUNNING_LINE_PAGES = 3
+_RUNNING_LINE_MIN_CHARS = 12
+# A page is a contents page when this share of its lines are number-only or dot-leader lines
+# that did not qualify as headings, and there are at least this many.
+_TOC_SHARE = 0.5
+_TOC_MIN_LINES = 4
+_TOC_HEADER = re.compile(
+    r"^(?:contents|table of contents|[ií]ndice|cl[aá]usulas)(?:\s+\d{1,3})?$", re.I
+)
 _DIGITS = re.compile(r"\d+")
 _WHITESPACE = re.compile(r"\s+")
 _NUMBER_KEYWORDS = {"clause", "clausula"}  # clause_no is the bare number for these
+_SPECIAL_CONDITION = re.compile(r"special\s+condition\s*(\d.*)$", re.I)
+_TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
 
 
 class ClauseDraft(BaseModel):
@@ -76,9 +91,13 @@ def normalize_clause_no(matched: str) -> str:
     One rule so that splitting and cross-reference linking (B-03) agree on keys:
     "Clause 7.1(d)", "cláusula10.1(k)" and a bare "7.1(d)" become the bare number
     "7.1(d)"; every other kind keeps its keyword, without accents, with its number joined
-    as written ("SC 4" -> "SC4", "Condition 3", "Articulo 5", "Anexo III").
+    as written ("SC 4" and "Special Condition 4" -> "SC4", "Condition 3", "Articulo 5",
+    "Anexo III"). A paragraph of a special condition is "SC4.18", its item "SC4.18(a)".
     """
     text = unicodedata.normalize("NFC", matched).strip()
+    special = _SPECIAL_CONDITION.match(text)
+    if special is not None:
+        text = f"SC{special.group(1)}"
     keyword_match = re.match(r"[^\W\d_]+", text)
     keyword = keyword_match.group(0) if keyword_match else ""
     number = _WHITESPACE.sub("", text[len(keyword) :])
@@ -90,10 +109,61 @@ def normalize_clause_no(matched: str) -> str:
     if not folded or folded in _NUMBER_KEYWORDS:
         return number
     if folded == "sc":
-        return f"SC{number.upper()}"
+        # "4a.18(b)": only the condition's own letter is upper case
+        head = re.match(r"\d+[A-Za-z]?", number)
+        cut = head.end() if head else 0
+        return f"SC{number[:cut].upper()}{number[cut:]}"
     if folded.startswith("paragraph"):
         return f"Paragraph {number}"
     return f"{folded.capitalize()} {number}"
+
+
+_PARA_ITEM = r"\d+(?:\([A-Za-z]\))*"
+_PARA_LIST = (
+    rf"{_PARA_ITEM}(?:\s+(?:and|or)\s+{_PARA_ITEM}|\s*,\s*(?:(?:and|or)\s+)?\d+(?:\([A-Za-z]\))+)*"
+)
+_CONDITION = r"(?:special\s+conditions?|SC)\s*(?P<cond>\d+[A-Za-z]?)"
+_PARAGRAPH_OF_CONDITION = re.compile(
+    rf"\bparagraphs?\s+(?P<nums>{_PARA_LIST})\s+(?:of|in)\s+(?:the\s+)?{_CONDITION}(?![\w.])",
+    re.IGNORECASE,
+)
+_CONDITION_PARAGRAPH = re.compile(
+    rf"(?<![\w.]){_CONDITION}\s*,?\s+paragraphs?\s+(?P<nums>{_PARA_LIST})", re.IGNORECASE
+)
+_BARE_PARAGRAPH = re.compile(rf"(?<![\w.])paragraphs?\s+(?P<nums>{_PARA_LIST})", re.IGNORECASE)
+_PARA_NUMBER = re.compile(_PARA_ITEM)
+
+
+def special_condition_of(clause_no: str) -> str | None:
+    """ "SC4" for "SC4.18(a)": the condition a paragraph key belongs to, if it has one."""
+    match = re.match(r"SC\d+[A-Z]?(?=\.|$)", clause_no)
+    return match.group(0) if match else None
+
+
+def find_paragraph_refs(text: str, scope: str | None = None) -> list[tuple[int, int, str, str]]:
+    """Paragraph citations as (start, end, raw text, clause_no), paragraphs of a condition.
+
+    "paragraph 18 of Special Condition 4" and "SC4 paragraph 18" give "SC4.18". A bare
+    "paragraph 18" belongs to `scope`, the condition the citing clause sits in; without a
+    scope it is left to the generic reference rules. The numbering restarts in every
+    condition, so a paragraph number alone never names one clause (03 §4.2).
+    """
+    found: list[tuple[int, int, str, str]] = []
+
+    def add(match: re.Match[str], condition: str) -> None:
+        if any(match.start() < e and s < match.end() for s, e, _, _ in found):
+            return
+        for number in _PARA_NUMBER.findall(match.group("nums")):
+            key = normalize_clause_no(f"SC{condition}.{number}")
+            found.append((match.start(), match.end(), match.group(0), key))
+
+    for pattern in (_PARAGRAPH_OF_CONDITION, _CONDITION_PARAGRAPH):
+        for match in pattern.finditer(text):
+            add(match, match.group("cond"))
+    if scope is not None:
+        for match in _BARE_PARAGRAPH.finditer(text):
+            add(match, scope[2:])
+    return found
 
 
 def normalize_for_hash(text: str) -> str:
@@ -130,6 +200,61 @@ class _Line:
 class _Cues:
     body_font_size: float | None
     body_left: float | None
+    # Left edge of the first-level items per relative pattern; deeper lines are not headings.
+    item_left: dict[str, float]
+
+
+@dataclass(frozen=True)
+class _Hit:
+    pattern: ClausePattern
+    matched: str
+    number: str  # normalized; for a relative pattern only its own part ("18", "(d)")
+
+
+def _classify(line: _Line, patterns: list[ClausePattern], cues: _Cues) -> _Hit | None:
+    """The pattern match that makes `line` a heading, or None. Holds the cue rules."""
+    text = line.text
+    best: tuple[ClausePattern, re.Match[str]] | None = None
+    for pattern in patterns:
+        match = pattern.compiled.match(text)
+        if match is not None and (best is None or match.end() > best[1].end()):
+            best = (pattern, match)
+    if best is None or _TOC_LINE.search(text):
+        return None
+    pattern, match = best
+    matched = match.group(0)
+
+    if line.bbox is not None and line.font_size is not None:
+        larger = (
+            cues.body_font_size is not None
+            and line.font_size > cues.body_font_size * _LARGER_FONT_RATIO
+        )
+        emphatic = bool(line.bold) or larger
+        outdented = (
+            line.first_in_block
+            and cues.body_left is not None
+            and line.bbox[0] < cues.body_left - _INDENT_TOLERANCE_PT
+        )
+        alone = text == matched
+        if pattern.cue == "emphasis":
+            ok = emphatic
+        elif pattern.cue == "standalone":
+            ok = bool(line.bold) or alone
+        else:
+            # A bare number without emphasis is a contents entry or a stray figure.
+            ok = emphatic or (outdented and not alone)
+        if not ok:
+            return None
+        left = cues.item_left.get(pattern.name)
+        if left is not None and line.bbox[0] > left + _DEPTH_TOLERANCE_PT:
+            return None
+    elif not line.first_in_block:
+        return None
+
+    number = normalize_clause_no(matched)
+    if pattern.parent:
+        number = number.rstrip(".")
+    return _Hit(pattern, matched, number)
 
 
 def is_clause_heading(
@@ -141,37 +266,16 @@ def is_clause_heading(
     1. It begins with a clause pattern match (the match is anchored at the line start,
        so "as set out in Clause 10.1(k)" never qualifies).
     2. It is not a table of contents entry (dot leaders or a trailing page number).
-    3. It looks like a heading. PDF lines (they carry geometry) need one cue: bold, a
-       font size clearly above the median line, or, for the first line of a block, a start
-       left of where body lines start. DOCX paragraphs have no cues, and a paragraph
-       always starts at its first line, so the paragraph start itself is the evidence.
+    3. It looks like a heading, as the pattern's `cue` says. PDF lines (they carry
+       geometry) need bold, a font size clearly above the median line, or, for the first
+       line of a block, a start left of where body lines start. DOCX paragraphs have no
+       cues, and a paragraph always starts at its first line, so the paragraph start itself
+       is the evidence.
+    For a relative pattern the returned number is only its own part; `split_clauses` joins
+    it to the parent clause.
     """
-    text = line.text
-    best: re.Match[str] | None = None
-    for pattern in patterns:
-        match = pattern.compiled.match(text)
-        if match is not None and (best is None or match.end() > best.end()):
-            best = match
-    if best is None or _TOC_LINE.search(text):
-        return None
-
-    if line.bbox is not None and line.font_size is not None:
-        larger = (
-            cues.body_font_size is not None
-            and line.font_size > cues.body_font_size * _LARGER_FONT_RATIO
-        )
-        outdented = (
-            line.first_in_block
-            and cues.body_left is not None
-            and line.bbox[0] < cues.body_left - _INDENT_TOLERANCE_PT
-        )
-        if not (line.bold or larger or outdented):
-            return None
-    elif not line.first_in_block:
-        return None
-
-    matched = best.group(0)
-    return matched, normalize_clause_no(matched)
+    hit = _classify(line, patterns, cues)
+    return None if hit is None else (hit.matched, hit.number)
 
 
 def _is_page_furniture(text: str) -> bool:
@@ -216,31 +320,118 @@ def _in_margin_band(bbox: tuple[float, float, float, float], height: float) -> b
     return bbox[1] < height * _MARGIN_BAND or bbox[3] > height * (1 - _MARGIN_BAND)
 
 
-def _body_lines(extraction: TextExtraction) -> list[_Line]:
+def _running_lines(pages: list[PageText]) -> set[tuple[str, int]]:
+    """(digit-masked text, line top) of lines that repeat at the same place on several pages.
+
+    Running headers ("ANEXO III (…)" on every annex page) are not always inside the margin
+    band, and as headings they would repeat a clause number dozens of times.
+    """
+    seen: dict[tuple[str, int], set[int]] = {}
+    for page in pages:
+        for block in page.blocks:
+            for tl in block.lines:
+                text = unicodedata.normalize("NFC", tl.text).strip()
+                if len(text) >= _RUNNING_LINE_MIN_CHARS:
+                    key = (_DIGITS.sub("#", text), round(tl.bbox[1]))
+                    seen.setdefault(key, set()).add(page.number)
+    return {key for key, numbers in seen.items() if len(numbers) >= _RUNNING_LINE_PAGES}
+
+
+def _is_toc_page(
+    lines: list[_Line], patterns: list[ClausePattern], cues: _Cues, has_header: bool
+) -> bool:
+    """A contents page: its lines are mostly numbers alone or dot-leader entries."""
+    if not lines:
+        return False
+    entries = 0
+    for line in lines:
+        starts = any(p.compiled.match(line.text) for p in patterns)
+        leader = starts and _TOC_LINE.search(line.text) is not None
+        bare = starts and _classify(line, patterns, cues) is None
+        if leader or (bare and any(p.compiled.fullmatch(line.text) for p in patterns)):
+            entries += 1
+    if has_header:
+        return entries >= 2
+    return entries >= _TOC_MIN_LINES and entries / len(lines) >= _TOC_SHARE
+
+
+def _body_lines(extraction: TextExtraction) -> list[tuple[int, _Line]]:
     furniture = _furniture_signatures(extraction.pages) if extraction.paginated else set()
-    kept: list[_Line] = []
+    running = _running_lines(extraction.pages) if extraction.paginated else set()
+    kept: list[tuple[int, _Line]] = []
     for page in extraction.pages:
         for line, _ in _page_lines(page):
-            in_band = (
-                line.bbox is not None
-                and page.height is not None
-                and _in_margin_band(line.bbox, page.height)
-            )
-            if in_band and (
-                _is_page_furniture(line.text) or _DIGITS.sub("#", line.text) in furniture
-            ):
-                continue
-            kept.append(line)
+            if line.bbox is not None:
+                masked = _DIGITS.sub("#", line.text)
+                if (masked, round(line.bbox[1])) in running:
+                    continue
+                if (
+                    page.height is not None
+                    and _in_margin_band(line.bbox, page.height)
+                    and (_is_page_furniture(line.text) or masked in furniture)
+                ):
+                    continue
+            kept.append((page.number, line))
     return kept
 
 
-def _cues(lines: list[_Line]) -> _Cues:
+def _cues(lines: list[_Line], item_left: dict[str, float] | None = None) -> _Cues:
     sizes = [ln.font_size for ln in lines if ln.font_size is not None]
     lefts = [ln.bbox[0] for ln in lines if ln.bbox is not None]
     return _Cues(
         statistics.median(sizes) if sizes else None,
         statistics.median(lefts) if lefts else None,
+        item_left or {},
     )
+
+
+def _without_contents_pages(
+    lines: list[tuple[int, _Line]], patterns: list[ClausePattern], paginated: bool
+) -> list[_Line]:
+    if not paginated:
+        return [ln for _, ln in lines]
+    cues = _cues([ln for _, ln in lines])
+    by_page: dict[int, list[_Line]] = {}
+    for number, line in lines:
+        by_page.setdefault(number, []).append(line)
+    skipped = {
+        number
+        for number, page_lines in by_page.items()
+        if _is_toc_page(
+            page_lines, patterns, cues, any(_TOC_HEADER.match(ln.text) for ln in page_lines)
+        )
+    }
+    if skipped:
+        logger.info("skipped contents pages %s", sorted(skipped))
+    return [ln for number, ln in lines if number not in skipped]
+
+
+def _first_level_left(
+    lines: list[_Line], patterns: list[ClausePattern], cues: _Cues
+) -> dict[str, float]:
+    """Leftmost start of each relative pattern's headings: the document's first level."""
+    left: dict[str, float] = {}
+    for line in lines:
+        hit = _classify(line, patterns, cues)
+        if hit is not None and hit.pattern.parent and line.bbox is not None:
+            name = hit.pattern.name
+            left[name] = min(left.get(name, line.bbox[0]), line.bbox[0])
+    return left
+
+
+def _descendants(patterns: list[ClausePattern]) -> dict[str, set[str]]:
+    """For each pattern, the relative patterns that hang below it, directly or not."""
+    below: dict[str, set[str]] = {p.name: set() for p in patterns}
+    changed = True
+    while changed:
+        changed = False
+        for p in patterns:
+            for parent in p.parent:
+                add = {p.name} | below[p.name]
+                if not add <= below[parent]:
+                    below[parent] |= add
+                    changed = True
+    return below
 
 
 def _union(boxes: list[tuple[float, float, float, float]]) -> tuple[float, float, float, float]:
@@ -264,17 +455,26 @@ def split_clauses(
     follow it, so a scanned page inside or after a clause flags `needs_source_check`.
     """
     lang_patterns = [p for p in patterns if p.lang == language]
-    lines = _body_lines(extraction)
-    cues = _cues(lines)
     paginated = extraction.paginated
+    lines = _without_contents_pages(_body_lines(extraction), lang_patterns, paginated)
+    cues = _cues(lines)
+    cues = _cues(lines, _first_level_left(lines, lang_patterns, cues))
+    below = _descendants(lang_patterns)
     unreadable = {p.number for p in extraction.pages if not p.text_extractable}
     last_page = max((p.number for p in extraction.pages), default=0)
 
+    # Latest heading per pattern: (sequence, clause number). A relative number hangs below
+    # the newest of its parents; a new heading cuts off whatever hung below its own kind.
+    anchors: dict[str, tuple[int, str]] = {}
     groups: list[tuple[str, str, list[_Line]]] = []
     for line in lines:
-        found = is_clause_heading(line, lang_patterns, cues)
-        if found is not None:
-            groups.append((found[0], found[1], [line]))
+        hit = _classify(line, lang_patterns, cues)
+        clause_no = None if hit is None else _absolute_no(hit, anchors)
+        if hit is not None and clause_no is not None:
+            groups.append((hit.matched, clause_no, [line]))
+            for name in below[hit.pattern.name]:
+                anchors.pop(name, None)
+            anchors[hit.pattern.name] = (len(groups), clause_no)
         elif groups:
             groups[-1][2].append(line)
 
@@ -315,6 +515,16 @@ def split_clauses(
             )
         )
     return drafts
+
+
+def _absolute_no(hit: _Hit, anchors: dict[str, tuple[int, str]]) -> str | None:
+    if not hit.pattern.parent:
+        return hit.number
+    parents = [anchors[name] for name in hit.pattern.parent if name in anchors]
+    if not parents:
+        return None  # a "(a)" before any clause it could belong to is plain text
+    base = _TRAILING_SUB_ITEMS.sub("", max(parents)[1])
+    return base + hit.number if hit.number.startswith("(") else f"{base}.{hit.number}"
 
 
 def _join(group: list[_Line]) -> str:
