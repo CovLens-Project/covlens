@@ -124,6 +124,16 @@ describe("checklist", () => {
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
   });
 
+  it("keeps the buttons off and offers a retry while the finding detail cannot be loaded", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json(errorBody("INTERNAL", "x"), { status: 500 })));
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const card = await screen.findByRole("article", { name: "가용률" });
+    expect((await within(card).findByRole("alert")).textContent).toContain(L.review.detail_error);
+    expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(card).getByRole("button", { name: L.review.disagree }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByRole("button", { name: L.review.detail_retry })).toBeTruthy();
+  });
+
   it("shows the server message when the run changed under the reviewer (409)", async () => {
     server.use(http.put(`${MOCK_API_BASE}/v1/runs/:rid/checklist/:fid`, () => HttpResponse.json(errorBody("RUN_NOT_WAITING_REVIEW", "x"), { status: 409 })));
     render(wrap(<ChecklistScreen rid={RID_R2} />));

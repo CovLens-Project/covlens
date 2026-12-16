@@ -134,7 +134,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
   return steps;
 }
 
-function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: string; item: ChecklistItem; f: FindingDetail | undefined; canReview: boolean; editable: boolean; onNext: () => void; hasLeft: boolean }) {
+function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasLeft }: { rid: string; item: ChecklistItem; f: FindingDetail | undefined; failed: boolean; onRetry: () => void; canReview: boolean; editable: boolean; onNext: () => void; hasLeft: boolean }) {
   const qc = useQueryClient();
   const [note, setNote] = useState("");
   const [disagreeing, setDisagreeing] = useState(false);
@@ -153,7 +153,8 @@ function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: str
     },
   });
   const memoEmpty = note.trim() === "";
-  const disabled = !canReview || !editable || save.isPending;
+  // Marks and evidence come with the detail; nothing can be confirmed before they are on screen.
+  const disabled = !canReview || !editable || save.isPending || f === undefined;
   const done = item.status !== "unchecked";
   const verdict = f?.verdict;
   const reasons = f?.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ") ?? "";
@@ -161,11 +162,7 @@ function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: str
   return (
     <article className={styles.qitem} data-item={item.item_key} data-status={item.status} aria-label={item.title}>
       <div className={styles.qch}>
-        {verdict ? (
-          <span className={styles.qpill} data-tone={verdict}>
-            {labelFor("verdict", verdict)}
-          </span>
-        ) : null}
+        {verdict ? <Badge verdict={verdict} /> : null}
         {f?.consistency ? <span className={styles.qrefs}>{consistencyLabel(f.consistency.result)}</span> : null}
         {f ? <FlagBadges flags={f.flags} /> : null}
       </div>
@@ -177,7 +174,7 @@ function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: str
               <b>{t("result_title")}</b>
               <div className={styles.qvb}>
                 <i aria-hidden="true">{MARK[f.verdict]}</i>
-                {labelFor("verdict", f.verdict)}
+                <Badge verdict={f.verdict} onDark />
               </div>
               <dl>
                 <div>
@@ -206,6 +203,11 @@ function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: str
           <h4 className={styles.qevt}>{t("basis_title")}</h4>
           <Basis steps={basisOf(f)} />
         </>
+      ) : failed ? (
+        <p role="alert" className={runStyles.error}>
+          {t("detail_error")}{" "}
+          <Button onClick={onRetry}>{t("detail_retry")}</Button>
+        </p>
       ) : (
         <p role="status">{t("loading")}</p>
       )}
@@ -331,6 +333,8 @@ export function ChecklistScreen({ rid }: { rid: string }) {
               rid={rid}
               item={current}
               f={detail.data}
+              failed={detail.isError}
+              onRetry={() => void detail.refetch()}
               canReview={canReview}
               editable={editable}
               hasLeft={left.some((i) => i.finding_id !== current.finding_id)}

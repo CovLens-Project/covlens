@@ -22,3 +22,4 @@
 .dot { padding: 0; background: transparent; box-shadow: none; gap: 7px; font-weight: 700; }
 .dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .dot.muted { font-weight: 600; }
+.onDark { padding: 0; background: transparent; color: inherit; font-size: inherit; font-weight: inherit; }
