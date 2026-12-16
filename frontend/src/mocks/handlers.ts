@@ -23,9 +23,11 @@ type RunRequest = components["schemas"]["RunRequest"];
 type FindingRow = components["schemas"]["FindingRow"];
 type ListResponse<T> = { items: T[]; total: number };
 
-export const MOCK_API_BASE = "http://api.test";
+// https: Chrome blocks http requests from the https Vercel page as mixed content before the
+// service worker can answer them.
+export const MOCK_API_BASE = "https://api.test";
 
-export const MOCK_S3_BASE = "http://mock-s3.local";
+export const MOCK_S3_BASE = "https://mock-s3.local";
 
 export const MOCK_PASSWORD = "mock-pass";
 

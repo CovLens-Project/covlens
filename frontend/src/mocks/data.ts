@@ -8,7 +8,7 @@ type ClauseOut = components["schemas"]["ClauseOut"];
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
 type MappingOut = components["schemas"]["MappingOut"];
 
-const MOCK_S3_URL = "http://mock-s3.local";
+const MOCK_S3_URL = "https://mock-s3.local";
 
 // Invented names and sentences only: nothing here comes from real contracts (CLAUDE.md rule 2).
 export const PID_VL = "10000000-0000-4000-8000-0000000000a1";
