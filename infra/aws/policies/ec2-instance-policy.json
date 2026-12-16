@@ -5,7 +5,10 @@
       "Sid": "ReadOwnSecrets",
       "Effect": "Allow",
       "Action": ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
-      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/__SSM_PATH__/*"
+      "Resource": [
+        "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/__SSM_PATH__",
+        "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:parameter/__SSM_PATH__/*"
+      ]
     },
     {
       "Sid": "BucketList",

@@ -23,14 +23,20 @@ else
     --query 'Subnets[0].SubnetId')"
   userdata="$(sed "s|__COMPOSE_VERSION__|${COMPOSE_VERSION}|g" "$HERE/ec2-userdata.tpl.sh")"
   [[ "$DRY_RUN" == 1 ]] || sleep 10 # a new instance profile takes a few seconds to become usable
-  aws_do ec2 run-instances --image-id "$ami" --instance-type "$EC2_INSTANCE_TYPE" \
-    --subnet-id "$subnet" --security-group-ids "$EC2_SG" \
-    --iam-instance-profile "Name=$PROFILE" \
-    --metadata-options HttpTokens=required,HttpEndpoint=enabled \
-    --block-device-mappings "DeviceName=/dev/xvda,Ebs={VolumeSize=${EC2_ROOT_VOLUME_GB},VolumeType=gp3,Encrypted=true}" \
-    --user-data "$userdata" \
-    --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]"
-  id="$(instance_id)"
+  # shellcheck disable=SC2054 # commas belong to AWS CLI shorthand values, not array separators
+  run_args=(ec2 run-instances --image-id "$ami" --instance-type "$EC2_INSTANCE_TYPE"
+    --subnet-id "$subnet" --security-group-ids "$EC2_SG"
+    --iam-instance-profile "Name=$PROFILE"
+    --metadata-options HttpTokens=required,HttpEndpoint=enabled
+    --block-device-mappings "DeviceName=/dev/xvda,Ebs={VolumeSize=${EC2_ROOT_VOLUME_GB},VolumeType=gp3,Encrypted=true}"
+    --user-data "$userdata"
+    --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]")
+  if [[ "$DRY_RUN" == 1 ]]; then
+    aws_do "${run_args[@]}"
+  else
+    # Take the ID from the create call: describe-instances may not list a new instance yet.
+    id="$(aws_get "" "${run_args[@]}" --query 'Instances[0].InstanceId')"
+  fi
 fi
 [[ "$DRY_RUN" == 1 ]] && id=i-DRYRUN
 aws_do ec2 wait instance-running --instance-ids "$id"
