@@ -11,6 +11,7 @@ import re
 import statistics
 import unicodedata
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -42,10 +43,15 @@ _DEPTH_TOLERANCE_PT = 10.0
 # A line repeated this often at the same place, with this much text, is page furniture.
 _RUNNING_LINE_PAGES = 3
 _RUNNING_LINE_MIN_CHARS = 12
-# A page is a contents page when this share of its lines are number-only or dot-leader lines
-# that did not qualify as headings, and there are at least this many.
+# Without a contents header ("CLÁUSULAS", "CONTENTS"), a page is a contents page only when
+# this share of its lines, and at least this many, are number lines that fit a clause pattern:
+# dotted numbers ("7.1"), "Special Condition N", or dot-leader entries. In the model contract
+# the contents pages are runs of dotted numbers alone on a line, 20+ per page; a body page
+# has a handful of those at most. A bare integer is never counted: table cells are integers,
+# and a body page full of figures must not vanish as a contents page.
 _TOC_SHARE = 0.5
 _TOC_MIN_LINES = 4
+_INTEGER_ONLY = re.compile(r"\W*\d+\W*$")
 _TOC_HEADER = re.compile(
     r"^(?:contents|table of contents|[ií]ndice|cl[aá]usulas)(?:\s+\d{1,3})?$", re.I
 )
@@ -324,7 +330,8 @@ def _running_lines(pages: list[PageText]) -> set[tuple[str, int]]:
     """(digit-masked text, line top) of lines that repeat at the same place on several pages.
 
     Running headers ("ANEXO III (…)" on every annex page) are not always inside the margin
-    band, and as headings they would repeat a clause number dozens of times.
+    band, and as headings they would repeat a clause number dozens of times. `_body_lines`
+    keeps the first occurrence of those that fit a clause pattern: it is the real title.
     """
     seen: dict[tuple[str, int], set[int]] = {}
     for page in pages:
@@ -348,23 +355,35 @@ def _is_toc_page(
         starts = any(p.compiled.match(line.text) for p in patterns)
         leader = starts and _TOC_LINE.search(line.text) is not None
         bare = starts and _classify(line, patterns, cues) is None
-        if leader or (bare and any(p.compiled.fullmatch(line.text) for p in patterns)):
+        bare_number = (
+            bare
+            and any(p.compiled.fullmatch(line.text) for p in patterns)
+            and (has_header or _INTEGER_ONLY.match(line.text) is None)
+        )
+        if leader or bare_number:
             entries += 1
     if has_header:
         return entries >= 2
     return entries >= _TOC_MIN_LINES and entries / len(lines) >= _TOC_SHARE
 
 
-def _body_lines(extraction: TextExtraction) -> list[tuple[int, _Line]]:
+def _body_lines(
+    extraction: TextExtraction, patterns: list[ClausePattern]
+) -> list[tuple[int, _Line]]:
     furniture = _furniture_signatures(extraction.pages) if extraction.paginated else set()
     running = _running_lines(extraction.pages) if extraction.paginated else set()
     kept: list[tuple[int, _Line]] = []
+    titles_kept: set[tuple[str, int]] = set()
     for page in extraction.pages:
         for line, _ in _page_lines(page):
             if line.bbox is not None:
                 masked = _DIGITS.sub("#", line.text)
-                if (masked, round(line.bbox[1])) in running:
-                    continue
+                key = (masked, round(line.bbox[1]))
+                if key in running:
+                    is_title = any(p.compiled.match(line.text) for p in patterns)
+                    if not is_title or key in titles_kept:
+                        continue
+                    titles_kept.add(key)
                 if (
                     page.height is not None
                     and _in_margin_band(line.bbox, page.height)
@@ -394,29 +413,36 @@ def _without_contents_pages(
     by_page: dict[int, list[_Line]] = {}
     for number, line in lines:
         by_page.setdefault(number, []).append(line)
-    skipped = {
-        number
-        for number, page_lines in by_page.items()
-        if _is_toc_page(
-            page_lines, patterns, cues, any(_TOC_HEADER.match(ln.text) for ln in page_lines)
-        )
-    }
-    if skipped:
-        logger.info("skipped contents pages %s", sorted(skipped))
+    skipped: set[int] = set()
+    for number, page_lines in by_page.items():
+        has_header = any(_TOC_HEADER.match(ln.text) for ln in page_lines)
+        if _is_toc_page(page_lines, patterns, cues, has_header):
+            skipped.add(number)
+            logger.info(
+                "skipped page %d as contents page (%s)",
+                number,
+                "contents header" if has_header else "mostly clause-number lines",
+            )
     return [ln for number, ln in lines if number not in skipped]
 
 
 def _first_level_left(
     lines: list[_Line], patterns: list[ClausePattern], cues: _Cues
 ) -> dict[str, float]:
-    """Leftmost start of each relative pattern's headings: the document's first level."""
-    left: dict[str, float] = {}
+    """Most common start of each relative pattern's headings: the document's first level.
+
+    The mode, not the minimum: one misaligned line must not push every real item to the right
+    of the first level and out of the headings.
+    """
+    xs: dict[str, Counter[int]] = {}
     for line in lines:
         hit = _classify(line, patterns, cues)
         if hit is not None and hit.pattern.parent and line.bbox is not None:
-            name = hit.pattern.name
-            left[name] = min(left.get(name, line.bbox[0]), line.bbox[0])
-    return left
+            xs.setdefault(hit.pattern.name, Counter())[round(line.bbox[0])] += 1
+    # Ties go to the leftmost position.
+    return {
+        name: float(min(counter, key=lambda x: (-counter[x], x))) for name, counter in xs.items()
+    }
 
 
 def _descendants(patterns: list[ClausePattern]) -> dict[str, set[str]]:
@@ -456,7 +482,9 @@ def split_clauses(
     """
     lang_patterns = [p for p in patterns if p.lang == language]
     paginated = extraction.paginated
-    lines = _without_contents_pages(_body_lines(extraction), lang_patterns, paginated)
+    lines = _without_contents_pages(
+        _body_lines(extraction, lang_patterns), lang_patterns, paginated
+    )
     cues = _cues(lines)
     cues = _cues(lines, _first_level_left(lines, lang_patterns, cues))
     below = _descendants(lang_patterns)

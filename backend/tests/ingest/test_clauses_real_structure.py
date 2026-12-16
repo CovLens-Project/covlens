@@ -200,6 +200,7 @@ def test_at_numeric_article_headings_sections_and_items() -> None:
         "10.1(k)",
         "10.1(l)",
         "10.1(m)",
+        "Anexo III",  # kept once from the repeated annex header
     ]
 
 
@@ -211,9 +212,12 @@ def test_at_contents_page_and_running_headers_make_no_clauses_or_duplicates() ->
     joined = "\n".join(d.text for d in drafts)
     assert "Modelo de Contrato" not in joined and "Versión del" not in joined
     assert "Página" not in joined
-    assert not any(d.clause_no.startswith("Anexo") for d in drafts)
-    # running header of the annex pages is not text of the last clause either
+    # The annex title repeats on every annex page; only its first occurrence is a title. The
+    # earlier "no Anexo clause" expectation dropped the real annex heading (Verifier finding).
+    assert [d.clause_no for d in drafts if d.clause_no.startswith("Anexo")] == ["Anexo III"]
     assert "Mecanismo de Pagos" not in by_no["10.1(m)"].text
+    assert "\n".join(d.text for d in drafts).count("Mecanismo de Pagos") == 1
+    assert "Mecanismo de Pagos" in by_no["Anexo III"].text
 
 
 def test_at_deeper_item_stays_in_parent_item_text() -> None:
@@ -221,6 +225,63 @@ def test_at_deeper_item_stays_in_parent_item_text() -> None:
     assert "un caso mock más profundo" in by_no["7.1(b)"].text
     assert "7.1(i)" not in by_no
     assert by_no["10.1(m)"].text.startswith("(m) la última regla mock")
+
+
+def test_body_page_full_of_integer_table_cells_is_not_a_contents_page(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    table: list[Item] = [
+        (53, 90, "7", "tibo", 14),
+        (82, 90, "OPERACIÓN COMERCIAL MOCK", "tibo", 14),
+        (53, 120, "7.1", "tibo", 12),
+        (82, 120, "Tabla mock", "tibo", 12),
+    ]
+    for row in range(12):
+        table.append((53, 150 + row * 14, str(10 + row * 7), "tiro", 11))
+    table.append((53, 300, "Fin de la tabla mock.", "tiro", 12))
+    cover: list[Item] = [(53, 200, "MOCK Contrato de ejemplo", "tibo", 20)]
+    with caplog.at_level("INFO", logger="covlens.ingest.clauses"):
+        drafts = _split(_pdf([cover, table], 612, 792), ES, "es")
+    by_no = _by_no(drafts)
+    assert list(by_no) == ["7", "7.1"]
+    assert "Fin de la tabla mock." in by_no["7.1"].text
+    assert "17" in by_no["7.1"].text.split()
+    assert "contents page" not in caplog.text
+
+
+def test_skipped_contents_page_is_logged_with_page_and_reason(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level("INFO", logger="covlens.ingest.clauses"):
+        _split(at_mock_pdf(), ES, "es")
+    assert "skipped page 2 as contents page" in caplog.text
+
+
+def test_one_misaligned_item_does_not_hide_the_other_items() -> None:
+    pages: list[list[Item]] = [
+        [
+            (72, 80, "Special Condition 4: Mock Availability Incentive", "tibo", 12),
+            (72, 120, "18.", "tiro", 12),
+            (72, 150, "Mock availability is the hourly figure, where:", "tiro", 12),
+            (100, 190, "(a)", "tiro", 12),
+            (100, 210, "the first mock item;", "tiro", 12),
+            (100, 250, "(b)", "tiro", 12),
+            (100, 270, "the second mock item;", "tiro", 12),
+            (80, 310, "(c)", "tiro", 12),
+            (80, 330, "a stray, slightly left mock item;", "tiro", 12),
+            (100, 370, "(d)", "tiro", 12),
+            (100, 390, "the fourth mock item.", "tiro", 12),
+        ]
+    ]
+    drafts = _split(_pdf(pages, 595, 842), EN, "en")
+    assert [d.clause_no for d in drafts] == [
+        "SC4",
+        "SC4.18",
+        "SC4.18(a)",
+        "SC4.18(b)",
+        "SC4.18(c)",
+        "SC4.18(d)",
+    ]
 
 
 # --- keys shared with references and search -----------------------------------------------
