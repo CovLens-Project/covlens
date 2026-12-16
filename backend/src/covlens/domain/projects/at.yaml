@@ -54,7 +54,7 @@ clause_patterns:
     regex: '(?i:cl[aá]usula\s*\d+(?:\.\d+)*(?:\([a-z]\))?)'  # cláusula 10.1(k), cláusula10.1(k)
   - name: subclause
     lang: es
-    regex: '\b\d+\.\d+(?:\([a-z]\))?'          # 7.1(d)
+    regex: '\b\d+(?:\.\d+)+(?:\([a-z]\))?'   # 7.1(d), 1.1.1, 1.1.1(a)
   - name: articulo
     lang: es
     regex: '(?i:art[ií]culo\s+\d+)'            # Artículo 5

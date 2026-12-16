@@ -60,3 +60,33 @@ def test_outline_profile_works_for_at() -> None:
     paragraphs = ["Portada MOCK", "2.15 texto simulado", "1.1.2 otro texto", "(a) uno", "(b) dos"]
     drafts = split_docx(paragraphs, AT.patterns_for(DocumentRole.REFERENCE), "es")
     assert [d.clause_no for d in drafts] == ["2.15", "1.1.2", "1.1.2(a)", "1.1.2(b)"]
+
+
+def test_at_multilevel_number_stays_whole_and_items_have_unique_keys() -> None:
+    paragraphs = [
+        "1.1.1 Primero",
+        "(a) uno",
+        "(b) dos",
+        "1.1.2 Segundo",
+        "(a) uno",
+        "(b) dos",
+        "7.1(d) Retraso",
+        "10.1(k) Penalidad",
+        "Anexo III",
+        "III.1 Seccion",
+    ]
+    drafts = split_docx(paragraphs, AT.clause_patterns, "es")
+    keys = [d.clause_no for d in drafts]
+    assert keys == [
+        "1.1.1",
+        "1.1.1(a)",
+        "1.1.1(b)",
+        "1.1.2",
+        "1.1.2(a)",
+        "1.1.2(b)",
+        "7.1(d)",
+        "10.1(k)",
+        "Anexo III",
+        "Anexo III.1",
+    ]
+    assert len(set(keys)) == len(keys)
