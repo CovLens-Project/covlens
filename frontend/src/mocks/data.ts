@@ -18,9 +18,7 @@ export const PID_EMPTY = "10000000-0000-4000-8000-0000000000a3";
 const RUN = {
   id: "20000000-0000-4000-8000-000000000001",
   run_no: "RUN-2030Q3",
-  mode: "mock",
   status: "waiting_review",
-  is_mock: true,
   period_start: "2030-07-01",
   period_end: "2030-09-30",
   updated_at: "2030-10-01T09:00:00Z",
@@ -226,7 +224,7 @@ export const RULES: RuleVersionDetail[] = [
   rule(1, {
     status: "reused",
     quote: "Mock clause A. Minimum availability for the sample quarter is 87%.",
-    approvals: [{ approved_by: USER_REVIEWER, scope: "long_term", approved_at: "2030-06-01T09:00:00Z", run_id: null, revoked_reason: null }],
+    approvals: [{ approved_by: USER_REVIEWER, approved_at: "2030-06-01T09:00:00Z", run_id: null, revoked_reason: null }],
     evidence: [
       {
         kind: "clause",
@@ -291,7 +289,7 @@ export const RULES: RuleVersionDetail[] = [
     comparator: "==",
     threshold: { value: "2030-05-16" },
     formula_id: null,
-    approvals: [{ approved_by: USER_OPERATOR, scope: "run", approved_at: "2030-10-02T09:00:00Z", run_id: RUN.id, revoked_reason: null }],
+    approvals: [{ approved_by: USER_OPERATOR, approved_at: "2030-10-02T09:00:00Z", run_id: RUN.id, revoked_reason: null }],
   }),
   rule(5, {
     status: "human_revised",
@@ -302,7 +300,7 @@ export const RULES: RuleVersionDetail[] = [
     threshold: { value: 10, unit: "일" },
     formula_id: "report_days_v1",
     deductions: [{ name: "공휴일", days: 2 }],
-    approvals: [{ approved_by: USER_REVIEWER, scope: "long_term", approved_at: "2030-07-01T09:00:00Z", run_id: null, revoked_reason: "사유: 기준일 재확인" }],
+    approvals: [{ approved_by: USER_REVIEWER, approved_at: "2030-07-01T09:00:00Z", run_id: null, revoked_reason: "사유: 기준일 재확인" }],
   }),
 ];
 

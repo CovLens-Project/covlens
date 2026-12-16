@@ -39,7 +39,6 @@ NON_ENUM_SECTIONS = {
 API_ENUMS: dict[str, type[StrEnum]] = {
     "verdict": types.Verdict,
     "flag": types.Flag,
-    "run_mode": types.RunMode,
     "run_status": types.RunStatus,
     "step_status": types.StepStatus,
     "rule_status": types.RuleStatus,

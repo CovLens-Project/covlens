@@ -68,9 +68,6 @@ class ClauseFilter(BaseModel):
     reference_date: dt.date | None = None
     languages: list[str] | None = None
     document_roles: list[DocumentRole] | None = None
-    # False by default: public runs must not pick mock versions (03 §4.1), so forgetting the
-    # flag fails safe. Mock-mode callers pass True explicitly.
-    include_mock: bool = False
 
 
 class SearchBranchRanks(BaseModel):
@@ -153,8 +150,6 @@ def _restrict(stmt: Select[Any], f: ClauseFilter) -> Select[Any]:
         stmt = stmt.where(DocumentVersion.language.in_(f.languages))
     if f.document_roles is not None:
         stmt = stmt.where(Document.role.in_([r.value for r in f.document_roles]))
-    if not f.include_mock:
-        stmt = stmt.where(DocumentVersion.is_mock.is_(False))
     return stmt
 
 

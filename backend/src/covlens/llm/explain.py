@@ -45,7 +45,6 @@ MAX_TEXT_CHARS = 300
 FORBIDDEN_PHRASES_PATH = (
     Path(__file__).resolve().parents[1] / "domain" / "forbidden_phrases.ko.yaml"
 )
-MOCK_MARK = "모의"
 
 
 def _dump(data: object) -> str:
@@ -73,7 +72,6 @@ class FindingSummary(BaseModel):
     item_key: str
     verdict: str  # English code; the prompt never asks the model to change it
     reason_codes: list[str] = []
-    is_mock: bool = False
     # Calc results and reference values, as the code formatted them.
     facts: list[Fact] = []
     unexplained: bool = False
@@ -121,7 +119,6 @@ def _finding(finding: FindingSummary) -> dict[str, object]:
         "item_key": finding.item_key,
         "verdict": finding.verdict,
         "reason_codes": finding.reason_codes,
-        "is_mock": finding.is_mock,
         "unexplained": finding.unexplained,
         "facts": [
             {
@@ -302,7 +299,6 @@ DraftIssueKind = Literal[
     "number_mismatch",
     "date_mismatch",
     "forbidden_phrase",
-    "mock_marker_missing",
 ]
 
 
@@ -311,7 +307,6 @@ class DraftIssue(BaseModel):
 
     kind: DraftIssueKind
     paragraph: int
-    # None for a problem of the whole paragraph (mock marker).
     sentence: int | None = None
     detail: str = ""  # the offending id, number, date or phrase
 
@@ -367,14 +362,12 @@ def validate_draft(
     run_evidence_ids: Collection[str],
     allowed_numbers: Collection[Decimal | date],
     forbidden_phrases: Iterable[str],
-    is_mock: bool,
 ) -> list[DraftIssue]:
     """The four checks of 03 §4.8. An empty list means the draft passed.
 
     `allowed_numbers` holds the calc results and rule reference values (Decimal) and dates
     (date) the code produced. A number matches when it equals the allowed value rounded to the
-    digits written in the sentence. The mock marker is checked per paragraph, as the design
-    says "문단·표에" (a table is the publisher's, not this check's).
+    digits written in the sentence.
     """
     known = set(run_evidence_ids)
     numbers = [v for v in allowed_numbers if isinstance(v, Decimal)]
@@ -413,6 +406,4 @@ def validate_draft(
                 for phrase, key in phrases
                 if key and key in squashed
             ]
-        if is_mock and not any(MOCK_MARK in item.sentence for item in paragraph):
-            issues.append(DraftIssue(kind="mock_marker_missing", paragraph=p))
     return issues

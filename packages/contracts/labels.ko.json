@@ -9,7 +9,6 @@
     "human_check": "사람 확인",
     "pending_approval": "승인 대기",
     "provisional": "잠정",
-    "mock": "시연",
     "unexplained": "원인 미확정"
   },
   "run_status": {
@@ -39,8 +38,7 @@
     "human_revised": "검토자 수정"
   },
   "approval_scope": {
-    "long_term": "장기 승인",
-    "run": "이번 실행만"
+    "long_term": "장기 승인"
   },
   "decision_action": {
     "approve": "승인",
@@ -78,10 +76,6 @@
     "operator": "운용역",
     "reviewer": "검토자"
   },
-  "run_mode": {
-    "public": "공개 원문",
-    "mock": "시연"
-  },
   "translation_status": {
     "pending": "번역 대기",
     "done": "기계 번역",
@@ -113,7 +107,6 @@
   },
   "exclusion_reason": {
     "not_valid_on_reference_date": "기준일에 유효하지 않음",
-    "mock_in_public_run": "공개 원문 실행에서 시연 자료 제외",
     "superseded": "새 판으로 대체됨"
   },
   "clause_ref_kind": {

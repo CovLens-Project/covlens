@@ -26,7 +26,6 @@ _SECTION_KEYS = {
     "alert_policy",
     "factor_tree",
     "cause_dictionary",
-    "mock_defaults",
     "clause_patterns",
 }
 _ALWAYS = {
@@ -109,21 +108,11 @@ def test_slots_use_known_clause_types() -> None:
 
 
 @pytest.mark.parametrize("code", ["vl", "at"])
-def test_mock_defaults_all_marked_mock(code: str) -> None:
-    items = _raw(code)["mock_defaults"]
-    assert items
-    assert all(item["mock"] is True for item in items)  # type: ignore[index]
-
-
-def test_mock_default_cells_match_case_fixtures() -> None:
-    cells = {d.cell: d.value for p in ("vl", "at") for d in load_project(p).mock_defaults}
-    assert cells["Assumptions!C8"] == "0.95"
-    assert cells["Assumptions!C6"] == "2019-06-30"
-
-
-def test_mock_default_without_mock_flag_is_rejected(tmp_path: Path) -> None:
-    data = _raw("vl")
-    data["mock_defaults"][0]["mock"] = False  # type: ignore[index]
+def test_mock_defaults_are_gone(code: str, tmp_path: Path) -> None:
+    # D-32: rules come from human approval only, so a project file has no default values.
+    assert "mock_defaults" not in _raw(code)
+    data = _raw(code)
+    data["mock_defaults"] = []
     with pytest.raises(ValidationError):
         _load_dict(tmp_path, data)
 

@@ -11,7 +11,7 @@ rules:
     threshold: "2019-06-30"       # expected.contract_cod, from the mock signed terms
     formula_id: at.cod_delay_days
     formula_version: 1
-    status: run_approved
+    status: human_revised
     mock: true
   - rule_id: AT-R-TERMINATION
     slot_key: cod_termination_right

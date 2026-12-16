@@ -78,8 +78,6 @@ class GraphRunner:
         return {
             "run_id": str(run.id),
             "project_id": str(run.project_id),
-            "mode": run.mode,  # type: ignore[typeddict-item]
-            "apply_mock_defaults": run.apply_mock_defaults,
             "reference_date": run.reference_date.isoformat(),
             "period": {
                 "start": run.period_start.isoformat(),

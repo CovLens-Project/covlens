@@ -48,9 +48,9 @@ def run_id(migrated_engine: Engine) -> uuid.UUID:
         start = dt.date(2000, 1, 1) + dt.timedelta(days=uuid.uuid4().int % 100_000)
         return conn.execute(  # type: ignore[no-any-return]
             text(
-                "INSERT INTO runs (project_id, run_no, mode, period_start, period_end, tz, "
+                "INSERT INTO runs (project_id, run_no, period_start, period_end, tz, "
                 "reference_date, status, missing, requested_by) VALUES "
-                "(:p, :n, 'mock', :s, :e, 'UTC', :e, 'queued', '{}', :u) RETURNING id"
+                "(:p, :n, :s, :e, 'UTC', :e, 'queued', '{}', :u) RETURNING id"
             ),
             {
                 "p": project,

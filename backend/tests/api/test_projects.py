@@ -18,8 +18,6 @@ def _run(
     run = Run(
         project_id=project.id,
         run_no=run_no,
-        mode="mock",
-        apply_mock_defaults=True,
         period_start=dt.date(2025, 4, 1),
         period_end=dt.date(2026, 3, 31),
         tz="UTC",
@@ -81,7 +79,7 @@ def test_projects_list_and_detail(
     assert listed["items"][0]["latest_run"] is None
     latest = listed["items"][1]["latest_run"]
     assert latest["run_no"] == "VL-R2"
-    assert latest["is_mock"] is True
+    assert "mode" not in latest and "is_mock" not in latest
     assert latest["updated_at"].startswith("2025-03-01")
 
     detail = client.get(f"/v1/projects/{project.id}", headers=auth).json()

@@ -20,14 +20,14 @@ from covlens.db.models import Clause, Document, DocumentVersion, Project
 from covlens.domain.config import load_project
 from covlens.ingest.clauses import split_clauses, store_clauses
 from covlens.ingest.text import extract_text, mime_from_key, sha256_hex
-from covlens.search.chunks import ClauseText, store_clause_chunks
+from covlens.search.chunks import ClauseRef, ClauseText, index_texts, store_clause_chunks
 from covlens.search.embedder import BgeM3OnnxEmbedder, Embedder, FakeEmbedder
 from eval.manifest import Manifest, SourceEntry
 
 logger = logging.getLogger("eval.indexing")
 
 # Bump when splitting or chunking changes so cached rows are rebuilt.
-PIPELINE_VERSION = "1"
+PIPELINE_VERSION = "2"
 NOTE_PREFIX = "eval-index"
 
 
@@ -166,11 +166,23 @@ async def _index_one(
         if not reused:
             extraction = await anyio.to_thread.run_sync(extract_text, data, version.mime)
             version.text_extractable = extraction.text_extractable
-            patterns = load_project(entry.project).clause_patterns
-            drafts = split_clauses(extraction, patterns, entry.language)
+            project = load_project(entry.project)
+            drafts = split_clauses(
+                extraction,
+                project.clause_patterns,
+                entry.language,
+                project.definition_patterns,
+            )
             rows = await store_clauses(session, version.id, drafts)
+            # D-31: title-only parents are indexed with their children's first lines.
+            texts = index_texts(
+                [
+                    ClauseRef(clause_id=r.id, clause_no=r.clause_no, heading=r.heading, text=r.text)
+                    for r in rows
+                ]
+            )
             await store_clause_chunks(
-                session, embedder, [ClauseText(clause_id=r.id, text=r.text) for r in rows]
+                session, embedder, [ClauseText(clause_id=i, text=t) for i, t in texts.items()]
             )
             version.note = tag
             count = len(rows)

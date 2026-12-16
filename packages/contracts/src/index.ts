@@ -7,7 +7,6 @@ export const LABELS_KO = labels;
 export type Verdict = keyof typeof labels.verdict;
 export type Flag = keyof typeof labels.flag;
 export type RunStatus = keyof typeof labels.run_status;
-export type RunMode = keyof typeof labels.run_mode;
 export type StepStatus = keyof typeof labels.step_status;
 export type RuleStatus = keyof typeof labels.rule_status;
 export type DecisionAction = keyof typeof labels.decision_action;

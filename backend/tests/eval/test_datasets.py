@@ -173,3 +173,32 @@ def test_missing_set_file_is_reported(tmp_path: Path) -> None:
     (root / "xref.yaml").unlink()
     with pytest.raises(DatasetError, match=r"xref\.yaml"):
         load_all(root)
+
+
+def test_every_query_without_a_date_has_a_scope(datasets: EvalDatasets) -> None:
+    # D-31: the search is limited to the versions intake would pick.
+    for item in datasets.retrieval.items:
+        assert bool(item.as_of) != bool(item.scope), item.id
+
+
+def test_scope_names_the_expected_document_and_version(datasets: EvalDatasets) -> None:
+    for item in datasets.retrieval.items:
+        scoped = set(item.scope)
+        for ref in item.expected:
+            assert f"{ref.doc}@{ref.version}" in scoped or not scoped, item.id
+
+
+def test_mock_document_queries_are_marked_and_mix_languages(datasets: EvalDatasets) -> None:
+    mock_docs = {"VL-AO-2025-02", "VL-NOT-2025-03", "signed_terms"}
+    items = [i for i in datasets.retrieval.items if {r.doc for r in i.expected} & mock_docs]
+    assert 6 <= len(items) <= 8
+    assert all(i.mock and not i.verified for i in items)
+    assert {i.lang for i in items} == {"ko", "en", "es"}
+    for i in items:
+        assert {r.doc for r in i.expected} <= mock_docs
+        assert {r.split("@")[0] for r in i.scope} & mock_docs, i.id
+
+
+def test_signed_terms_rule_cites_a_key_the_mock_summary_has(datasets: EvalDatasets) -> None:
+    rule = next(r for r in datasets.rules.items if r.id == "RULE-05")
+    assert [(e.doc, e.clause) for e in rule.evidence] == [("signed_terms", "3")]

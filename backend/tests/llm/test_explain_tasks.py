@@ -88,7 +88,6 @@ FINDING = FindingSummary(
     item_key="availability",
     verdict="caution",
     reason_codes=["MARGIN_LOW"],
-    is_mock=True,
     facts=[Fact(label="가용률", value="93.1", unit="%", evidence_id="calc1")],
 )
 
@@ -115,13 +114,11 @@ def _kinds(issues: list[DraftIssue]) -> list[str]:
 def _validate(
     paragraphs: s.DraftParagraphs,
     allowed: list[Decimal | dt.date] | None = None,
-    *,
-    mock: bool = False,
 ) -> list[DraftIssue]:
     numbers: list[Decimal | dt.date] = (
         [Decimal("93.1"), Decimal("93.4")] if allowed is None else allowed
     )
-    return validate_draft(paragraphs, RUN_IDS, numbers, FORBIDDEN, mock)
+    return validate_draft(paragraphs, RUN_IDS, numbers, FORBIDDEN)
 
 
 # --- schemas -----------------------------------------------------------------------------------
@@ -266,7 +263,7 @@ def test_fake_outputs_validate_and_pass_the_code_checks() -> None:
         assert validate_hypothesis(h, METRICS, {"c1"}, set()) == []
     draft = FAKE_OUTPUTS[s.DraftParagraphs]
     assert isinstance(draft, s.DraftParagraphs)
-    assert validate_draft(draft, {"c1"}, [Decimal("93.4")], FORBIDDEN, is_mock=True) == []
+    assert validate_draft(draft, {"c1"}, [Decimal("93.4")], FORBIDDEN) == []
 
 
 # --- hypothesis meaning checks -----------------------------------------------------------------
@@ -326,7 +323,7 @@ def test_good_draft_passes() -> None:
         ("모의 자료 기준 가용률은 93.1%다.", ["calc1"]),
         ("기준값은 93.4%이다.", ["c1"]),
     )
-    assert _validate(draft, mock=True) == []
+    assert _validate(draft) == []
 
 
 def test_missing_evidence_ids_are_found_even_when_schema_is_bypassed() -> None:
@@ -403,27 +400,18 @@ def test_forbidden_phrase_list_comes_from_the_yaml() -> None:
     assert {"위반 확정", "계약 위반이다"} <= set(load_forbidden_phrases())
 
 
-def test_mock_marker_is_required_in_every_paragraph_of_a_mock_run() -> None:
-    marked = [s.DraftSentence(sentence="모의 자료 기준이다.", evidence_ids=["c1"])]
-    unmarked = [s.DraftSentence(sentence="가용률은 93.1%다.", evidence_ids=["c1"])]
-    draft = s.DraftParagraphs(paragraphs=[marked, unmarked])
-    issues = _validate(draft, mock=True)
-    assert [(i.kind, i.paragraph, i.sentence) for i in issues] == [("mock_marker_missing", 1, None)]
-    assert _validate(draft, mock=False) == []
-
-
-def test_a_marker_in_any_sentence_of_the_paragraph_counts() -> None:
-    draft = _draft(("가용률은 93.1%다.", ["c1"]), ("이 문단은 모의 자료를 쓴다.", ["c1"]))
-    assert _validate(draft, mock=True) == []
+def test_a_draft_without_a_mock_marker_passes() -> None:
+    # D-32: the source of the input (mock or real) no longer changes what a draft must say.
+    draft = _draft(("가용률은 93.1%다.", ["c1"]))
+    assert _validate(draft) == []
 
 
 def test_every_failure_is_reported_not_just_the_first() -> None:
     draft = _draft(("위반 확정이며 가용률은 50%다.", ["zz"]))
-    assert set(_kinds(_validate(draft, mock=True))) == {
+    assert set(_kinds(_validate(draft))) == {
         "unknown_evidence",
         "number_mismatch",
         "forbidden_phrase",
-        "mock_marker_missing",
     }
 
 
@@ -522,7 +510,7 @@ def test_prompts_forbid_new_numbers_and_legal_conclusions(task: str) -> None:
     text = load_prompt(f"{task}.md").text
     assert "새로 계산하지 않" in text
     assert "위반 확정" in text and "계약 위반이다" in text
-    assert "모의" in text
+    assert "is_mock" not in text  # D-32: no mock marker instruction
 
 
 def test_questions_prompt_names_roles_and_no_sending() -> None:
@@ -537,7 +525,6 @@ def test_draft_prompt_demands_evidence_and_input_numbers_only() -> None:
         "근거를 1개 이상",
         "evidence_refs",
         "`facts`에 있는 값만 그대로 인용",
-        "문단마다",
     ):
         assert needle in text
 

@@ -32,5 +32,5 @@ rules:
     threshold: "0.934"            # mock variant: model assumption equals the licence target
     formula_id: vl.model_deviation
     formula_version: 1
-    status: run_approved
+    status: human_revised
     mock: true

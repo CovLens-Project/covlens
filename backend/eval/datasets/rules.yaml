@@ -7,6 +7,7 @@ meta:
     sentence and are left empty when the original wording is not known.
   changelog:
     - {date: 2026-12-16, reason: "E-06 first draft: approved-rule fixtures as expected rules; threshold locations not yet confirmed in the originals"}
+    - {date: 2026-12-16, reason: "RULE evidence for signed_terms moved from 7.1(a) to key 3 (the mock summary has keys 1..5; the COD date is under 3)"}
 items:
   - id: RULE-01
     project: vl
@@ -49,11 +50,11 @@ items:
     project: at
     slot_key: cod_obligation
     expected: {metric: contract_cod, comparison: date_not_after, threshold: "2019-06-30", formula_id: at.cod_delay_days}
-    evidence: [{doc: signed_terms, clause: "7.1(a)"}]
+    evidence: [{doc: signed_terms, version: "2017-01-27", clause: "3"}]
     demo: true
     verified: false
     source: "tests/fixtures/rules/case3_atsolar_cod.yaml AT-R-CONTRACT-COD; CASE-3 expected.contract_cod"
-    notes: "Value comes from the mock signed-terms summary. The model contract is not the signed contract (CASE-3 undetermined)."
+    notes: "Value comes from the mock signed-terms summary. The model contract is not the signed contract (CASE-3 undetermined). Evidence key is 3 (Fecha de Operación Comercial): the summary has no clause 7.1(a), its keys are 1..5."
     mock: true
   - id: RULE-06
     project: at

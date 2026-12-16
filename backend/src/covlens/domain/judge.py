@@ -37,7 +37,6 @@ class JudgeInput(BaseModel):
     alert_policy_version: str | None = None
     as_of: date
     period_end: date | None = None
-    uses_mock: bool = False
 
 
 class JudgeResult(BaseModel):
@@ -88,8 +87,6 @@ def _flags(inp: JudgeInput, *, held: bool) -> list[Flag]:
         flags.add(Flag.PENDING_APPROVAL)
     if inp.period_end is not None and inp.as_of < inp.period_end:
         flags.add(Flag.PROVISIONAL)
-    if inp.uses_mock:
-        flags.add(Flag.MOCK)
     if held:
         flags.add(Flag.HUMAN_CHECK)
     return sorted(flags)

@@ -15,11 +15,8 @@ export const DETAIL_ROW_LIMIT = 50;
 
 export const t = (key: string) => labelFor("findings", key);
 
-// `mock` is shown whenever is_mock is set, even if the server left it out of the flag list (CLAUDE.md rule 3).
-export function flagsOf(row: Pick<FindingRow, "flags" | "is_mock">): Flag[] {
-  const flags = new Set<Flag>(row.flags);
-  if (row.is_mock) flags.add("mock");
-  return [...flags];
+export function flagsOf(row: Pick<FindingRow, "flags">): Flag[] {
+  return [...new Set<Flag>(row.flags)];
 }
 
 export function parseVerdict(raw: string | null): Verdict | "" {

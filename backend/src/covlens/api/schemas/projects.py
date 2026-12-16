@@ -3,15 +3,13 @@ from uuid import UUID
 
 from covlens.api.schemas.common import ApiModel, Quantity
 from covlens.api.schemas.runs import RunCounts
-from covlens.domain.types import AssetType, Country, Readiness, RunMode, RunStatus, Strategy
+from covlens.domain.types import AssetType, Country, Readiness, RunStatus, Strategy
 
 
 class LatestRunBrief(ApiModel):
     id: UUID
     run_no: str
-    mode: RunMode
     status: RunStatus
-    is_mock: bool
     period_start: date
     period_end: date
     updated_at: datetime
