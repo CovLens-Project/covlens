@@ -1,6 +1,6 @@
-# apps/web
+# frontend
 
-Next.js(App Router) 화면. Vercel에 배포한다(루트 디렉터리 `apps/web`).
+Next.js(App Router) 화면. Vercel에 배포한다(루트 디렉터리 `frontend`).
 
 - 화면 기준: `plan/planning/06_SCREEN_SPEC.md`, `09_WIREFRAMES.md`, `10_DESIGN_SYSTEM.md`
 - API 타입은 `@covlens/contracts`(생성 타입)만 쓴다.

@@ -17,13 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: services/agent
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          cache-dependency-glob: services/agent/pyproject.toml
+          cache-dependency-glob: backend/pyproject.toml
       - run: uv python install 3.12
       - run: uv sync --extra dev
       - name: Lint (ruff)
@@ -42,14 +42,14 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-          cache-dependency-glob: services/agent/pyproject.toml
+          cache-dependency-glob: backend/pyproject.toml
       - run: uv python install 3.12
       - name: Regenerate OpenAPI and compare with the committed one
-        working-directory: services/agent
+        working-directory: backend
         run: |
           uv sync --extra dev
           uv run python -m covlens.api.export_openapi /tmp/openapi.check.json
-          diff -u ../../packages/contracts/openapi.json /tmp/openapi.check.json
+          diff -u ../packages/contracts/openapi.json /tmp/openapi.check.json
 
   web:
     runs-on: ubuntu-latest

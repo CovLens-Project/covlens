@@ -16,8 +16,8 @@ covlens/
     workflows/ci.yml                     agent, contracts, web, secrets-and-data 네 작업
     workflows/deploy-agent.yml           EC2 배포(H-03에서 완성, 변수로 꺼 둠)
     pull_request_template.md
-  apps/web/                  Next.js (App Router, TypeScript strict)
-  services/agent/            Python 3.12, uv, hatchling
+  frontend/                  Next.js (App Router, TypeScript strict)
+  backend/            Python 3.12, uv, hatchling
     src/covlens/{api,worker,graph,tools,ingest,domain,llm,db,storage,search}
     tests/{domain,golden,fixtures/cases}     CASE-1~3 JSON 고정값 포함
     Dockerfile  migrations/
@@ -33,7 +33,7 @@ covlens/
 
 ## 2. 공통 타입과 계약
 
-- **Python enum** (`services/agent/src/covlens/domain/types.py`): `Verdict`, `Flag`, `RunMode`, `RunStatus`, `StepStatus`, `RuleStatus`, `ApprovalScope`, `DecisionAction`, `ResumeRoute`, `DocumentRole`, `EvidenceKind`, `JobKind`, `Role`. 값은 04·05의 영어 코드다.
+- **Python enum** (`backend/src/covlens/domain/types.py`): `Verdict`, `Flag`, `RunMode`, `RunStatus`, `StepStatus`, `RuleStatus`, `ApprovalScope`, `DecisionAction`, `ResumeRoute`, `DocumentRole`, `EvidenceKind`, `JobKind`, `Role`. 값은 04·05의 영어 코드다.
 - **한국어 라벨** (`packages/contracts/labels.ko.json`): 판정·표지·상태. 백엔드 보고서와 화면이 같은 표기를 쓴다. `tests/domain/test_labels_in_sync.py`가 enum과 라벨의 코드가 같은지 검사한다.
 - **API 계약**: FastAPI → `packages/contracts/openapi.json` → `openapi-typescript`로 `src/schema.d.ts`. `make contracts`로 다시 생성하고, CI의 `contracts` 작업이 코드와 커밋된 계약의 차이를 잡는다. 지금은 `/v1/health` 하나만 있다. F-01이 05 문서의 P1 엔드포인트를 계약에 채운다.
 - **설정**: `covlens/settings.py`(Pydantic Settings). 비밀 값은 환경 변수로만 받는다.
@@ -72,7 +72,7 @@ make lint && make test
 
 - `main` 브랜치 보호: PR 필수, CI 네 작업 통과 필수, 1명 이상 승인, force push 금지, squash 병합만
 - 시크릿·변수: 배포는 H 트랙에서 설정(`DEPLOY_ENABLED`, `AWS_ROLE_ARN`, `AWS_REGION`). 그 전까지 배포 워크플로는 실행되지 않는다.
-- Vercel: 프로젝트 루트 `apps/web`, 환경 변수 `NEXT_PUBLIC_API_BASE_URL`
+- Vercel: 프로젝트 루트 `frontend`, 환경 변수 `NEXT_PUBLIC_API_BASE_URL`
 
 ## 4. 확인한 것과 못 한 것
 
@@ -95,7 +95,7 @@ make lint && make test
 | 문서 | 내용 |
 | --- | --- |
 | `CLAUDE.md`(루트) | 읽을 순서, 명령, 절대 규칙, 공통 코딩 규칙, 보안, 커밋·브랜치·PR 규칙. 세션이 자동으로 읽는다 |
-| `services/agent/CLAUDE.md`, `apps/web/CLAUDE.md` | 해당 폴더에서 작업할 때 자동으로 읽히는 Python·TypeScript 규칙 |
+| `backend/CLAUDE.md`, `frontend/CLAUDE.md` | 해당 폴더에서 작업할 때 자동으로 읽히는 Python·TypeScript 규칙 |
 | `docs/dev/ORCHESTRATION.md` | 세 역할, 한 작업의 흐름, 병렬 규칙, 사람에게 묻는 것, 개입 지점 |
 | `docs/dev/TASK_BRIEF_TEMPLATE.md` | Orchestrator가 Implementer에게 주는 지시서 양식 |
 | `.claude/agents/*.md` | Implementer·Verifier 정의와 보고 형식 |

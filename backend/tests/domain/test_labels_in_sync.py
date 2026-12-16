@@ -8,7 +8,7 @@ import pytest
 from covlens.domain.types import Flag, RunStatus, Verdict
 
 LABELS = json.loads(
-    (Path(__file__).parents[4] / "packages/contracts/labels.ko.json").read_text(encoding="utf-8")
+    (Path(__file__).parents[3] / "packages/contracts/labels.ko.json").read_text(encoding="utf-8")
 )
 
 

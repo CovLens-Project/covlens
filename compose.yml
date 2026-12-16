@@ -33,7 +33,7 @@ services:
       "
 
   api:
-    build: ./services/agent
+    build: ./backend
     env_file: [.env.example]
     environment:
       DATABASE_URL: postgresql+psycopg://covlens:covlens@postgres:5432/covlens
@@ -43,7 +43,7 @@ services:
       postgres: { condition: service_healthy }
 
   worker:
-    build: ./services/agent
+    build: ./backend
     command: ["python", "-m", "covlens.worker"]
     env_file: [.env.example]
     environment:

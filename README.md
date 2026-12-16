@@ -8,8 +8,8 @@
 
 | 영역 | 기술 | 배포 |
 | --- | --- | --- |
-| `apps/web` | Next.js | Vercel |
-| `services/agent` | Python 3.12, FastAPI(api) + LangGraph(worker), 같은 Docker 이미지 | AWS EC2 (Docker, GitHub Actions) |
+| `frontend` | Next.js | Vercel |
+| `backend` | Python 3.12, FastAPI(api) + LangGraph(worker), 같은 Docker 이미지 | AWS EC2 (Docker, GitHub Actions) |
 | DB | PostgreSQL 16 + pgvector | AWS RDS |
 | 파일 | 비공개 버킷, 브라우저에서 서명 URL로 직접 업로드 | AWS S3 |
 | LLM | Claude Haiku 5.5 기본, Sonnet 5.5 승격. 임베딩은 로컬 bge-m3 | |

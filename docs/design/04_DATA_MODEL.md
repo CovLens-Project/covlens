@@ -155,4 +155,4 @@ DB가 아니라 저장소의 YAML에 둔다. 리뷰 가능한 텍스트이고 �
 
 - `make seed`가 사용자 2명과 사업 2개를 만든다(`auto_publish=false`).
 - `make seed-demo SOURCES_DIR=…`가 로컬의 `dataset/demo/` 파일을 S3(로컬은 MinIO)로 올리고 `documents`·`document_versions`를 등록한다. 원본은 Git에 없으므로 경로를 인자로 받는다(C-04). 문서마다 역할, 실제/가상, 재배포 가능 여부를 시드 목록(`seed/demo_manifest.yaml`)에 적는다. AT-13은 사람이 옮겨 적은 발췌를 함께 넣는다(C-07).
-- 테스트 고정값은 `services/agent/tests/fixtures/`에 모의 CSV·XLSX·JSON과 CASE JSON 사본, 규칙 고정값(YAML), 자동 발행 분기용 "모두 정상" 사례를 둔다.
+- 테스트 고정값은 `backend/tests/fixtures/`에 모의 CSV·XLSX·JSON과 CASE JSON 사본, 규칙 고정값(YAML), 자동 발행 분기용 "모두 정상" 사례를 둔다.

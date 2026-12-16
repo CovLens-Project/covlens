@@ -1,4 +1,4 @@
-# services/agent 규칙 (Python 백엔드)
+# backend 규칙 (Python 백엔드)
 
 루트 `CLAUDE.md`의 공통 규칙에 더해 적용한다. 설계: `docs/design/02~04`.
 

@@ -14,8 +14,8 @@ CovLens는 다국어 계약·약정 모니터링 AI 에이전트다. 계약·인
 ## 저장소 구조
 
 ```text
-apps/web/               Next.js 화면 (Vercel)
-services/agent/         Python 3.12 백엔드: api(FastAPI) + worker(LangGraph), 같은 이미지
+frontend/               Next.js 화면 (Vercel)
+backend/         Python 3.12 백엔드: api(FastAPI) + worker(LangGraph), 같은 이미지
   src/covlens/{api,worker,graph,tools,ingest,domain,llm,db,storage,search}
   tests/{domain,golden,fixtures,...}
 packages/contracts/     OpenAPI 계약, 생성된 TS 타입, 한국어 라벨 사전
@@ -40,7 +40,7 @@ make up          # 로컬 postgres + minio + api + worker
 ## 절대 규칙
 
 1. **판정과 숫자는 코드가 낸다.** 계산은 `calc`(산식 ID + 버전), 판정은 결정표 순수 함수. LLM이 낸 숫자를 판정·보고서에 그대로 쓰지 않는다.
-2. **원본 자료를 저장소에 넣지 않는다.** `dataset/`, `sources/`, `_LOCAL_ONLY`, `*.onnx`는 `.gitignore`에 있고 올리지 않는다. 테스트 고정값은 `services/agent/tests/fixtures/`의 작은 모의 파일과 CASE JSON만 쓴다.
+2. **원본 자료를 저장소에 넣지 않는다.** `dataset/`, `sources/`, `_LOCAL_ONLY`, `*.onnx`는 `.gitignore`에 있고 올리지 않는다. 테스트 고정값은 `backend/tests/fixtures/`의 작은 모의 파일과 CASE JSON만 쓴다.
 3. **모의 표시를 지우지 않는다.** `MOCK_` 파일명, `mock` 열, `is_mock`, 화면·보고서의 `모의` 표기. 모의 승인은 장기 메모리에 들어가지 않는다.
 4. **비밀 값을 커밋하지 않는다.** `.env`, API 키, 토큰은 저장소·로그·테스트 출력에 나오면 안 된다. 예시는 `.env.example`만.
 5. **LLM 호출은 `covlens.llm.call()`만 거친다.** 노드 코드가 SDK나 모델 이름을 직접 다루지 않는다. 호출은 모두 `llm_calls`에 기록한다.
@@ -49,7 +49,7 @@ make up          # 로컬 postgres + minio + api + worker
 
 ## 코딩 규칙 (공통)
 
-도구가 잡아 주는 것(포맷, import 순서)은 규칙에 적지 않는다. `make fmt`와 `make lint`가 기준이다. 언어별 규칙은 `services/agent/CLAUDE.md`, `apps/web/CLAUDE.md`에 있다(해당 폴더에서 작업하면 자동으로 읽힌다).
+도구가 잡아 주는 것(포맷, import 순서)은 규칙에 적지 않는다. `make fmt`와 `make lint`가 기준이다. 언어별 규칙은 `backend/CLAUDE.md`, `frontend/CLAUDE.md`에 있다(해당 폴더에서 작업하면 자동으로 읽힌다).
 
 - 코드의 식별자·주석·커밋은 영어, 사용자에게 보이는 문구와 설계 문서는 한국어. 사용자 문구는 코드에 박지 않고 `packages/contracts/labels.ko.json`(화면·보고서 공용)에서 가져온다.
 - 주석은 "왜"만 쓴다. 무엇을 하는지는 이름으로 드러낸다. 설계 근거가 있으면 문서 번호를 붙인다(`# 03 §4.6`).

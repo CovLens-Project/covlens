@@ -1,4 +1,4 @@
-# apps/web 규칙 (Next.js 화면)
+# frontend 규칙 (Next.js 화면)
 
 루트 `CLAUDE.md`의 공통 규칙에 더해 적용한다. 화면 기준: `plan/planning/06, 09, 10`.
 

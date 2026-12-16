@@ -9,7 +9,7 @@
 | ID | 트랙 글자 + 번호. 커밋·PR 제목에 쓴다(예: `feat(graph): D-03 resolve_rules 노드`) |
 | 선행 | 이 작업을 시작하기 전에 끝나 있어야 하는 작업 |
 | 크기 | S(반나절), M(하루), L(이틀. 가능하면 나눈다) |
-| 산출물 | 만들거나 고칠 주요 경로. `agent/`는 `services/agent/src/covlens/`, `tests/`는 `services/agent/tests/`, `web/`은 `apps/web/` |
+| 산출물 | 만들거나 고칠 주요 경로. `agent/`는 `backend/src/covlens/`, `tests/`는 `backend/tests/`, `web/`은 `frontend/` |
 | 완료 기준 | Verifier가 확인할 것. 모두 맞아야 완료 |
 | 검증 | Verifier가 돌릴 명령. 공통 명령은 2절 |
 
@@ -88,10 +88,10 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 | E-02 | 프롬프트와 출력 스키마: `classify_clauses`, `check_xref`, `translate_clause`, `propose_mapping` | E-01 | M | `agent/llm/prompts/*.md`, `schemas.py` | 스키마마다 가짜 응답 테스트. 프롬프트에 원문 전체·모델 값 전체를 넣지 않음(Q-04) | `pytest tests/llm/test_prep_tasks.py` |
 | E-03 | 프롬프트와 출력 스키마: `extract_rule`(+승격), `compare_interpretations` | E-01 | M | 같은 곳 | `RuleDraft`에 인용·근거 ID·기준값·산식 ID·`ambiguous` | `pytest tests/llm/test_rule_tasks.py` |
 | E-04 | 프롬프트와 출력 스키마: `hypotheses`(도구 셋 제한), `questions`, `draft_paragraphs` | E-01 | M | 같은 곳 | 가설 `check.tool`이 셋 밖이면 스키마 거부 | `pytest tests/llm/test_explain_tasks.py` |
-| E-05 | 평가 스크립트 `make eval`: 검색 상위 k, 규칙 추출, 유형 분류, CASE-3 참조 불일치 | B-05, E-02, E-03 | M | `services/agent/eval/` | 실제 문서·실제 API로 돌고 결과표를 `eval/results/`에 저장. 비용 표시. CI에서는 돌지 않음 | `make eval`(수동, API 키 필요) |
+| E-05 | 평가 스크립트 `make eval`: 검색 상위 k, 규칙 추출, 유형 분류, CASE-3 참조 불일치 | B-05, E-02, E-03 | M | `backend/eval/` | 실제 문서·실제 API로 돌고 결과표를 `eval/results/`에 저장. 비용 표시. CI에서는 돌지 않음 | `make eval`(수동, API 키 필요) |
 
-| E-06 | 평가 정답 세트(`eval/datasets/*.yaml`) 작성·검토. 설계는 10_EVALUATION §2 | B-02, C-04 | M | `services/agent/eval/datasets/` | 세트 7종이 있고 시연 조항이 포함됨, 검토자 확인 | 사람 검토 |
-| E-07 | 평가 러너 확장: 층별 채점, 비용 사전 출력·상한, 직전 대비 비교표(10_EVALUATION §3~4) | E-05, E-06 | L | `services/agent/eval/` | 채점 로직 단위 테스트(가짜 응답), 실제 실행은 사람 승인 후 1회 | `pytest eval/tests` |
+| E-06 | 평가 정답 세트(`eval/datasets/*.yaml`) 작성·검토. 설계는 10_EVALUATION §2 | B-02, C-04 | M | `backend/eval/datasets/` | 세트 7종이 있고 시연 조항이 포함됨, 검토자 확인 | 사람 검토 |
+| E-07 | 평가 러너 확장: 층별 채점, 비용 사전 출력·상한, 직전 대비 비교표(10_EVALUATION §3~4) | E-05, E-06 | L | `backend/eval/` | 채점 로직 단위 테스트(가짜 응답), 실제 실행은 사람 승인 후 1회 | `pytest eval/tests` |
 
 ### D. 에이전트 그래프
 
@@ -143,7 +143,7 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 
 | ID | 작업 | 선행 | 크기 | 산출물 | 완료 기준 | 검증 |
 | --- | --- | --- | --- | --- | --- | --- |
-| I-01 | 시연 시드: `seed/demo_manifest.yaml`(역할·실제/가상·재배포 가능), `make seed-demo`, AT-13 발췌 | A-03, F-02 | M | `services/agent/seed/` | 로컬 `dataset/demo`에서 S3로 올리고 문서 등록. Git에 원본 없음 | `make seed-demo SOURCES_DIR=…` |
+| I-01 | 시연 시드: `seed/demo_manifest.yaml`(역할·실제/가상·재배포 가능), `make seed-demo`, AT-13 발췌 | A-03, F-02 | M | `backend/seed/` | 로컬 `dataset/demo`에서 S3로 올리고 문서 등록. Git에 원본 없음 | `make seed-demo SOURCES_DIR=…` |
 | I-02 | 시연 전 전체 실행 점검표와 실행: CASE-1~3를 실제 문서·실제 API로 처음부터 발행까지 | D-08, G-08, I-01, E-05 | M | `docs/demo/CHECKLIST.md`, 실행 기록 | 01 6절 기대값과 화면 숫자 일치. 막힌 곳 목록 | 사람 + Verifier 점검 |
 | I-03 | 시연 대본 정렬: `시나리오별_사용자_흐름.md`, `DEMO_SCRIPT.md`를 흐름 상세판 방식(승인 대기 1차 판정, 같은 실행 안의 보완 회차, 발행 확인)으로 고친 사본을 `docs/demo/`에 | I-02 | S | `docs/demo/` | 06 5절의 두 문서 차이가 없어짐 | 리뷰 |
 

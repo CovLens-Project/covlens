@@ -27,8 +27,8 @@
 
 | 컴포넌트 | 위치 | 책임 | 하지 않는 일 |
 | --- | --- | --- | --- |
-| `web` | `apps/web`, Vercel | 화면(SR-30~35), 로그인 폼, 상태 조회 폴링, S3 직접 업로드 | 판정·계산, DB 직접 접근, 비밀 키 보관 |
-| `api` | `services/agent` 이미지, EC2 | 인증, 입력 검증, 조회 API, 실행·재개 작업 등록, 서명 URL 발급, 검토 결정 저장 | 그래프 실행, 임베딩 모델 적재, LLM 호출 |
+| `web` | `frontend`, Vercel | 화면(SR-30~35), 로그인 폼, 상태 조회 폴링, S3 직접 업로드 | 판정·계산, DB 직접 접근, 비밀 키 보관 |
+| `api` | `backend` 이미지, EC2 | 인증, 입력 검증, 조회 API, 실행·재개 작업 등록, 서명 URL 발급, 검토 결정 저장 | 그래프 실행, 임베딩 모델 적재, LLM 호출 |
 | `worker` | 같은 이미지, EC2 | 작업 큐 소비, LangGraph 실행·재개, 색인·임베딩, LLM 호출, `calc`, Elexon 호출, 결과물 생성 | HTTP 요청 받기 |
 | PostgreSQL | RDS | 업무 데이터, 작업 큐, LangGraph 체크포인트, 조항 벡터, 감사 이력 | 파일 원본 보관 |
 | S3 | 비공개 버킷 | 업로드 원본, 실행 고정본, Elexon 응답 스냅샷, 발행 결과물 | 공개 배포(모든 객체 비공개, C-04) |
@@ -120,7 +120,7 @@ POST /runs/{id}:publish ─▶ jobs(run.resume) ─▶ worker: publish
 
 | 대상 | 구성 | 비고 |
 | --- | --- | --- |
-| 프론트엔드 | Vercel 프로젝트(루트 `apps/web`). 운영은 `main`, 미리보기는 PR마다 | `NEXT_PUBLIC_API_BASE_URL`만 넣는다. 비밀 값 없음 |
+| 프론트엔드 | Vercel 프로젝트(루트 `frontend`). 운영은 `main`, 미리보기는 PR마다 | `NEXT_PUBLIC_API_BASE_URL`만 넣는다. 비밀 값 없음 |
 | 백엔드 | EC2 한 대(서울 리전, 2 vCPU · 8GB 이상, 예: t3.large, C-09), Docker Compose로 `caddy`·`api`·`worker` 실행 | Caddy가 Let's Encrypt 인증서를 자동 발급해 TLS를 종단한다(C-10) |
 | DB | RDS PostgreSQL 16, 단일 AZ, `db.t4g.small`, `vector` 확장 | 퍼블릭 접근 끔. EC2 보안 그룹에서만 5432 허용 |
 | 파일 | S3 버킷 하나, 퍼블릭 차단, SSE-S3 암호화. 키를 덮어쓰지 않으므로 버전 관리는 켜지 않는다 | CORS는 Vercel 운영 도메인과 미리보기 도메인의 PUT만 허용 |
@@ -148,8 +148,8 @@ POST /runs/{id}:publish ─▶ jobs(run.resume) ─▶ worker: publish
 
 ```text
 covlens/
-  apps/web/                 Next.js (App Router, TypeScript)
-  services/agent/
+  frontend/                 Next.js (App Router, TypeScript)
+  backend/
     src/covlens/
       api/                  FastAPI 라우터, 인증, 스키마(요청·응답)
       worker/               큐 소비 루프, 작업 처리기

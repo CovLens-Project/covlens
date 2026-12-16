@@ -5,7 +5,7 @@ name: deploy-agent
 on:
   push:
     branches: [main]
-    paths: ["services/agent/**", "infra/**", ".github/workflows/deploy-agent.yml"]
+    paths: ["backend/**", "infra/**", ".github/workflows/deploy-agent.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - name: Build and push image
         run: |
           IMAGE=${{ steps.ecr.outputs.registry }}/covlens-agent
-          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" services/agent
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" backend
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
       - name: Migrate and restart on EC2 (SSM Run Command)
