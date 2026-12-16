@@ -1166,5 +1166,13 @@
     "close": "닫기",
     "loading": "불러오는 중",
     "load_error": "불러오지 못했습니다."
+  },
+  "draft_issue": {
+    "missing_evidence": "근거가 없는 문장입니다",
+    "unknown_evidence": "이 실행에 없는 근거를 인용했습니다",
+    "number_mismatch": "계산·기준값에 없는 숫자가 있습니다",
+    "date_mismatch": "이 실행의 날짜가 아닌 날짜가 있습니다",
+    "forbidden_phrase": "법적 결론을 단정하는 표현입니다",
+    "paragraph_empty": "문장이 없는 문단입니다. 문장을 쓰거나 문단을 지우세요"
   }
 }

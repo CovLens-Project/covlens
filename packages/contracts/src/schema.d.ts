@@ -1894,6 +1894,8 @@ export interface components {
             questionnaire: string[];
             /** Reference Date */
             reference_date?: string | null;
+            /** Review Comment */
+            review_comment?: string | null;
             /**
              * Run Id
              * Format: uuid
@@ -1966,7 +1968,7 @@ export interface components {
         /** ReportDraftPutRequest */
         ReportDraftPutRequest: {
             /** Sections */
-            sections: components["schemas"]["ReportSection"][];
+            sections: components["schemas"]["ReportSectionIn"][];
         };
         /** ReportListItem */
         ReportListItem: {
@@ -2016,10 +2018,24 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ReportSectionIn */
+        ReportSectionIn: {
+            /** Key */
+            key: string;
+            /** Sentences */
+            sentences: components["schemas"]["ReportSentenceIn"][];
+        };
         /** ReportSentence */
         ReportSentence: {
             /** Evidence */
             evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            /** Text */
+            text: string;
+        };
+        /** ReportSentenceIn */
+        ReportSentenceIn: {
+            /** Evidence Ids */
+            evidence_ids?: string[];
             /** Text */
             text: string;
         };
@@ -2574,6 +2590,11 @@ export interface components {
         ValidationIssue: {
             /** Code */
             code: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
             /** Message */
             message: string;
             /** Section Key */
@@ -4538,6 +4559,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4545,15 +4575,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4600,6 +4621,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -4616,15 +4646,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4729,6 +4750,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Conflict */
             409: {
                 headers: {
@@ -4745,15 +4775,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Not Implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

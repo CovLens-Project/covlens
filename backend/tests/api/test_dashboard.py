@@ -6,10 +6,12 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
+from covlens.api.routes.uploads import get_storage
 from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import CellMapping, Document, DocumentVersion, ModelCell
 from covlens.db.models.findings import Explanation, Finding, Question
@@ -22,6 +24,7 @@ from covlens.db.models.review import (
 from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run
 from covlens.domain.types import Role
+from covlens.storage.s3 import S3Storage
 
 ISET = uuid.UUID("11111111-1111-4111-8111-111111111111")
 NOW = dt.datetime(2026, 8, 5, 9, 0, tzinfo=dt.UTC)  # Q3 2026 is running; Q1 and Q2 have ended
@@ -570,9 +573,18 @@ def test_dashboard_and_due_use_a_fixed_number_of_queries(
 # --- reports list and publication detail --------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _storage(app: FastAPI, storage: S3Storage) -> Any:
+    # A publication's note is read from its bundle; these rows point at no object.
+    app.dependency_overrides[get_storage] = lambda: storage
+    yield
+    app.dependency_overrides.clear()
+
+
 def _draft(db: Session, run: Run, version: int, sections: Any = None) -> ReportDraft:
     row = ReportDraft(
-        run_id=run.id, input_set_id=ISET, version=version, sections=sections or [],
+        run_id=run.id, input_set_id=ISET, version=version,
+        sections=sections or {"basis_hash": "h", "paragraphs": []},
         created_at=dt.datetime(2026, 5, version, tzinfo=dt.UTC),
     )  # fmt: skip
     db.add(row)
@@ -644,9 +656,12 @@ def test_publication_detail_reads_the_stored_forms(
     aa = _asset(db, "AA")
     run = _run(db, aa, op, "published", Q1)
     v1 = _publish(db, run, _draft(db, run, 1), 1, dt.datetime(2026, 6, 1, tzinfo=dt.UTC), "auto")
-    sections = [
-        {"key": "cause", "title": "Cause", "sentences": [{"text": "Because.", "evidence": []}]}
-    ]
+    sections = {
+        "basis_hash": "h",
+        "paragraphs": [
+            {"item_key": None, "sentences": [{"sentence": "Because.", "evidence_ids": []}]}
+        ],
+    }
     v2 = _publish(
         db, run, _draft(db, run, 2, sections), 2, dt.datetime(2026, 6, 9, tzinfo=dt.UTC), str(op.id)
     )
@@ -669,6 +684,7 @@ def test_publication_detail_reads_the_stored_forms(
     assert (body["previous_publication_id"], body["previous_version"]) == (str(v1.id), 1)
     assert body["project"]["code"] == "AA" and body["run_no"] == run.run_no
     assert body["reference_date"] == Q1[1].isoformat() and body["period_label"] is None
+    assert body["cause_report"][0]["key"] == "p0"
     assert body["cause_report"][0]["sentences"][0]["text"] == "Because."
     assert {r["item_key"]: r["verdict"] for r in body["verdict_table"]} == {
         "availability": "suspected_breach", "other": "normal",

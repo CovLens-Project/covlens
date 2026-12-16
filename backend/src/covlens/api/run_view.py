@@ -30,10 +30,7 @@ from covlens.api.schemas.findings import (
     Hypothesis,
     InterpretationResult,
 )
-from covlens.api.schemas.reports import (
-    Publication as PublicationOut,
-)
-from covlens.api.schemas.reports import ReportListItem, ReportSection, WatchlistProposal
+from covlens.api.schemas.reports import ReportListItem
 from covlens.api.schemas.runs import (
     ExcludedItem,
     RunCounts,
@@ -48,7 +45,6 @@ from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import Document, DocumentVersion
 from covlens.db.models.findings import Finding
 from covlens.db.models.review import Publication, ReportDraft
-from covlens.db.models.review import WatchlistProposal as WatchlistProposalRow
 from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run, RunInputExclusion
 from covlens.db.models.runs import RunInput as RunInputRow
@@ -462,7 +458,7 @@ def finding_select() -> Any:
     )
 
 
-def _number(value: Any) -> float:
+def number(value: Any) -> float:
     """A stored calc result is a bare number or `{"value": number}`."""
     if isinstance(value, dict):
         value = value["value"]
@@ -476,7 +472,7 @@ def _calc(record: fm.CalcRecord) -> CalcRecord:
         formula_id=record.formula_id,
         formula_version=record.formula_version,
         inputs=[CalcInput.model_validate(i) for i in record.inputs],
-        result=_number(record.result),
+        result=number(record.result),
     )
 
 
@@ -687,81 +683,3 @@ def report_items(rows: list[Any], names: dict[str, str]) -> list[ReportListItem]
             )
         )
     return out
-
-
-# --- publications -------------------------------------------------------------------------
-
-_SECTIONS = TypeAdapter(list[ReportSection])
-
-
-async def publication_detail(db: AsyncSession, pub: Publication) -> PublicationOut | None:
-    run = await db.scalar(select(Run).where(Run.id == pub.run_id))
-    project = await db.scalar(select(Project).where(Project.id == run.project_id)) if run else None
-    if run is None or project is None:
-        return None
-    draft = await db.scalar(select(ReportDraft).where(ReportDraft.id == pub.report_draft_id))
-    previous = await db.execute(
-        select(Publication.id, Publication.version)
-        .where(Publication.run_id == run.id, Publication.version < pub.version)
-        .order_by(Publication.version.desc())
-        .limit(1)
-    )
-    prev = previous.first()
-    names = await publisher_names(db, [pub])
-    iset = draft.input_set_id if draft is not None else run.current_input_set_id
-    rows = (
-        await db.execute(
-            finding_select()
-            .where(Finding.run_id == run.id, Finding.input_set_id == iset)
-            .order_by(Finding.stage, Finding.item_key)
-        )
-    ).all()
-    watch = (
-        await db.scalars(
-            select(WatchlistProposalRow)
-            .where(WatchlistProposalRow.run_id == run.id)
-            .order_by(WatchlistProposalRow.created_at, WatchlistProposalRow.id)
-        )
-    ).all()
-    # Questions of the newest explanation of each finding in the published round.
-    latest_explanation = (
-        select(fm.Explanation.id)
-        .join(Finding, Finding.id == fm.Explanation.finding_id)
-        .where(Finding.run_id == run.id, Finding.input_set_id == iset)
-        .ext(distinct_on(fm.Explanation.finding_id))
-        .order_by(
-            fm.Explanation.finding_id, fm.Explanation.created_at.desc(), fm.Explanation.id.desc()
-        )
-    )
-    questions = (
-        await db.scalars(
-            select(fm.Question.text)
-            .where(fm.Question.explanation_id.in_(latest_explanation))
-            .order_by(fm.Question.created_at, fm.Question.id)
-        )
-    ).all()
-    return PublicationOut(
-        id=pub.id,
-        run_id=run.id,
-        version=pub.version,
-        published_by=pub.published_by,
-        published_at=pub.published_at,
-        verdict_table=[r.model_dump(mode="json") for r in finding_rows_from(list(rows))],
-        cause_report=_SECTIONS.validate_python(draft.sections) if draft is not None else [],
-        watchlist=[
-            WatchlistProposal(
-                finding_id=w.finding_id,
-                reason=w.reason,
-                recheck_date=w.recheck_date.isoformat() if w.recheck_date else None,
-            )
-            for w in watch
-        ],
-        questionnaire=list(questions),
-        project=ProjectRef(id=str(project.id), code=project.code, name=project.name),
-        run_no=run.run_no,
-        period_label=None,
-        reference_date=run.reference_date,
-        published_by_name=names.get(pub.published_by),
-        previous_publication_id=prev[0] if prev else None,
-        previous_version=prev[1] if prev else None,
-    )
