@@ -55,6 +55,7 @@ RUN_BODY = {
     "apply_mock_defaults": True,
 }
 BODIES: dict[tuple[str, str], dict[str, object]] = {
+    ("POST", "/runs/{rid}:publish"): {"comment": "ok", "follow_ups": [{"item": "x"}]},
     ("POST", "/auth/login"): {"email": "a@b.c", "password": "x"},
     ("POST", "/uploads"): {"project_id": RID, "filename": "a.pdf", "size": 10, "mime": "x/y"},
     ("POST", "/projects/{pid}/documents"): {

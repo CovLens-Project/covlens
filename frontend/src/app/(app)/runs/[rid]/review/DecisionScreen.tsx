@@ -4,9 +4,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { DecisionAction, components } from "@covlens/contracts";
+import type { DecisionAction, Verdict, components } from "@covlens/contracts";
 import { LABELS_KO } from "@covlens/contracts";
-import { Button, Dialog } from "../../../../../components/ui";
+import { Badge, Button, Dialog } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
@@ -16,10 +16,12 @@ import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { ACTIONS, buildDecisions, t, targetsFor } from "./format";
+import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
 
 const DOCUMENT_ROLES = Object.keys(LABELS_KO.document_role);
+const isVerdict = (v: unknown): v is Verdict => typeof v === "string" && v in LABELS_KO.verdict;
 
 function RequestCard({ req }: { req: ReviewRequestOut }) {
   return (
@@ -31,14 +33,20 @@ function RequestCard({ req }: { req: ReviewRequestOut }) {
         {t("request_why")}: {req.why}
       </p>
       <p className={runStyles.muted}>
-        {fill(t("request_evidence"), { n: req.evidence?.length ?? 0 })} · {t("request_impact")}: {JSON.stringify(req.impact)}
+        {fill(t("request_evidence"), { n: req.evidence?.length ?? 0 })}
+        {typeof req.impact?.findings === "number" ? ` · ${fill(t("request_impact_findings"), { n: req.impact.findings })}` : ""}
       </p>
       {req.options.length > 0 ? (
         <ul className={runStyles.list}>
           {req.options.map((o) => (
             <li key={o.value}>
               {o.label}
-              {o.preview ? <span className={runStyles.muted}> · {t("request_preview")}: {JSON.stringify(o.preview)}</span> : null}
+              {isVerdict(o.preview?.verdict) ? (
+                <span className={runStyles.muted}>
+                  {" "}
+                  · {t("request_preview")} <Badge verdict={o.preview.verdict} />
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -53,6 +61,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const canDecide = hasRole(session?.user.role, "reviewer");
   const run = useQuery({ queryKey: ["run", rid], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }) });
   const review = useQuery({ queryKey: ["review", rid], queryFn: () => api.get("/v1/runs/{rid}/review", { params: { rid } }) });
+  const checklist = useQuery({ queryKey: ["checklist", rid], queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid } }) });
   const [action, setAction] = useState<DecisionAction>("approve");
   const [reason, setReason] = useState("");
   const [targets, setTargets] = useState<string[]>([]);
@@ -65,6 +74,9 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const built = buildDecisions({ action, reason, targets, option, supplements }, requests);
   const locked = review.data?.locked ?? true;
   const waiting = run.data?.status === "waiting_review";
+  const publishing = run.data?.status === "waiting_publish";
+  const published = run.data?.status === "published";
+  const left = (checklist.data?.items ?? []).filter((i) => i.status === "unchecked").length;
   const blocked = !canDecide || locked || !waiting;
   const selected = requests.find((r) => targets.includes(r.id));
 
@@ -102,26 +114,32 @@ export function DecisionScreen({ rid }: { rid: string }) {
       ) : null}
       {run.data && review.data ? (
         <>
+          <ReportSummary run={run.data} />
+          {checklist.data ? (
+            left > 0 ? (
+              <p className={runStyles.error}>{fill(t("left_line"), { count: left })}</p>
+            ) : (
+              <p className={styles.okline}>{fill(t("all_checked_line"), { total: checklist.data.total })}</p>
+            )
+          ) : null}
+          {locked && waiting ? (
+            <p className={runStyles.warn} role="status">
+              {t("locked")}{" "}
+              <Link className={runStyles.link} href={`/runs/${rid}/review`}>
+                {t("back_checklist")}
+              </Link>
+            </p>
+          ) : null}
+          {!canDecide ? <p className={runStyles.notice}>{t("reviewer_only")}</p> : null}
+          {!waiting && !publishing && !published ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
+          {publishing ? <PublishPanel run={run.data} canPublish={canDecide} /> : null}
+          {published ? <PublishedLine run={run.data} /> : null}
+        </>
+      ) : null}
+      {run.data && review.data && waiting ? (
+        <>
           <section className={runStyles.panel}>
-            <div className={runStyles.head}>
-              <h1 className={styles.heading}>
-                {t("decide_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span>
-              </h1>
-              <span>{labelFor("run_status", run.data.status)}</span>
-            </div>
-            {locked ? (
-              <p className={runStyles.warn} role="status">
-                {t("locked")}{" "}
-                <Link className={runStyles.link} href={`/runs/${rid}/review`}>
-                  {t("back_checklist")}
-                </Link>
-              </p>
-            ) : null}
-            {!canDecide ? <p className={runStyles.notice}>{t("reviewer_only")}</p> : null}
-            {!waiting ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
-          </section>
-          <section className={runStyles.panel}>
-            <h2>{t("requests_title")}</h2>
+            <h2 className={runStyles.panelTitle}>{t("requests_title")}</h2>
             {requests.length === 0 ? (
               <p>{t("requests_none")}</p>
             ) : (
@@ -134,18 +152,16 @@ export function DecisionScreen({ rid }: { rid: string }) {
           </section>
           <section className={runStyles.panel}>
             <fieldset className={styles.fieldset}>
-              <legend>{t("action_title")}</legend>
-              <div className={styles.choices}>
+              <legend>{t("decision_panel")}</legend>
+              <div className={styles.actionRow}>
                 {ACTIONS.map((a) => (
-                  <label key={a} className={styles.choice}>
+                  <label key={a} className={styles.actionBtn} data-action={a}>
                     <input type="radio" name="action" value={a} checked={action === a} onChange={() => pickAction(a)} disabled={blocked} />
-                    <span>
-                      {labelFor("decision_action", a)}
-                      <span className={runStyles.muted}> · {t(`help_${a}`)}</span>
-                    </span>
+                    {labelFor("decision_action", a)}
                   </label>
                 ))}
               </div>
+              <p className={styles.hint}>{t(`help_${action}`)}</p>
             </fieldset>
 
             {action === "approve" || action === "revise" || action === "reject" ? (

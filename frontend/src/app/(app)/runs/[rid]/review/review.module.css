@@ -76,3 +76,32 @@
 .noField span { display: block; margin-bottom: 6px; font-weight: 700; }
 .allLink { margin: 10px 0 0; font-size: 14px; }
 @media (max-width: 1020px) { .qtop { grid-template-columns: 1fr; } }
+
+/* review and publish (wireframe v3 review()) */
+.rsig { display: flex; align-items: stretch; gap: var(--s2); flex-wrap: wrap; margin: 0 0 var(--s3); padding: 14px 16px; border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.rsiglab { padding-right: var(--s3); margin-right: var(--s1); border-right: 1px solid var(--line); color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.rsiglab b { color: var(--ink); font-size: 16px; }
+.sig { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 88px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); }
+.sig b { font-size: 22px; line-height: 1.1; }
+.rsigrep { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex: 1 1 320px; margin-left: auto; padding: 8px 12px; border-radius: var(--radius-card); background: var(--sub); }
+.tag { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--sub); }
+.tag[data-tone="warn"] { background: var(--caution-bg); color: var(--caution-fg); }
+.tag[data-tone="ok"] { background: var(--ok-bg); color: var(--ok-fg); }
+.atable { width: 100%; border-collapse: collapse; border: 1.25px solid var(--line2); }
+.atable th { padding: 10px 12px; border: 1.25px solid var(--line2); background: var(--sub); color: var(--muted); font-size: var(--fs-table-head); text-align: left; }
+.atable td { padding: 8px 12px; border: 1.25px solid var(--line2); }
+.atable td input { width: 100%; min-height: 36px; }
+.atable tr[data-gap="true"] td { background: var(--caution-bg); }
+.qpub { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s4) 0 var(--s2); }
+.qpub button { min-height: 48px; min-width: 200px; }
+.paper { max-height: 60vh; overflow: auto; padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); line-height: 1.7; }
+.paper h3 { margin: var(--s4) 0 var(--s2); font-size: 17px; }
+.pubLine { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: 18px 22px; border-radius: 16px; background: var(--sub); }
+
+/* decision buttons (wireframe v3 .qpub): one row, the chosen one black, approve first */
+.actionRow { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.actionBtn { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1.25px solid var(--line2); border-radius: var(--radius-control); background: var(--surface); font-weight: 700; cursor: pointer; }
+.actionBtn input { position: absolute; opacity: 0; pointer-events: none; }
+.actionBtn:has(input:checked) { border-color: var(--black); background: var(--black); color: var(--on-black); }
+.actionBtn:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+.actionBtn:focus-within { outline: var(--focus-width) solid var(--ink); outline-offset: 2px; }

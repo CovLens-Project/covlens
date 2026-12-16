@@ -1,0 +1,203 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+import type { Verdict, components } from "@covlens/contracts";
+import { Badge, Button, Dialog } from "../../../../../components/ui";
+import { ApiError, api } from "../../../../../lib/api";
+import { fill } from "../../../../../lib/format";
+import runStyles from "../../runs.module.css";
+import styles from "./review.module.css";
+import { t } from "./format";
+
+type RunDetail = components["schemas"]["RunDetail"];
+type ReportDraft = components["schemas"]["ReportDraft"];
+type FollowUp = { item: string; owner: string; due: string };
+
+const SIG_ORDER: readonly Verdict[] = ["suspected_breach", "caution", "undeterminable", "normal"];
+// The draft exists once the run has resumed past the reviewer's decision (03 §2.3 draft node).
+const HAS_DRAFT: readonly RunDetail["status"][] = ["waiting_publish", "published"];
+
+export function useReportDraft(run: RunDetail) {
+  return useQuery({
+    queryKey: ["report-draft", run.id],
+    enabled: HAS_DRAFT.includes(run.status),
+    queryFn: () => api.get("/v1/runs/{rid}/report-draft", { params: { rid: run.id } }),
+  });
+}
+
+function ReportDialog({ run, draft, onClose }: { run: RunDetail; draft: ReportDraft; onClose: () => void }) {
+  return (
+    <Dialog open title={fill(t("report_title"), { name: run.project.name, run_no: run.run_no })} cancelLabel={t("close")} onCancel={onClose} size="wide">
+      <div className={styles.paper}>
+        {draft.sections.map((s) => (
+          <section key={s.key} data-section={s.key}>
+            <h3>{s.title}</h3>
+            {s.sentences.map((x, i) => (
+              <p key={`${s.key}-${i}`}>{x.text}</p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
+
+// Report summary bar (wireframe v3 .rsig): verdict counts on the left, the report version card on the right.
+export function ReportSummary({ run }: { run: RunDetail }) {
+  const draft = useReportDraft(run);
+  const [reading, setReading] = useState(false);
+  const c = run.counts;
+  const total = c.normal + c.caution + c.suspected_breach + c.undeterminable;
+  const published = run.status === "published";
+  return (
+    <div className={styles.rsig} role="group" aria-label={t("sig_label")}>
+      <span className={styles.rsiglab}>
+        {t("sig_title")}
+        <br />
+        <b>{fill(t("sig_count"), { count: total })}</b>
+      </span>
+      {SIG_ORDER.filter((v) => c[v] > 0).map((v) => (
+        <div key={v} className={styles.sig} data-verdict-count={v}>
+          <b>{c[v]}</b>
+          <Badge verdict={v} />
+        </div>
+      ))}
+      <div className={styles.rsigrep}>
+        {draft.data ? (
+          <>
+            <span>
+              <span className={styles.tag} data-tone={published ? "ok" : "warn"}>
+                {published ? t("published_tag") : draft.data.edited_by ? t("edited_tag") : t("draft_tag")}
+              </span>{" "}
+              <b>{fill(t("report_ver"), { n: draft.data.version })}</b>
+            </span>
+            <Button onClick={() => setReading(true)}>{t("read_report")}</Button>
+          </>
+        ) : (
+          <span className={runStyles.muted}>{draft.isPending && HAS_DRAFT.includes(run.status) ? t("loading") : t("draft_pending")}</span>
+        )}
+      </div>
+      {reading && draft.data ? <ReportDialog run={run} draft={draft.data} onClose={() => setReading(false)} /> : null}
+    </div>
+  );
+}
+
+// Waiting to publish: reviewer opinion, follow-ups, then 승인 및 내부 발행 (wireframe v3 review()).
+export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: boolean }) {
+  const qc = useQueryClient();
+  const draft = useReportDraft(run);
+  const [comment, setComment] = useState("");
+  const [follow, setFollow] = useState<FollowUp[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const publish = useMutation({
+    mutationFn: () =>
+      api.post("/v1/runs/{rid}:publish", {
+        params: { rid: run.id },
+        body: {
+          comment: comment.trim() === "" ? null : comment.trim(),
+          follow_ups: follow.filter((f) => f.item.trim() !== "").map((f) => ({ item: f.item.trim(), owner: f.owner.trim() || null, due: f.due || null })),
+        },
+      }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["run", run.id] }), qc.invalidateQueries({ queryKey: ["report-draft", run.id] })]),
+    onSettled: () => setConfirming(false),
+  });
+  const gaps = follow.filter((f) => f.item.trim() !== "" && (f.owner.trim() === "" || f.due === "")).length;
+  const issues = draft.data?.validation.issues ?? [];
+  const passed = draft.data?.validation.passed === true;
+  const blocked = !canPublish || !passed || publish.isPending;
+  const set = (i: number, patch: Partial<FollowUp>) => setFollow(follow.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+
+  return (
+    <>
+      <section className={runStyles.panel} aria-label={t("comment_title")}>
+        <h2 className={runStyles.panelTitle}>{t("comment_title")}</h2>
+        <textarea className={styles.memo} aria-label={t("comment_title")} placeholder={t("comment_ph")} value={comment} onChange={(e) => setComment(e.target.value)} disabled={!canPublish} />
+      </section>
+      <section className={runStyles.panel} aria-label={t("follow_title")}>
+        <div className={runStyles.panelHead}>
+          <h2>
+            {t("follow_title")} {gaps > 0 ? <span className={styles.tag} data-tone="warn">{fill(t("follow_gap"), { count: gaps })}</span> : null}
+          </h2>
+          <Button onClick={() => setFollow([...follow, { item: "", owner: "", due: "" }])} disabled={!canPublish}>
+            {t("add_follow")}
+          </Button>
+        </div>
+        {follow.length === 0 ? (
+          <p className={runStyles.muted}>{t("follow_none")}</p>
+        ) : (
+          <table className={styles.atable}>
+            <thead>
+              <tr>
+                <th>{t("col_no")}</th>
+                <th>{t("col_item")}</th>
+                <th>{t("col_owner")}</th>
+                <th>{t("col_due")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {follow.map((f, i) => (
+                <tr key={i} data-gap={f.owner.trim() === "" || f.due === "" ? "true" : undefined}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <input aria-label={t("col_item")} value={f.item} onChange={(e) => set(i, { item: e.target.value })} />
+                  </td>
+                  <td>
+                    <input aria-label={t("col_owner")} placeholder={t("owner_ph")} value={f.owner} onChange={(e) => set(i, { owner: e.target.value })} />
+                  </td>
+                  <td>
+                    <input type="date" aria-label={t("col_due")} value={f.due} onChange={(e) => set(i, { due: e.target.value })} />
+                  </td>
+                  <td>
+                    <Button onClick={() => setFollow(follow.filter((_, j) => j !== i))}>{t("delete")}</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <div className={styles.qpub}>
+        <Button kind="primary" disabled={blocked} onClick={() => setConfirming(true)}>
+          {t("publish")}
+        </Button>
+      </div>
+      {draft.isError ? <p role="alert" className={runStyles.error}>{t("draft_error")}</p> : null}
+      {issues.length > 0 ? <p className={runStyles.error}>{fill(t("publish_blocked"), { issues: issues.map((x) => x.message).join(" · ") })}</p> : null}
+      {publish.isError ? (
+        <p role="alert" className={runStyles.error}>
+          {publish.error instanceof ApiError ? publish.error.message : t("publish_error")}
+        </p>
+      ) : null}
+      <Dialog
+        open={confirming}
+        title={t("publish_confirm_title")}
+        confirmLabel={t("publish")}
+        cancelLabel={t("confirm_cancel")}
+        confirmDisabled={publish.isPending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => publish.mutate()}
+      >
+        <p>{fill(t("publish_confirm_body"), { n: draft.data?.version ?? 1 })}</p>
+        {gaps > 0 ? <p className={runStyles.warn}>{fill(t("publish_confirm_gap"), { count: gaps })}</p> : null}
+      </Dialog>
+    </>
+  );
+}
+
+export function PublishedLine({ run }: { run: RunDetail }) {
+  const draft = useReportDraft(run);
+  return (
+    <p className={styles.pubLine}>
+      <span className={styles.tag} data-tone="ok">
+        {t("published_tag")}
+      </span>{" "}
+      <b>{fill(t("published_line"), { n: draft.data?.version ?? 1 })}</b>{" "}
+      <Link className={runStyles.link} href={`/reports?project=${run.project.id}`}>
+        {t("view_reports")} →
+      </Link>
+    </p>
+  );
+}
