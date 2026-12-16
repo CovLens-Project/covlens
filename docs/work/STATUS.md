@@ -13,7 +13,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | A-01 | done | PR #3, lint 후속 PR #7 | |
 | A-02 | done | PR #16 (c452f46) | A-01 |
 | A-03 | done | PR #12 (c23ccf8) | |
-| A-04 | in-review | PR #18 | A-01 |
+| A-04 | done | PR #18 (30e7d5a) | A-01 |
 | A-05 | done | PR #14 (db74455) | |
 | B-01 | todo | | A-01, A-03 |
 | B-02 | todo | | B-01, C-04 |
@@ -44,7 +44,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | F-05 | todo | | F-04, D-08 |
 | F-06 | todo | | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
-| G-02 | in-review | PR #19 | F-01, G-01 |
+| G-02 | done | PR #19 (4534889) | F-01, G-01 |
 | G-03 | todo | | G-02 |
 | G-04 | todo | | G-02 |
 | G-05 | todo | | G-02 |
