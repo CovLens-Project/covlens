@@ -99,10 +99,13 @@ def _wrap(
                 "warnings": [{"source": name, "code": "prep_failed", "message": reason}],
             }
 
+        # A node can hand the step row extra counts and lists (compare's excluded items).
+        extra_summary = update.pop("step_summary", None) or {}
         input_set_id = update.get("input_set_id", state["input_set_id"])
         if name == "intake":
             await recorder.set_run(run_id, input_set_id=input_set_id)
         summary = {"prep": update["prep"]} if "prep" in update else {}
+        summary.update(extra_summary)
         await finish(input_set_id, StepStatus.DONE, summary)
         return update
 

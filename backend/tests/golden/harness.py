@@ -10,29 +10,30 @@ import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path, PurePath
-from typing import Any, Literal
+from typing import Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict
 
 from covlens.domain.config import load_project
-from covlens.domain.formulas import CalcResult, calc
-from covlens.domain.formulas.registry import round_display
-from covlens.domain.judge import JudgeInput, JudgeResult, judge
+from covlens.domain.formulas.vl import OutageInput
 from covlens.domain.types import RuleStatus
 from covlens.domain.versions import VersionCandidate
+from covlens.graph.compare_core import (
+    Assessment,
+    AvailabilityFacts,
+    CheckContext,
+    CodFacts,
+    RuleGroup,
+    RuleSpec,
+    assess_availability,
+    assess_cod,
+    assess_unevaluable,
+    group_rules,
+)
 from covlens.ingest.clauses import ClauseDraft, hash_clause_text
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
-
-# Weakest status first: the item takes the most blocking status among the rules it relies on.
-_STATUS_ORDER = (
-    RuleStatus.NEEDS_HUMAN,
-    RuleStatus.PENDING_APPROVAL,
-    RuleStatus.RUN_APPROVED,
-    RuleStatus.HUMAN_REVISED,
-    RuleStatus.REUSED,
-)
 
 
 class Rule(BaseModel):
@@ -71,13 +72,7 @@ class RuleSet(BaseModel):
         return next((r for r in self.rules if r.comparison == comparison), None)
 
 
-class ItemOutcome(BaseModel):
-    """What `compare` would persist for one check item: calc records plus the verdict."""
-
-    judge_input: JudgeInput
-    result: JudgeResult
-    calcs: dict[str, CalcResult] = {}
-    notes: list[str] = []  # rule ids that need a human but do not block the verdict
+ItemOutcome = Assessment
 
 
 def load_case(name: str) -> dict[str, Any]:
@@ -90,191 +85,87 @@ def load_rules(name: str) -> RuleSet:
     return RuleSet.model_validate(raw)
 
 
-def aggregate_status(rules: list[Rule]) -> RuleStatus:
-    statuses = {r.status for r in rules if r.affects_verdict}
-    return next((s for s in _STATUS_ORDER if s in statuses), RuleStatus.REUSED)
+def to_spec(rule: Rule) -> RuleSpec:
+    """Fixture rule -> the object compare takes (the node builds the same from a DB row)."""
+    return RuleSpec(
+        rule_id=rule.rule_id,
+        slot_key=rule.slot_key,
+        metric=rule.metric,
+        formula_id=rule.formula_id,
+        threshold=rule.threshold,
+        unit="MWh" if rule.comparison == "target_mwh" else "",
+        status=rule.status,
+        evidence_ids=rule.evidence_ids,
+        affects_verdict=rule.affects_verdict,
+    )
 
 
-def _judge_input(
-    rules: RuleSet,
-    *,
-    as_of: date,
-    period_end: date | None,
-    missing_inputs: list[str] | None = None,
-    interpretation_unresolved: bool = False,
-    compliance: Literal["met", "not_met", "not_applicable"] = "not_applicable",
-    **measures: Any,
-) -> JudgeInput:
+def context(rules: RuleSet, *, as_of: date, period_end: date | None) -> CheckContext:
     config = load_project(rules.project)
     policy = config.alert_policy
-    relied_on = [r for r in rules.rules if r.affects_verdict]
-    return JudgeInput(
-        evidence_ids=[e for r in relied_on for e in r.evidence_ids],
-        missing_inputs=missing_inputs or [],
-        has_formula=all(r.formula_id is not None for r in relied_on),
-        has_criterion=bool(relied_on),
-        version_conflict=False,
-        definition_mismatch=False,
-        rule_status=aggregate_status(rules.rules),
-        interpretation_unresolved=interpretation_unresolved,
-        compliance=compliance,
+    return CheckContext(
+        as_of=as_of,
+        period_end=period_end,
         margin_caution_ratio=policy.margin_caution_ratio,
         material_deviation_ratio=policy.material_deviation_ratio,
         alert_policy_version=config.alert_policy_version,
-        as_of=as_of,
-        period_end=period_end,
-        **measures,
     )
+
+
+def _group(rules: RuleSet, family: str) -> RuleGroup:
+    specs = [to_spec(r) for r in rules.rules if r.affects_verdict]
+    return next(g for g in group_rules(specs) if g.family == family)
 
 
 def run_availability(
     case: dict[str, Any], rules: RuleSet, *, deducted: set[str], as_of: date | None = None
 ) -> ItemOutcome:
-    """Viking Link availability: vl.availability -> margin / target gap / model deviation."""
+    """Viking Link availability through compare_core (the code the node runs)."""
     params = case["licence_parameters"]
-    min_rule = rules.by_comparison("min_ratio")
-    target_rule = rules.by_comparison("target_mwh")
-    model_rule = rules.by_comparison("model_assumption")
-    assert min_rule.threshold and target_rule.threshold and model_rule.threshold
-
-    availability = calc(
-        "vl.availability",
-        1,
-        {
-            "rated_capacity_mw": params["rated_capacity_mw"],
-            "hours_in_relevant_year": params["hours_per_relevant_year"],
-            "outages": [
-                {
-                    "outage_id": o["outage_id"],
-                    "outage_mwh": o["outage_mwh"],
-                    "deducted": o["outage_id"] in deducted,
-                }
-                for o in case["outages"]
-            ],
-        },
+    model_rule = rules.find("model_assumption")
+    facts = AvailabilityFacts(
+        rated_capacity_mw=Decimal(str(params["rated_capacity_mw"])),
+        hours_in_relevant_year=Decimal(str(params["hours_per_relevant_year"])),
+        outages=[
+            OutageInput(
+                outage_id=o["outage_id"],
+                outage_mwh=Decimal(str(o["outage_mwh"])),
+                deducted=o["outage_id"] in deducted,
+            )
+            for o in case["outages"]
+        ],
+        model_ratio=Decimal(model_rule.threshold) if model_rule and model_rule.threshold else None,
     )
-    actual = availability.result["actual_availability_mwh"]
-    mpa = availability.intermediates["max_possible_availability_mwh"]
-    assert isinstance(actual, Decimal) and isinstance(mpa, Decimal)
-
-    assert min_rule.formula_id and target_rule.formula_id and model_rule.formula_id
-    margin = calc(
-        min_rule.formula_id,
-        min_rule.formula_version or 1,
-        {
-            "actual_availability_mwh": actual,
-            "max_possible_availability_mwh": mpa,
-            "minimum_ratio": min_rule.threshold,
-            "rated_capacity_mw": params["rated_capacity_mw"],
-        },
-    )
-    gap = calc(
-        target_rule.formula_id,
-        target_rule.formula_version or 1,
-        {
-            "actual_availability_mwh": actual,
-            "max_possible_availability_mwh": mpa,
-            "target_mwh": target_rule.threshold,
-        },
-    )
-    model_ratio = Decimal(model_rule.threshold)
-    deviation = calc(
-        model_rule.formula_id,
-        model_rule.formula_version or 1,
-        {
-            "actual_availability_mwh": actual,
-            "max_possible_availability_mwh": mpa,
-            "model_ratio": model_ratio,
-        },
-    )
-    margin_mwh = margin.result["margin_mwh"]
-    deviation_mwh = deviation.result["deviation_mwh"]
-    model_mwh = deviation.result["model_mwh"]
-    below_target = gap.result["below_target"]
-    assert isinstance(margin_mwh, Decimal) and isinstance(deviation_mwh, Decimal)
-    assert isinstance(model_mwh, Decimal) and isinstance(below_target, bool)
-
-    # The model assumption is a mismatch when it differs from the licence target (01 §6 CASE-2).
-    target_pct = Decimal(target_rule.params["target_pct"])
-    consistency_mismatch = round_display(model_ratio * 100) != target_pct
-    # "met" is the minimum availability (80%); its headroom is already in margin_ratio.
-    compliance: Literal["met", "not_met"] = "met" if margin_mwh >= 0 else "not_met"
-
-    effective_as_of = as_of or date.fromisoformat(case["as_of"])
-    judge_input = _judge_input(
+    ctx = context(
         rules,
-        as_of=effective_as_of,
+        as_of=as_of or date.fromisoformat(case["as_of"]),
         period_end=date.fromisoformat(case["relevant_year"]["end"]),
-        compliance=compliance,
-        margin_ratio=margin_mwh / mpa,
-        deviation_ratio=deviation_mwh / model_mwh,
-        consistency_mismatch=consistency_mismatch,
-        below_target=below_target,
     )
-    return ItemOutcome(
-        judge_input=judge_input,
-        result=judge(judge_input),
-        calcs={
-            "availability": availability,
-            "margin": margin,
-            "target_gap": gap,
-            "model_deviation": deviation,
-        },
-    )
+    return assess_availability(_group(rules, "vl.margin_to_min"), facts, ctx)
 
 
 def run_cod(case: dict[str, Any], rules: RuleSet) -> ItemOutcome:
-    """AT Solar COD: delay days, termination-request date, COD change limit."""
-    expected = case["expected"]
+    """AT Solar COD through compare_core."""
     contract_rule = rules.by_comparison("date_not_after")
-    term_rule = rules.by_comparison("months_after_cod")
-    limit_rule = rules.by_comparison("max_years")
-    assert contract_rule.threshold and term_rule.threshold and limit_rule.threshold
-    assert contract_rule.formula_id and term_rule.formula_id and limit_rule.formula_id
-
-    as_of = date.fromisoformat(case["as_of"])
-    delay = calc(
-        contract_rule.formula_id,
-        contract_rule.formula_version or 1,
-        {"contract_cod": contract_rule.threshold, "actual_cod": expected["actual_cod"]},
+    assert contract_rule.threshold
+    facts = CodFacts(
+        contract_cod=date.fromisoformat(contract_rule.threshold),
+        actual_cod=date.fromisoformat(case["expected"]["actual_cod"]),
     )
-    termination = calc(
-        term_rule.formula_id,
-        term_rule.formula_version or 1,
-        {
-            "contract_cod": contract_rule.threshold,
-            "months_after_cod": int(term_rule.threshold),
-            "as_of": as_of,
-        },
-    )
-    change_limit = calc(
-        limit_rule.formula_id,
-        limit_rule.formula_version or 1,
-        {
-            "contract_cod": contract_rule.threshold,
-            "max_years": int(limit_rule.threshold),
-            "as_of": expected["actual_cod"],
-        },
-    )
-    compliance: Literal["met", "not_met"] = "not_met" if delay.result["late"] else "met"
-    judge_input = _judge_input(
+    ctx = context(
         rules,
-        as_of=as_of,
+        as_of=date.fromisoformat(case["as_of"]),
         period_end=date.fromisoformat(case["period_checked"]["end"]),
-        compliance=compliance,
     )
-    return ItemOutcome(
-        judge_input=judge_input,
-        result=judge(judge_input),
-        calcs={"delay": delay, "termination": termination, "change_limit": change_limit},
-        notes=[r.rule_id for r in rules.rules if not r.affects_verdict and r.status != "reused"],
-    )
+    outcome = assess_cod(_group(rules, "at.cod_delay_days"), facts, ctx)
+    notes = [r.rule_id for r in rules.rules if not r.affects_verdict and r.status != "reused"]
+    return outcome.model_copy(update={"notes": notes})
 
 
 def run_unevaluable(rules: RuleSet, *, missing_inputs: list[str], as_of: date) -> ItemOutcome:
     """An item whose inputs are missing: no calc runs, judge returns undeterminable."""
-    judge_input = _judge_input(rules, as_of=as_of, period_end=None, missing_inputs=missing_inputs)
-    return ItemOutcome(judge_input=judge_input, result=judge(judge_input))
+    ctx = context(rules, as_of=as_of, period_end=None)
+    return assess_unevaluable([to_spec(r) for r in rules.rules], ctx, missing_inputs=missing_inputs)
 
 
 def version_candidates(registered: list[dict[str, Any]]) -> list[VersionCandidate]:

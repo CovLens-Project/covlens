@@ -218,6 +218,8 @@ class ProjectConfig(_Strict):
     metrics: list[Metric]
     formulas: dict[str, str]
     alert_policy: AlertPolicy
+    # Fixed licence values some formulas take as inputs (e.g. hours in the relevant year).
+    licence_parameters: dict[str, Decimal] = {}
     factor_tree: list[FactorTree]
     cause_dictionary: list[CauseEntry]
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None

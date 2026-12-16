@@ -1,8 +1,7 @@
 """CASE-1~3 golden tests: every row of 01_REQUIREMENTS §6 (task C-05).
 
-Rows that `calc` and `judge` can reproduce run through harness.py. Rows that need a node that
-does not exist yet are strict xfails that spell out the expected values and name the task that
-will make them pass; when that task lands the xfail fails strictly and must be turned into a test.
+Every row runs through harness.py, which fills `graph/compare_core.py` (the code the `compare`
+node runs, D-05) from CASE JSON and fixture rules.
 """
 
 from datetime import date
@@ -147,14 +146,11 @@ def test_case2_rerun_without_approval_document() -> None:
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D-05: compare owns the outage treatment (Authority decision vs notice only)",
-)
 def test_case2_out_2025_03_is_undeterminable_with_human_check() -> None:
     # The Exceptional Event needs an Authority decision and there is only an operator notice.
-    # Expected: the sub-item is undeterminable, flagged human_check, and OUT-2025-03 stays in
-    # sum_io (not deducted). The node must produce this from the documents, not from this test.
+    # The sub-item is undeterminable, flagged human_check, and OUT-2025-03 stays in sum_io
+    # (not deducted). compare derives it from the outage record: an exclusion is claimed and
+    # no approval document is paired (03 §4.4).
     from covlens.graph.nodes.compare import run_outage_treatment
 
     case = load_case(CASE2)
@@ -162,6 +158,11 @@ def test_case2_out_2025_03_is_undeterminable_with_human_check() -> None:
     assert treatment.result.verdict == Verdict.UNDETERMINABLE
     assert Flag.HUMAN_CHECK in treatment.result.flags
     assert treatment.deducted is False
+    # The approved one is deducted and needs no person; the plain one stays in the total.
+    assert run_outage_treatment(case, outage_id="OUT-2025-02").deducted is True
+    assert run_outage_treatment(case, outage_id="OUT-2025-02").result.verdict == Verdict.NORMAL
+    assert run_outage_treatment(case, outage_id="OUT-2025-01").deducted is False
+    assert run_outage_treatment(case, outage_id="OUT-2025-01").result.verdict == Verdict.NORMAL
 
 
 # --- CASE-3 -------------------------------------------------------------------------------

@@ -35,6 +35,7 @@ from covlens.api.schemas.reports import (
 )
 from covlens.api.schemas.reports import ReportListItem, ReportSection, WatchlistProposal
 from covlens.api.schemas.runs import (
+    ExcludedItem,
     RunCounts,
     RunDetail,
     RunExclusion,
@@ -106,7 +107,28 @@ async def _counts(db: AsyncSession, runs: list[Run]) -> dict[UUID, RunCounts]:
         fields[run_id][Verdict(verdict).value] += n
         fields[run_id]["human_check"] += human
         fields[run_id]["pending_approval"] += pending
+    excluded = await _compare_summaries(db, runs)
+    for run_id, summary in excluded.items():
+        fields[run_id]["excluded"] = len(_excluded_items(summary))
     return {r.id: RunCounts(**fields[r.id]) for r in runs}
+
+
+async def _compare_summaries(db: AsyncSession, runs: list[Run]) -> dict[UUID, Any]:
+    """`compare` step summaries of each run's current round (it stores its excluded items)."""
+    rows = await db.execute(
+        select(RunStepRow.run_id, RunStepRow.summary)
+        .join(
+            Run,
+            (Run.id == RunStepRow.run_id) & (Run.current_input_set_id == RunStepRow.input_set_id),
+        )
+        .where(RunStepRow.node == "compare", RunStepRow.run_id.in_([r.id for r in runs]))
+    )
+    return {run_id: summary for run_id, summary in rows.all()}
+
+
+def _excluded_items(summary: Any) -> list[ExcludedItem]:
+    raw = summary.get("excluded_items") if isinstance(summary, dict) else None
+    return [ExcludedItem.model_validate(i) for i in raw] if isinstance(raw, list) else []
 
 
 async def _updated_at(db: AsyncSession, runs: list[Run]) -> dict[UUID, dt.datetime]:
@@ -385,10 +407,10 @@ async def run_detail(db: AsyncSession, run: Run) -> RunDetail:
         inputs=inputs,
         exclusions=exclusions,
         missing=list(run.missing),
-        # Nothing stores warnings or the items left out of a run yet: both stay empty.
+        # Nothing stores warnings yet; the items left out come from the compare step's summary.
         warnings=[],
         parent_run_id=run.parent_run_id,
-        excluded_items=[],
+        excluded_items=_excluded_items((await _compare_summaries(db, [run])).get(run.id)),
     )
 
 
