@@ -1248,6 +1248,7 @@
     "auto_publish_blocked": "자동 발행 보류",
     "publish_resume_consumed": "발행 재개 처리",
     "supplement_resumed": "보완 후 점검 재개",
+    "run_invalidated": "새 문서 판으로 실행 무효화",
     "rule_approved": "규칙 승인",
     "rule_revised": "규칙 수정",
     "rule_rejected": "규칙 반려",
