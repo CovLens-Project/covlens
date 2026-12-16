@@ -12,9 +12,15 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.db.models import Document, DocumentVersion, Project
+from covlens.db.models import Document, DocumentVersion, Project, ReviewDecision, ReviewRequest
 from covlens.domain.config import load_project
-from covlens.domain.versions import ExclusionReason, VersionCandidate, select_versions
+from covlens.domain.types import DecisionAction, ReviewRequestKind
+from covlens.domain.versions import (
+    ExclusionReason,
+    VersionCandidate,
+    apply_version_choices,
+    select_versions,
+)
 
 
 class _Frozen(BaseModel):
@@ -51,12 +57,35 @@ class IntakePlan(_Frozen):
         return sorted({role for roles in self.missing.values() for role in roles})
 
 
+async def chosen_versions(session: AsyncSession, run_id: uuid.UUID) -> dict[str, str]:
+    """Versions a reviewer picked for conflicting documents of this run (03 §2.3): document
+    key -> version key. The newest decision of a document wins."""
+    rows = await session.execute(
+        select(ReviewRequest.target_id, ReviewDecision.payload)
+        .join(ReviewDecision, ReviewDecision.request_id == ReviewRequest.id)
+        .where(
+            ReviewRequest.run_id == run_id,
+            ReviewRequest.kind == ReviewRequestKind.VERSION_CONFLICT.value,
+            ReviewDecision.action == DecisionAction.APPROVE.value,
+        )
+        .order_by(ReviewDecision.created_at)
+    )
+    return {
+        str(target): str(payload["document_version_id"])
+        for target, payload in rows
+        if target is not None and payload and payload.get("document_version_id")
+    }
+
+
 async def plan_intake(
     session: AsyncSession,
     project_id: uuid.UUID,
     reference_date: date,
     check_items: Sequence[str] | None = None,
+    *,
+    run_id: uuid.UUID | None = None,
 ) -> IntakePlan:
+    """`run_id` lets a run's earlier version-conflict decisions apply; a preview passes none."""
     # Two queries whatever the number of documents: the project, then all its versions.
     project = (await session.execute(select(Project).where(Project.id == project_id))).scalar_one()
     required = load_project(project.config_key).required_inputs
@@ -85,6 +114,8 @@ async def plan_intake(
         for v, role in rows
     ]
     selection = select_versions(candidates, reference_date)
+    if run_id is not None:
+        selection = apply_version_choices(selection, await chosen_versions(session, run_id))
 
     used = [versions[key] for key in (*selection.selected, *selection.undated)]
     roles_by_version = {str(v.id): role for v, role in rows}

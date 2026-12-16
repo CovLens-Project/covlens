@@ -33,10 +33,32 @@ MAX_REASON_CHARS = 200
 NeedsReview = Callable[[RunState], bool | Awaitable[bool]]
 
 
-def always_review(state: RunState) -> bool:
-    # 03 §2.2: a first check has no pre-approved rules, so it always hits condition 1.
-    # D-05/D-06 replace this with the real four conditions.
-    return True
+def review_required(state: RunState) -> bool:
+    """The answer `review_gate` wrote (03 §2.2). With no answer (a node replaced in a test)
+    a person looks: skipping review is the one mistake that cannot be undone."""
+    gate = state.get("review") or {}
+    return bool(gate.get("needed", True))
+
+
+def _gated(fn: NodeFn, needs_review: NeedsReview) -> NodeFn:
+    """Make `state["review"]` the one answer to "does a person look?".
+
+    It is a dict when review is needed and None when not, which is what the router and
+    `publish_gate` read (auto publish passes both). Deciding here, after the gate's own reads,
+    is also where a test's `needs_review` takes effect.
+    """
+
+    async def node(state: RunState) -> dict[str, Any]:
+        update = await fn(state)
+        merged: RunState = {**state, **update}  # type: ignore[typeddict-item]
+        decision = needs_review(merged)
+        if inspect.isawaitable(decision):
+            decision = await decision
+        gate = update.get("review") or {"reasons": []}
+        update["review"] = {**gate, "needed": True} if decision else None
+        return update
+
+    return node
 
 
 def _failure_reason(exc: BaseException) -> str:
@@ -134,13 +156,14 @@ def build_graph(
     checkpointer: BaseCheckpointSaver[Any],
     recorder: StepRecorder,
     *,
-    needs_review: NeedsReview = always_review,
+    needs_review: NeedsReview = review_required,
     node_overrides: dict[str, NodeFn] | None = None,
     prep_retry_interval: float = 0.5,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     """`node_overrides` and `needs_review` exist so tests can inject failures and the
     "no review needed" path without touching the DB conditions."""
     nodes = {**NODES, **(node_overrides or {})}
+    nodes["review_gate"] = _gated(nodes["review_gate"], needs_review)
     retry = RetryPolicy(
         max_attempts=PREP_MAX_ATTEMPTS,
         initial_interval=prep_retry_interval,
@@ -150,11 +173,8 @@ def build_graph(
         retry_on=Exception,
     )
 
-    async def route_after_review_gate(state: RunState) -> str:
-        decision = needs_review(state)
-        if inspect.isawaitable(decision):
-            decision = await decision
-        return "human_review" if decision else "draft"
+    def route_after_review_gate(state: RunState) -> str:
+        return "human_review" if state.get("review") else "draft"
 
     graph = StateGraph(RunState)
     for name, fn in nodes.items():

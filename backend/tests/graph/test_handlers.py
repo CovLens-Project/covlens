@@ -24,7 +24,7 @@ async def test_start_and_resume_handlers(
         resume = {
             "run_id": str(run_id),
             "route": "approve",
-            "decision_ids": [str(uuid.uuid4())],
+            "decision_ids": [],
             "reviewer_id": str(uuid.uuid4()),
         }
         await handlers[JobKind.RUN_RESUME](job(JobKind.RUN_RESUME, run_id, resume))

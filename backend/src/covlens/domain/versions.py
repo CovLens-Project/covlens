@@ -4,7 +4,7 @@ Pure: candidates in, a selection out. The source of a document (`is_mock`) is no
 so a mock version is chosen exactly like a real one (D-32).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from typing import Literal
 
@@ -99,4 +99,34 @@ def select_versions(candidates: Sequence[VersionCandidate], as_of: date) -> Vers
             )
     return VersionSelection(
         selected=selected, undated=undated, excluded=excluded, conflicts=conflicts
+    )
+
+
+def apply_version_choices(
+    selection: VersionSelection, choices: Mapping[str, str]
+) -> VersionSelection:
+    """Settle conflicts a person already decided: `choices` maps document key to the chosen
+    version key. The other conflicting versions are excluded as superseded. A choice that is not
+    one of the conflicting versions leaves the conflict open (03 §2.3 "판 충돌 결정")."""
+    selected = list(selection.selected)
+    excluded = list(selection.excluded)
+    conflicts: list[VersionConflict] = []
+    for conflict in selection.conflicts:
+        choice = choices.get(conflict.document_key)
+        if choice is None or choice not in conflict.version_keys:
+            conflicts.append(conflict)
+            continue
+        selected.append(choice)
+        excluded.extend(
+            ExcludedVersion(
+                document_key=conflict.document_key,
+                version_key=key,
+                role=conflict.role,
+                reason="superseded",
+            )
+            for key in conflict.version_keys
+            if key != choice
+        )
+    return VersionSelection(
+        selected=selected, undated=selection.undated, excluded=excluded, conflicts=conflicts
     )

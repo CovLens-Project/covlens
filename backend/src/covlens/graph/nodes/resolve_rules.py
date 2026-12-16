@@ -21,6 +21,7 @@ from covlens.db.models import (
     ReviewRequest,
     RuleVersion,
 )
+from covlens.db.models.review import REQUEST_PENDING
 from covlens.domain.config import ClauseTypes, ProjectConfig, load_clause_types, load_project
 from covlens.domain.types import ReviewRequestKind, RuleStatus
 from covlens.graph.cross_references import (
@@ -56,7 +57,6 @@ __all__ = [
 
 NODE = "resolve_rules"
 PREP_KEY = "rules"
-REQUEST_PENDING = "pending"
 HUMAN_AUTHOR_PREFIX = "user:"
 
 # Slot results (also the values in the coverage report).
