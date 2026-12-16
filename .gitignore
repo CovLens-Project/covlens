@@ -28,7 +28,7 @@ coverage/
 dataset/
 sources/
 *_LOCAL_ONLY*
-models/
+/models/
 *.onnx
 eval/results/
 
