@@ -17,10 +17,14 @@ from langchain_core.runnables.config import var_child_runnable_config
 from sqlalchemy import Engine, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from covlens.api.follow_up_view import FollowUpSnapshot
 from covlens.db.models import (
     AuditEvent,
     CalcRecord,
+    Explanation,
     Finding,
+    FollowUp,
+    Hypothesis,
     Publication,
     ReportDraft,
     WatchlistProposal,
@@ -32,7 +36,7 @@ from covlens.graph.draft_core import DraftBasis, ItemBasis, issues_of
 from covlens.graph.nodes import NodeFn, draft, publish
 from covlens.graph.nodes.publish_gate import DraftNotPublishable
 from covlens.graph.publish_bundle import bundle_key
-from covlens.graph.state import ResumePayload, RunState
+from covlens.graph.state import PublishRequestPayload, ResumePayload, RunState
 from covlens.llm.calllog import InMemoryCallLog
 from covlens.llm.errors import LlmFailed
 from covlens.llm.explain import EvidenceRef, Fact, FindingSummary
@@ -712,3 +716,176 @@ async def test_bundle_is_stored_in_s3_under_its_version_key(
         assert body["run_id"] == str(world.case.run_id)
     finally:
         store.delete(key)
+
+
+# --- publish request: comment and follow-ups (F-05, D-42) ----------------------------------------
+
+FULL_EVIDENCE = {
+    "kind": "clause", "evidence_id": CLAUSE, "document_title": "MOCK Contract",
+    "version_label": "v1", "clause_no": "SC4", "page": 3, "excerpt": "Availability 93.4%",
+    "translation_status": "done",
+}  # fmt: skip
+REQUEST = {
+    "comment": "checked with the operator",
+    "follow_ups": [
+        {"item": "Ask for the outage log", "owner": "Ops", "due": "2026-02-01"},
+        {"item": "Recheck next quarter"},
+    ],
+}
+
+
+async def explain_finding(sessions: Sessions, world: World) -> None:
+    """Give the finding the full evidence shape the API reads, a cause and one hypothesis."""
+    async with sessions() as s, s.begin():
+        finding = await s.scalar(select(Finding).where(Finding.run_id == world.case.run_id))
+        assert finding is not None
+        finding.evidence = [FULL_EVIDENCE]
+        explanation = Explanation(finding_id=finding.id, factors=[], unexplained=False)
+        s.add(explanation)
+        await s.flush()
+        s.add(
+            Hypothesis(
+                explanation_id=explanation.id, text="Planned outage", check={}, outcome="supported",
+                evidence=[FULL_EVIDENCE],
+            )
+        )  # fmt: skip
+
+
+async def follow_ups_of(sessions: Sessions, world: World) -> list[FollowUp]:
+    async with sessions() as s:
+        rows = await s.scalars(
+            select(FollowUp).where(FollowUp.run_id == world.case.run_id).order_by(FollowUp.title)
+        )
+        return list(rows)
+
+
+def reviewed(**extra: Any) -> dict[str, Any]:
+    return {"needed": True, "published_by": "user-1", "publish_request": REQUEST, **extra}
+
+
+async def test_publish_creates_follow_ups_with_a_snapshot_and_keeps_the_comment(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps, storage: MemoryStorage
+) -> None:
+    await explain_finding(sessions, world)
+    draft_id = await drafted(world, sessions, backend, deps)
+    state = world.state(draft_id=draft_id, review=reviewed())
+    first = await run_node(publish.run, state, sessions, deps)
+    again = await run_node(publish.run, state, sessions, deps)  # a resume runs the node again
+    assert first == again
+    rows = await follow_ups_of(sessions, world)
+    assert [(r.title, r.owner, r.due_date, r.status, r.source) for r in rows] == [
+        ("Ask for the outage log", "Ops", dt.date(2026, 2, 1), "open", "manual"),
+        ("Recheck next quarter", None, None, "open", "manual"),
+    ]  # still two after the second run
+    assert str(rows[0].publication_id) == first["publication_id"]
+    snapshot = FollowUpSnapshot.model_validate(rows[0].snapshot)
+    assert snapshot.review_comment == REQUEST["comment"]
+    assert [(f.title, f.verdict.value) for f in snapshot.findings] == [("a", "caution")]
+    assert snapshot.cause_status == "explained"
+    assert [(h.text, h.outcome.value) for h in snapshot.hypotheses] == [
+        ("Planned outage", "supported")
+    ]
+    assert [e.evidence_id for e in snapshot.evidence] == [CLAUSE]
+    (pub,) = await world.publications()
+    assert json.loads(storage.read_bytes(pub.s3_key))["review_comment"] == REQUEST["comment"]
+    async with sessions() as s:
+        event = await s.scalar(
+            select(AuditEvent).where(
+                AuditEvent.run_id == world.case.run_id, AuditEvent.event == "published"
+            )
+        )
+    assert event is not None and event.data["follow_ups"] == 2
+    assert "outage" not in json.dumps(event.data) and "checked" not in json.dumps(event.data)
+
+
+async def test_auto_publish_makes_no_follow_ups_and_no_comment(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps, storage: MemoryStorage
+) -> None:
+    draft_id = await drafted(world, sessions, backend, deps)
+    await run_node(publish.run, world.state(draft_id=draft_id), sessions, deps)
+    assert await follow_ups_of(sessions, world) == []
+    (pub,) = await world.publications()
+    assert json.loads(storage.read_bytes(pub.s3_key))["review_comment"] is None
+
+
+async def test_a_reviewer_without_follow_ups_still_keeps_the_comment(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps, storage: MemoryStorage
+) -> None:
+    draft_id = await drafted(world, sessions, backend, deps)
+    review = reviewed(publish_request={"comment": "fine", "follow_ups": []})
+    await run_node(publish.run, world.state(draft_id=draft_id, review=review), sessions, deps)
+    assert await follow_ups_of(sessions, world) == []
+    (pub,) = await world.publications()
+    assert json.loads(storage.read_bytes(pub.s3_key))["review_comment"] == "fine"
+
+
+def test_publish_request_is_refused_with_any_other_route() -> None:
+    request = PublishRequestPayload(comment="x")
+    ResumePayload(
+        route="publish", decision_ids=[], reviewer_id=uuid.uuid4(), publish_request=request
+    )
+    for route in ("approve", "revise_rules", "supplement", "reject_run"):
+        with pytest.raises(ValueError, match="publish_request"):
+            ResumePayload(
+                route=route, decision_ids=[], reviewer_id=uuid.uuid4(), publish_request=request
+            )  # type: ignore[arg-type]
+
+
+async def test_gate_hands_the_request_to_publish_and_a_new_draft_version_is_the_one_published(
+    migrated_engine: Engine,
+    new_runner: RunnerFactory,
+    sessions: Sessions,
+    backend: FakeBackend,
+    deps: NodeDeps,
+) -> None:
+    case = Case(migrated_engine, auto_publish=False)
+    nodes = with_evidence(case, case.nodes({"s1": "reused"}, [Item("a", "s1")], []), sessions)
+    backend.queue("draft_paragraphs", ok_reply())
+    async with new_runner(node_overrides=nodes, deps=deps) as runner:
+        await runner.start_run(case.run_id)
+        await runner.resume_run(case.run_id, payload_for(case, "approve", []))
+        assert await runner.paused_node(case.run_id) == "publish_gate"
+        # The API saves an edit as a new version; the state still names version 1.
+        await add_edited_version(sessions, case, "검토자가 고친 문장이다. 기준값은 93.4%이다.")
+        resume = ResumePayload(
+            route="publish", decision_ids=[], reviewer_id=case.user,
+            publish_request=PublishRequestPayload.model_validate(REQUEST),
+        )  # fmt: skip
+        await runner.resume_run(case.run_id, resume)
+    (pub,) = await publications_of(sessions, case)
+    assert pub.published_by == str(case.user)
+    async with sessions() as s:
+        newest = await s.scalar(
+            select(ReportDraft)
+            .where(ReportDraft.run_id == case.run_id)
+            .order_by(ReportDraft.version.desc())
+        )
+        rows = list(await s.scalars(select(FollowUp).where(FollowUp.run_id == case.run_id)))
+    assert newest is not None and newest.version == 2 and pub.report_draft_id == newest.id
+    assert len(rows) == 2
+
+
+async def add_edited_version(sessions: Sessions, case: Case, sentence: str) -> None:
+    async with sessions() as s, s.begin():
+        previous = (
+            await s.scalars(
+                select(ReportDraft)
+                .where(ReportDraft.run_id == case.run_id)
+                .order_by(ReportDraft.version.desc())
+            )
+        ).first()
+        assert previous is not None
+        s.add(
+            ReportDraft(
+                run_id=case.run_id, input_set_id=previous.input_set_id,
+                version=previous.version + 1,
+                sections={
+                    **previous.sections,
+                    "paragraphs": [
+                        {"item_key": "a",
+                         "sentences": [{"sentence": sentence, "evidence_ids": [CLAUSE]}]}
+                    ],
+                },
+                validation={"passed": True, "issues": []}, edited_by=case.user,
+            )
+        )  # fmt: skip
