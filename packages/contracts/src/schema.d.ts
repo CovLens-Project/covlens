@@ -1865,6 +1865,13 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Period Label */
+            period_label?: string | null;
+            /** Previous Publication Id */
+            previous_publication_id?: string | null;
+            /** Previous Version */
+            previous_version?: number | null;
+            project?: components["schemas"]["ProjectRef"] | null;
             /**
              * Published At
              * Format: date-time
@@ -1872,13 +1879,19 @@ export interface components {
             published_at: string;
             /** Published By */
             published_by: string;
+            /** Published By Name */
+            published_by_name?: string | null;
             /** Questionnaire */
             questionnaire: string[];
+            /** Reference Date */
+            reference_date?: string | null;
             /**
              * Run Id
              * Format: uuid
              */
             run_id: string;
+            /** Run No */
+            run_no?: string | null;
             /** Verdict Table */
             verdict_table: {
                 [key: string]: unknown;
@@ -1948,6 +1961,9 @@ export interface components {
         };
         /** ReportListItem */
         ReportListItem: {
+            /** Period Label */
+            period_label?: string | null;
+            project?: components["schemas"]["ProjectRef"] | null;
             /**
              * Project Id
              * Format: uuid
@@ -1959,6 +1975,9 @@ export interface components {
             published: boolean;
             /** Published At */
             published_at?: string | null;
+            /** Published By Name */
+            published_by_name?: string | null;
+            reason?: components["schemas"]["CheckReason"] | null;
             /**
              * Run Id
              * Format: uuid
@@ -1966,6 +1985,11 @@ export interface components {
             run_id: string;
             /** Run No */
             run_no: string;
+            /**
+             * Superseded
+             * @default false
+             */
+            superseded: boolean;
             /**
              * Updated At
              * Format: date-time

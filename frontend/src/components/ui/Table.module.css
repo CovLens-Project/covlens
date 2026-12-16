@@ -18,3 +18,5 @@
 .table tbody tr:hover { background: var(--sub); }
 .right { text-align: right !important; }
 .empty { text-align: center; color: var(--muted); padding: var(--s6) var(--s4); }
+.table tbody tr.selected { background: var(--sub); }
+.table tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--ink); }

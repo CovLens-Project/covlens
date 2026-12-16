@@ -2,7 +2,8 @@ import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { dashboard } from "./dashboard";
 import { addPublishedFollowUps, followUpOf, listFollowUps, patchFollowUp, resetFollowUps } from "./follow-ups";
-import { actualsFor, dueChecksFor, reportsFor, runsFor } from "./assets";
+import { actualsFor, dueChecksFor, runsFor } from "./assets";
+import { addPublication, publicationOf, reportsFor, resetReports } from "./reports";
 import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
 import { allChecked, checklistOf, putChecklist, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
@@ -66,6 +67,7 @@ export function resetMockState(): void {
   resetProjects();
   resetReview();
   resetFollowUps();
+  resetReports();
 }
 
 const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
@@ -153,8 +155,14 @@ export const handlers = [
     return HttpResponse.json({ items, total: items.length });
   }),
   http.get(`${MOCK_API_BASE}/v1/reports`, ({ request }) => {
-    const items = reportsFor(new URL(request.url).searchParams.get("project_id"));
+    const q = new URL(request.url).searchParams;
+    const pub = q.get("published");
+    const items = reportsFor(q.get("project_id"), pub === null ? null : pub === "true");
     return HttpResponse.json({ items, total: items.length });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/publications/:pubid`, ({ params }) => {
+    const p = publicationOf(String(params.pubid));
+    return p ? HttpResponse.json(p) : notFound();
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/documents`, ({ params, request }) => {
     const url = new URL(request.url);
@@ -370,11 +378,13 @@ export const handlers = [
     const rid = String(params.rid);
     const run = peekRun(rid);
     if (!run) return notFound();
-    if (!reviewerOf(request)) return forbidden();
+    const reviewer = reviewerOf(request);
+    if (!reviewer) return forbidden();
     if (run.status !== "waiting_publish") return HttpResponse.json(errorBody("RUN_NOT_WAITING_PUBLISH", "run is not waiting to publish"), { status: 409 });
     const body = (await request.json()) as PublishRequest;
     recordPublish(rid, body);
     addPublishedFollowUps(run, body);
+    addPublication(rid, reportDraftOf(run).sections, reviewer.display_name);
     setRunStatus(rid, "published");
     return HttpResponse.json({ status: "published" }, { status: 202 });
   }),

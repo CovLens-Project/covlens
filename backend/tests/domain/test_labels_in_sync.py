@@ -16,6 +16,7 @@ LABELS = json.loads(
 NON_ENUM_SECTIONS = {
     "nav",
     "inbox",
+    "report_list",
     "quarterly",
     "asset_form",
     "shell",
