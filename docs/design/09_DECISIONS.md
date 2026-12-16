@@ -172,3 +172,12 @@
   - 04 원인 분석 대상은 "위반 의심, 중요 괴리를 포함한 주의, 사람 확인"이다. 이 기준이면 CASE-2 가용률 판정 자체는 분석 대상이 아니고, 세부 항목 OUT-2025-03의 사람 확인 때문에 분석으로 간다.
   - 05 시나리오의 "정전별 차이 분해"가 이 경로로 충분한지는 D-06(`explain`) 지시서를 쓸 때 다시 본다.
 - **관련.** 02 결정표, 03 §4.6, 04 §4 `alert_policy`·`findings.alert_policy_version`, 07 C-03·C-04·D-05. 2026-12-16 묶음 1-b 지시서 작성 중 결정.
+
+## D-24. 구조화 출력은 `beta.messages.create` + 직접 검증
+
+- **결정.** 03 §6의 `client.messages.parse()` 대신 `client.beta.messages.create()`에 `output_config.format`(JSON 스키마)을 넣고, 응답 검증은 `covlens.llm.call()`에서 Pydantic으로 직접 한다.
+- **근거.**
+  - `parse`는 SDK 안에서 텍스트를 바로 검증한다. refusal이나 `max_tokens`로 잘린 응답이면 검증 오류가 먼저 나서 `stop_reason`과 토큰 사용량을 잃는다. 03 §6의 "stop_reason부터 본다"와 `llm_calls` 기록을 지킬 수 없다.
+  - Sonnet 서버 측 대체(`fallbacks`, 베타 헤더)는 SDK(anthropic 2.21.0)에서 `beta` 리소스에만 있다.
+  - 형식 강제는 같고, 강제 `tool_choice`는 쓰지 않는다.
+- **관련.** 03 §6, 07 E-01, 2026-12-16 E-01 구현 중 결정.

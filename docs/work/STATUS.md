@@ -9,9 +9,9 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | C-02 | done | PR #8 (4bb655e) | |
 | C-03 | done | PR #9 (70a37b7) | |
 | C-04 | done | PR #10 (5d1b067) | |
-| C-05 | todo | | C-01~C-04 |
+| C-05 | in-review | | C-01~C-04 |
 | A-01 | done | PR #3, lint 후속 PR #7 | |
-| A-02 | todo | | A-01 |
+| A-02 | in-review | | A-01 |
 | A-03 | done | PR #12 (c23ccf8) | |
 | A-04 | todo | | A-01 |
 | A-05 | done | PR #14 (db74455) | |
@@ -24,7 +24,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-07 | todo | | A-01, C-04 |
 | B-08 | todo | | A-03 |
 | B-09 | todo | | B-03, E-02 |
-| E-01 | todo | | A-01 |
+| E-01 | in-review | | A-01 |
 | E-02 | todo | | E-01 |
 | E-03 | todo | | E-01 |
 | E-04 | todo | | E-01 |
