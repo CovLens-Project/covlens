@@ -10,6 +10,66 @@
         "title": "ActualNature",
         "type": "string"
       },
+      "ActualPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "document_version_id": {
+            "format": "uuid",
+            "title": "Document Version Id",
+            "type": "string"
+          },
+          "flags": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flags"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "document_version_id",
+          "metric",
+          "ts"
+        ],
+        "title": "ActualPoint",
+        "type": "object"
+      },
       "ActualRowEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -100,6 +160,112 @@
           "validation"
         ],
         "title": "ActualSnapshot",
+        "type": "object"
+      },
+      "ActualsResponse": {
+        "additionalProperties": false,
+        "description": "Snapshots plus the time series and outage events inside the asked window.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActualSnapshot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "outages": {
+            "items": {
+              "$ref": "#/components/schemas/OutageOut"
+            },
+            "title": "Outages",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ActualPoint"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ActualsResponse",
+        "type": "object"
+      },
+      "AlertPolicyOut": {
+        "additionalProperties": false,
+        "description": "Read-only alert policy of an asset, from its repository config (05 §2.3, screen 20).\n\nOnly the fields below are exposed, never the config file itself. A null ratio means the\nasset's check has no such threshold (a date comparison, or a generic asset).",
+        "properties": {
+          "cause_dictionary": {
+            "items": {
+              "$ref": "#/components/schemas/CauseOut"
+            },
+            "title": "Cause Dictionary",
+            "type": "array"
+          },
+          "config_key": {
+            "title": "Config Key",
+            "type": "string"
+          },
+          "factor_tree": {
+            "items": {
+              "$ref": "#/components/schemas/FactorTreeOut"
+            },
+            "title": "Factor Tree",
+            "type": "array"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "margin_caution_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin Caution Ratio"
+          },
+          "market_indicators": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Market Indicators",
+            "type": "array"
+          },
+          "material_deviation_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Deviation Ratio"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "config_key",
+          "is_mock"
+        ],
+        "title": "AlertPolicyOut",
         "type": "object"
       },
       "ApprovalRecord": {
@@ -395,6 +561,25 @@
           "result"
         ],
         "title": "CalcRecord",
+        "type": "object"
+      },
+      "CauseOut": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name_ko": {
+            "title": "Name Ko",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name_ko"
+        ],
+        "title": "CauseOut",
         "type": "object"
       },
       "CheckCycle": {
@@ -888,6 +1073,134 @@
         ],
         "title": "Country",
         "type": "string"
+      },
+      "CoverageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "input_set_id": {
+            "format": "uuid",
+            "title": "Input Set Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "slot_template_version": {
+            "title": "Slot Template Version",
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageType"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "input_set_id",
+          "slot_template_version",
+          "created_at",
+          "types"
+        ],
+        "title": "CoverageResponse",
+        "type": "object"
+      },
+      "CoverageSlot": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rule_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Version Id"
+          },
+          "slot_key": {
+            "title": "Slot Key",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_key",
+          "status"
+        ],
+        "title": "CoverageSlot",
+        "type": "object"
+      },
+      "CoverageType": {
+        "additionalProperties": false,
+        "properties": {
+          "always_extract": {
+            "title": "Always Extract",
+            "type": "boolean"
+          },
+          "clause_type": {
+            "title": "Clause Type",
+            "type": "string"
+          },
+          "confirmed_absent": {
+            "title": "Confirmed Absent",
+            "type": "boolean"
+          },
+          "has_rule": {
+            "title": "Has Rule",
+            "type": "boolean"
+          },
+          "labelled_clauses": {
+            "title": "Labelled Clauses",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "boolean"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageSlot"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clause_type",
+          "always_extract",
+          "labelled_clauses",
+          "has_rule",
+          "missing",
+          "confirmed_absent"
+        ],
+        "title": "CoverageType",
+        "type": "object"
       },
       "DashboardKpis": {
         "additionalProperties": false,
@@ -1667,6 +1980,30 @@
         "title": "Explanation",
         "type": "object"
       },
+      "FactorTreeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "decompose_by": {
+            "title": "Decompose By",
+            "type": "string"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "residual_threshold_ratio": {
+            "title": "Residual Threshold Ratio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric",
+          "decompose_by",
+          "residual_threshold_ratio"
+        ],
+        "title": "FactorTreeOut",
+        "type": "object"
+      },
       "FindingDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2400,6 +2737,64 @@
         "title": "FollowUpStatus",
         "type": "string"
       },
+      "FormulaRef": {
+        "additionalProperties": false,
+        "description": "A cell the mapped cell's formula reads. Unresolved when the model snapshot lacks it.",
+        "properties": {
+          "cell": {
+            "title": "Cell",
+            "type": "string"
+          },
+          "resolved": {
+            "title": "Resolved",
+            "type": "boolean"
+          },
+          "row_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Label"
+          },
+          "sheet": {
+            "title": "Sheet",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "sheet",
+          "cell",
+          "resolved"
+        ],
+        "title": "FormulaRef",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2767,28 +3162,6 @@
         "title": "LatestRunBrief",
         "type": "object"
       },
-      "ListResponse_ActualSnapshot_": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ActualSnapshot"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "ListResponse[ActualSnapshot]",
-        "type": "object"
-      },
       "ListResponse_ClauseOut_": {
         "additionalProperties": false,
         "properties": {
@@ -2941,6 +3314,28 @@
           "total"
         ],
         "title": "ListResponse[MappingOut]",
+        "type": "object"
+      },
+      "ListResponse_MarketSnapshotOut_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketSnapshotOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ListResponse[MarketSnapshotOut]",
         "type": "object"
       },
       "ListResponse_ProjectSummary_": {
@@ -3107,6 +3502,126 @@
         "title": "LoginResponse",
         "type": "object"
       },
+      "MappingDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRecord"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
+          "cell": {
+            "title": "Cell",
+            "type": "string"
+          },
+          "definition_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition Note"
+          },
+          "document_version_id": {
+            "format": "uuid",
+            "title": "Document Version Id",
+            "type": "string"
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula"
+          },
+          "formula_refs": {
+            "items": {
+              "$ref": "#/components/schemas/FormulaRef"
+            },
+            "title": "Formula Refs",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_mock": {
+            "title": "Is Mock",
+            "type": "boolean"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "row_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Label"
+          },
+          "sheet": {
+            "title": "Sheet",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MappingStatus"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "metric",
+          "sheet",
+          "cell",
+          "status",
+          "is_mock",
+          "document_version_id"
+        ],
+        "title": "MappingDetail",
+        "type": "object"
+      },
       "MappingOut": {
         "additionalProperties": false,
         "properties": {
@@ -3172,6 +3687,60 @@
         "title": "MappingStatus",
         "type": "string"
       },
+      "MarketSnapshotOut": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "fetched_at": {
+            "format": "date-time",
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date-time",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "indicator",
+          "period_start",
+          "period_end",
+          "summary",
+          "attribution",
+          "fetched_at"
+        ],
+        "title": "MarketSnapshotOut",
+        "type": "object"
+      },
       "ModelCellEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -3231,6 +3800,79 @@
           "is_mock"
         ],
         "title": "ModelCellEvidence",
+        "type": "object"
+      },
+      "OutageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_doc_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Doc Version Id"
+          },
+          "document_version_id": {
+            "format": "uuid",
+            "title": "Document Version Id",
+            "type": "string"
+          },
+          "end_ts": {
+            "format": "date-time",
+            "title": "End Ts",
+            "type": "string"
+          },
+          "energy_mwh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy Mwh"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "notice_doc_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice Doc Version Id"
+          },
+          "outage_id": {
+            "title": "Outage Id",
+            "type": "string"
+          },
+          "start_ts": {
+            "format": "date-time",
+            "title": "Start Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "document_version_id",
+          "outage_id",
+          "start_ts",
+          "end_ts"
+        ],
+        "title": "OutageOut",
         "type": "object"
       },
       "PageImageResponse": {
@@ -4454,6 +5096,19 @@
         ],
         "title": "ResumeRoute",
         "type": "string"
+      },
+      "RetryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "RetryResponse",
+        "type": "object"
       },
       "ReviewOption": {
         "additionalProperties": false,
@@ -7078,6 +7733,84 @@
         ]
       }
     },
+    "/v1/mappings/{mid}": {
+      "get": {
+        "operationId": "get_mapping_v1_mappings__mid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Mapping",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "me_v1_me_get",
@@ -7456,6 +8189,56 @@
               "title": "Pid",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "metric",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metric"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
           }
         ],
         "responses": {
@@ -7463,7 +8246,85 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListResponse_ActualSnapshot_"
+                  "$ref": "#/components/schemas/ActualsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Actuals",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{pid}/alert-policy": {
+      "get": {
+        "operationId": "get_alert_policy_v1_projects__pid__alert_policy_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertPolicyOut"
                 }
               }
             },
@@ -7515,7 +8376,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "List Actuals",
+        "summary": "Get Alert Policy",
         "tags": [
           "projects"
         ]
@@ -8788,6 +9649,84 @@
         ]
       }
     },
+    "/v1/runs/{rid}/coverage": {
+      "get": {
+        "operationId": "get_coverage_v1_runs__rid__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Coverage",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/v1/runs/{rid}/decisions": {
       "post": {
         "operationId": "submit_decisions_v1_runs__rid__decisions_post",
@@ -9033,6 +9972,84 @@
         "summary": "List Findings",
         "tags": [
           "findings"
+        ]
+      }
+    },
+    "/v1/runs/{rid}/market-snapshots": {
+      "get": {
+        "operationId": "list_market_snapshots_v1_runs__rid__market_snapshots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse_MarketSnapshotOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Market Snapshots",
+        "tags": [
+          "runs"
         ]
       }
     },
@@ -9469,6 +10486,94 @@
           }
         ],
         "summary": "Resume After Supplement",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/v1/runs/{rid}:retry": {
+      "post": {
+        "operationId": "retry_run_v1_runs__rid__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Run",
         "tags": [
           "runs"
         ]

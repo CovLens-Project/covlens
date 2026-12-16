@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mappings/{mid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mapping */
+        get: operations["get_mapping_v1_mappings__mid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -254,6 +271,23 @@ export interface paths {
         };
         /** List Actuals */
         get: operations["list_actuals_v1_projects__pid__actuals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{pid}/alert-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alert Policy */
+        get: operations["get_alert_policy_v1_projects__pid__alert_policy_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -451,6 +485,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs/{rid}/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Coverage */
+        get: operations["get_coverage_v1_runs__rid__coverage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs/{rid}/decisions": {
         parameters: {
             query?: never;
@@ -477,6 +528,23 @@ export interface paths {
         };
         /** List Findings */
         get: operations["list_findings_v1_runs__rid__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/market-snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Market Snapshots */
+        get: operations["list_market_snapshots_v1_runs__rid__market_snapshots_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -554,6 +622,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs/{rid}:retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Run */
+        post: operations["retry_run_v1_runs__rid__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs:preview": {
         parameters: {
             query?: never;
@@ -598,6 +683,29 @@ export interface components {
          * @enum {string}
          */
         ActualNature: "actual" | "public_data";
+        /** ActualPoint */
+        ActualPoint: {
+            /**
+             * Document Version Id
+             * Format: uuid
+             */
+            document_version_id: string;
+            /** Flags */
+            flags?: {
+                [key: string]: unknown;
+            } | null;
+            /** Metric */
+            metric: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value?: string | null;
+        };
         /** ActualRowEvidence */
         ActualRowEvidence: {
             /** Document Title */
@@ -637,6 +745,48 @@ export interface components {
             validation: string;
             /** Version */
             version: string;
+        };
+        /**
+         * ActualsResponse
+         * @description Snapshots plus the time series and outage events inside the asked window.
+         */
+        ActualsResponse: {
+            /** Items */
+            items: components["schemas"]["ActualSnapshot"][];
+            /** Outages */
+            outages?: components["schemas"]["OutageOut"][];
+            /** Series */
+            series?: components["schemas"]["ActualPoint"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * AlertPolicyOut
+         * @description Read-only alert policy of an asset, from its repository config (05 §2.3, screen 20).
+         *
+         *     Only the fields below are exposed, never the config file itself. A null ratio means the
+         *     asset's check has no such threshold (a date comparison, or a generic asset).
+         */
+        AlertPolicyOut: {
+            /** Cause Dictionary */
+            cause_dictionary?: components["schemas"]["CauseOut"][];
+            /** Config Key */
+            config_key: string;
+            /** Factor Tree */
+            factor_tree?: components["schemas"]["FactorTreeOut"][];
+            /** Is Mock */
+            is_mock: boolean;
+            /** Margin Caution Ratio */
+            margin_caution_ratio?: string | null;
+            /** Market Indicators */
+            market_indicators?: string[];
+            /** Material Deviation Ratio */
+            material_deviation_ratio?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
         };
         /** ApprovalRecord */
         ApprovalRecord: {
@@ -738,6 +888,13 @@ export interface components {
             inputs: components["schemas"]["CalcInput"][];
             /** Result */
             result: number;
+        };
+        /** CauseOut */
+        CauseOut: {
+            /** Key */
+            key: string;
+            /** Name Ko */
+            name_ko: string;
         };
         /**
          * CheckCycle
@@ -894,6 +1051,56 @@ export interface components {
          * @enum {string}
          */
         Country: "GB" | "MX";
+        /** CoverageResponse */
+        CoverageResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Input Set Id
+             * Format: uuid
+             */
+            input_set_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Slot Template Version */
+            slot_template_version: string;
+            /** Types */
+            types: components["schemas"]["CoverageType"][];
+        };
+        /** CoverageSlot */
+        CoverageSlot: {
+            /** Reason */
+            reason?: string | null;
+            /** Rule Version Id */
+            rule_version_id?: string | null;
+            /** Slot Key */
+            slot_key: string;
+            /** Status */
+            status: string;
+        };
+        /** CoverageType */
+        CoverageType: {
+            /** Always Extract */
+            always_extract: boolean;
+            /** Clause Type */
+            clause_type: string;
+            /** Confirmed Absent */
+            confirmed_absent: boolean;
+            /** Has Rule */
+            has_rule: boolean;
+            /** Labelled Clauses */
+            labelled_clauses: number;
+            /** Missing */
+            missing: boolean;
+            /** Slots */
+            slots?: components["schemas"]["CoverageSlot"][];
+        };
         /** DashboardKpis */
         DashboardKpis: {
             /** Assets */
@@ -1167,6 +1374,15 @@ export interface components {
             /** Unexplained */
             unexplained: boolean;
         };
+        /** FactorTreeOut */
+        FactorTreeOut: {
+            /** Decompose By */
+            decompose_by: string;
+            /** Metric */
+            metric: string;
+            /** Residual Threshold Ratio */
+            residual_threshold_ratio: string;
+        };
         /** FindingDetail */
         FindingDetail: {
             /** Alert Policy Version */
@@ -1404,6 +1620,24 @@ export interface components {
          * @enum {string}
          */
         FollowUpStatus: "open" | "done";
+        /**
+         * FormulaRef
+         * @description A cell the mapped cell's formula reads. Unresolved when the model snapshot lacks it.
+         */
+        FormulaRef: {
+            /** Cell */
+            cell: string;
+            /** Resolved */
+            resolved: boolean;
+            /** Row Label */
+            row_label?: string | null;
+            /** Sheet */
+            sheet: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1534,13 +1768,6 @@ export interface components {
              */
             updated_at: string;
         };
-        /** ListResponse[ActualSnapshot] */
-        ListResponse_ActualSnapshot_: {
-            /** Items */
-            items: components["schemas"]["ActualSnapshot"][];
-            /** Total */
-            total: number;
-        };
         /** ListResponse[ClauseOut] */
         ListResponse_ClauseOut_: {
             /** Items */
@@ -1587,6 +1814,13 @@ export interface components {
         ListResponse_MappingOut_: {
             /** Items */
             items: components["schemas"]["MappingOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[MarketSnapshotOut] */
+        ListResponse_MarketSnapshotOut_: {
+            /** Items */
+            items: components["schemas"]["MarketSnapshotOut"][];
             /** Total */
             total: number;
         };
@@ -1646,6 +1880,47 @@ export interface components {
             token: string;
             user: components["schemas"]["UserOut"];
         };
+        /** MappingDetail */
+        MappingDetail: {
+            /** Approvals */
+            approvals?: components["schemas"]["ApprovalRecord"][];
+            /** Cell */
+            cell: string;
+            /** Definition Note */
+            definition_note?: string | null;
+            /**
+             * Document Version Id
+             * Format: uuid
+             */
+            document_version_id: string;
+            /** Formula */
+            formula?: string | null;
+            /** Formula Refs */
+            formula_refs?: components["schemas"]["FormulaRef"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Metric */
+            metric: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Row Label */
+            row_label?: string | null;
+            /** Sheet */
+            sheet: string;
+            status: components["schemas"]["MappingStatus"];
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value?: string | null;
+        };
         /** MappingOut */
         MappingOut: {
             /** Cell */
@@ -1675,6 +1950,39 @@ export interface components {
          * @enum {string}
          */
         MappingStatus: "proposed" | "approved" | "run_approved";
+        /** MarketSnapshotOut */
+        MarketSnapshotOut: {
+            /** Attribution */
+            attribution: string;
+            /**
+             * Fetched At
+             * Format: date-time
+             */
+            fetched_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Indicator */
+            indicator: string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Provider */
+            provider: string;
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
+        };
         /** ModelCellEvidence */
         ModelCellEvidence: {
             /** Cell */
@@ -1694,6 +2002,37 @@ export interface components {
             sheet: string;
             /** Value */
             value: number | string | null;
+        };
+        /** OutageOut */
+        OutageOut: {
+            /** Approval Doc Version Id */
+            approval_doc_version_id?: string | null;
+            /**
+             * Document Version Id
+             * Format: uuid
+             */
+            document_version_id: string;
+            /**
+             * End Ts
+             * Format: date-time
+             */
+            end_ts: string;
+            /** Energy Mwh */
+            energy_mwh?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Notice Doc Version Id */
+            notice_doc_version_id?: string | null;
+            /** Outage Id */
+            outage_id: string;
+            /**
+             * Start Ts
+             * Format: date-time
+             */
+            start_ts: string;
         };
         /** PageImageResponse */
         PageImageResponse: {
@@ -2055,6 +2394,10 @@ export interface components {
          * @enum {string}
          */
         ResumeRoute: "approve" | "revise_rules" | "supplement" | "reject_run" | "publish";
+        /** RetryResponse */
+        RetryResponse: {
+            status: components["schemas"]["RunStatus"];
+        };
         /** ReviewOption */
         ReviewOption: {
             /** Label */
@@ -3259,6 +3602,64 @@ export interface operations {
             };
         };
     };
+    get_mapping_v1_mappings__mid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     me_v1_me_get: {
         parameters: {
             query?: never;
@@ -3529,6 +3930,68 @@ export interface operations {
     };
     list_actuals_v1_projects__pid__actuals_get: {
         parameters: {
+            query?: {
+                metric?: string | null;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_alert_policy_v1_projects__pid__alert_policy_get: {
+        parameters: {
             query?: never;
             header?: never;
             path: {
@@ -3544,7 +4007,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListResponse_ActualSnapshot_"];
+                    "application/json": components["schemas"]["AlertPolicyOut"];
                 };
             };
             /** @description Unauthorized */
@@ -4386,6 +4849,64 @@ export interface operations {
             };
         };
     };
+    get_coverage_v1_runs__rid__coverage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     submit_decisions_v1_runs__rid__decisions_post: {
         parameters: {
             query?: never;
@@ -4517,6 +5038,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_market_snapshots_v1_runs__rid__market_snapshots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_MarketSnapshotOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -4797,6 +5376,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResumeResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_run_v1_runs__rid__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetryResponse"];
                 };
             };
             /** @description Unauthorized */

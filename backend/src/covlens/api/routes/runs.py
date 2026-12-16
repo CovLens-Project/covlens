@@ -22,6 +22,11 @@ from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.findings import FindingDetail, FindingRow
 from covlens.api.schemas.review import ResumeResponse
 from covlens.api.schemas.runs import (
+    CoverageResponse,
+    CoverageSlot,
+    CoverageType,
+    MarketSnapshotOut,
+    RetryResponse,
     RunCreateResponse,
     RunDetail,
     RunExclusion,
@@ -33,7 +38,8 @@ from covlens.api.schemas.runs import (
 )
 from covlens.db.models import AuditEvent, Document, DocumentVersion, Project, ReviewDecision
 from covlens.db.models.findings import Finding
-from covlens.db.models.runs import ACTIVE_RUN_STATUSES, Job, Run
+from covlens.db.models.rules import CoverageReport
+from covlens.db.models.runs import ACTIVE_RUN_STATUSES, Job, MarketSnapshot, Run
 from covlens.domain.types import DocumentRole, Flag, JobKind, ResumeRoute, RunStatus, Verdict
 from covlens.graph.intake_plan import plan_intake
 from covlens.graph.state import ResumePayload
@@ -46,6 +52,8 @@ INVALID_TIMEZONE = "INVALID_TIMEZONE"
 FINDING_NOT_FOUND = "FINDING_NOT_FOUND"
 RUN_NOT_WAITING_SUPPLEMENT = "RUN_NOT_WAITING_SUPPLEMENT"
 SUPPLEMENT_NOT_RECORDED = "SUPPLEMENT_NOT_RECORDED"
+RUN_NOT_FAILED = "RUN_NOT_FAILED"
+COVERAGE_NOT_FOUND = "COVERAGE_NOT_FOUND"
 # `type` filters on which comparison a finding holds a result for (05 §2.4, wireframe 31).
 _TYPE_COLUMNS = {
     "consistency": Finding.consistency,
@@ -306,6 +314,41 @@ async def resume_after_supplement(rid: UUID, db: Db, user: OperatorUser) -> Resu
     return ResumeResponse(status=RunStatus.QUEUED)
 
 
+@router.post(
+    "/runs/{rid}:retry",
+    response_model=RetryResponse,
+    tags=["runs"],
+    responses={404: ERR, 409: ERR},
+)
+async def retry_run(rid: UUID, db: Db, user: OperatorUser) -> RetryResponse:
+    run = await db.scalar(select(Run).where(Run.id == rid).with_for_update())
+    if run is None:
+        raise ApiError(404, RUN_NOT_FOUND, "Run not found")
+    if run.status != RunStatus.FAILED.value:
+        raise ApiError(409, RUN_NOT_FAILED, "Run has not failed", {"status": run.status})
+    # `run.start` with `retry` makes the worker continue from the last checkpoint instead of
+    # building a fresh state (D-48).
+    db.add(
+        Job(
+            kind=JobKind.RUN_START.value,
+            run_id=run.id,
+            payload={"run_id": str(run.id), "retry": True},
+        )
+    )
+    run.status = RunStatus.QUEUED.value
+    db.add(
+        AuditEvent(
+            run_id=run.id,
+            actor=f"user:{user.id}",
+            event="run_retried",
+            target=str(run.id),
+            data={},
+        )
+    )
+    await db.commit()
+    return RetryResponse(status=RunStatus.QUEUED)
+
+
 async def _run(db: Db, rid: UUID) -> Run:
     run = await db.scalar(select(Run).where(Run.id == rid))
     if run is None:
@@ -372,3 +415,78 @@ async def get_finding(fid: UUID, db: Db) -> FindingDetail:
         raise ApiError(404, FINDING_NOT_FOUND, "Finding not found")
     (summary,) = finding_rows_from([tuple(row)])
     return await finding_detail(db, summary, row[0])
+
+
+@router.get(
+    "/runs/{rid}/coverage",
+    response_model=CoverageResponse,
+    tags=["runs"],
+    responses={404: ERR},
+)
+async def get_coverage(rid: UUID, db: Db) -> CoverageResponse:
+    run = await _run(db, rid)
+    # The current round's report; a run still before its first round has the latest one.
+    query = select(CoverageReport).where(CoverageReport.run_id == run.id)
+    if run.current_input_set_id is not None:
+        query = query.where(CoverageReport.input_set_id == run.current_input_set_id)
+    report = await db.scalar(query.order_by(CoverageReport.created_at.desc()).limit(1))
+    if report is None:
+        raise ApiError(404, COVERAGE_NOT_FOUND, "Coverage report not found")
+    return CoverageResponse(
+        run_id=run.id,
+        input_set_id=report.input_set_id,
+        slot_template_version=report.slot_template_version,
+        created_at=report.created_at,
+        types=[
+            CoverageType(
+                clause_type=clause_type,
+                always_extract=bool(entry.get("always_extract")),
+                labelled_clauses=int(entry.get("labelled_clauses", 0)),
+                has_rule=bool(entry.get("has_rule")),
+                missing=bool(entry.get("missing")),
+                confirmed_absent=bool(entry.get("confirmed_absent")),
+                slots=[
+                    CoverageSlot(
+                        slot_key=slot["slot_key"],
+                        status=slot["status"],
+                        rule_version_id=slot.get("rule_version_id"),
+                        reason=slot.get("reason"),
+                    )
+                    for slot in entry.get("slots", [])
+                ],
+            )
+            for clause_type, entry in sorted(report.by_type.items())
+        ],
+    )
+
+
+@router.get(
+    "/runs/{rid}/market-snapshots",
+    response_model=ListResponse[MarketSnapshotOut],
+    tags=["runs"],
+    responses={404: ERR},
+)
+async def list_market_snapshots(rid: UUID, db: Db) -> ListResponse[MarketSnapshotOut]:
+    run = await _run(db, rid)
+    # No `s3_key`: the raw answers are not downloadable (CLAUDE.md, security).
+    rows = (
+        await db.scalars(
+            select(MarketSnapshot)
+            .where(MarketSnapshot.run_id == run.id)
+            .order_by(MarketSnapshot.indicator, MarketSnapshot.period_start, MarketSnapshot.id)
+        )
+    ).all()
+    items = [
+        MarketSnapshotOut(
+            id=r.id,
+            provider=r.provider,
+            indicator=r.indicator,
+            period_start=r.period_start,
+            period_end=r.period_end,
+            summary=r.summary,
+            attribution=r.attribution,
+            fetched_at=r.fetched_at,
+        )
+        for r in rows
+    ]
+    return ListResponse[MarketSnapshotOut](items=items, total=len(items))

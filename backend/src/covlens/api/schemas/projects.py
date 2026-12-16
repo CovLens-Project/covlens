@@ -1,9 +1,10 @@
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import Field
 
-from covlens.api.schemas.common import ApiModel, Quantity
+from covlens.api.schemas.common import ApiModel, ListResponse, Quantity
 from covlens.api.schemas.runs import RunCounts
 from covlens.domain.types import (
     ActualNature,
@@ -117,3 +118,60 @@ class ActualSnapshot(ApiModel):
     unit: str
     validation: str
     document_id: UUID | None = None
+
+
+class FactorTreeOut(ApiModel):
+    metric: str
+    decompose_by: str
+    # Share of the gap that may stay unexplained before the cause is sent to review.
+    residual_threshold_ratio: Decimal
+
+
+class CauseOut(ApiModel):
+    key: str
+    name_ko: str
+
+
+class AlertPolicyOut(ApiModel):
+    """Read-only alert policy of an asset, from its repository config (05 §2.3, screen 20).
+
+    Only the fields below are exposed, never the config file itself. A null ratio means the
+    asset's check has no such threshold (a date comparison, or a generic asset).
+    """
+
+    project_id: UUID
+    config_key: str
+    # D-23: the policy values are mock until the owner supplies real ones.
+    is_mock: bool
+    margin_caution_ratio: Decimal | None = None
+    material_deviation_ratio: Decimal | None = None
+    factor_tree: list[FactorTreeOut] = Field(default_factory=list)
+    cause_dictionary: list[CauseOut] = Field(default_factory=list)
+    market_indicators: list[str] = Field(default_factory=list)
+
+
+class ActualPoint(ApiModel):
+    document_version_id: UUID
+    metric: str
+    ts: datetime
+    value: Decimal | None = None
+    unit: str | None = None
+    flags: dict[str, object] | None = None
+
+
+class OutageOut(ApiModel):
+    id: UUID
+    document_version_id: UUID
+    outage_id: str
+    start_ts: datetime
+    end_ts: datetime
+    energy_mwh: Decimal | None = None
+    approval_doc_version_id: UUID | None = None
+    notice_doc_version_id: UUID | None = None
+
+
+class ActualsResponse(ListResponse[ActualSnapshot]):
+    """Snapshots plus the time series and outage events inside the asked window."""
+
+    series: list[ActualPoint] = Field(default_factory=list)
+    outages: list[OutageOut] = Field(default_factory=list)

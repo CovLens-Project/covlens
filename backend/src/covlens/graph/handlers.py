@@ -1,6 +1,7 @@
 """Queue handlers for `run.start` and `run.resume` (02 §3).
 
-Payloads: `run.start` is `{"run_id": "<uuid>"}`; `run.resume` is a `ResumePayload` plus
+Payloads: `run.start` is `{"run_id": "<uuid>"}`, plus `"retry": true` to continue a failed run
+from its last checkpoint (D-48); `run.resume` is a `ResumePayload` plus
 `run_id` (`{"run_id", "route", "decision_ids", "reviewer_id"}`). The job's own `run_id`
 column wins over the payload when both are present.
 """
@@ -35,7 +36,10 @@ def _run_id(job: JobLike) -> uuid.UUID:
 
 def make_run_handlers(runner: GraphRunner) -> dict[JobKind, JobHandler]:
     async def start(job: JobLike) -> None:
-        await runner.start_run(_run_id(job))
+        if (job.payload or {}).get("retry"):
+            await runner.retry_run(_run_id(job))
+        else:
+            await runner.start_run(_run_id(job))
 
     async def resume(job: JobLike) -> None:
         body = {k: v for k, v in job.payload.items() if k != "run_id"}

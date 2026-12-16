@@ -1,5 +1,6 @@
 """Rules and mappings read endpoints (05 §2.3)."""
 
+import re
 from uuid import UUID
 
 from sqlalchemy import select
@@ -16,11 +17,24 @@ from covlens.api.rules_view import (
     rule_list_items,
 )
 from covlens.api.schemas.common import ListResponse
-from covlens.api.schemas.rules import MappingOut, RuleVersionDetail, RuleVersionOut
+from covlens.api.schemas.rules import (
+    ApprovalRecord,
+    FormulaRef,
+    MappingDetail,
+    MappingOut,
+    RuleVersionDetail,
+    RuleVersionOut,
+)
 from covlens.db.models.accounts import Project
-from covlens.db.models.documents import CellMapping
-from covlens.db.models.rules import RuleVersion
-from covlens.domain.types import RuleStatus
+from covlens.db.models.documents import CellMapping, DocumentVersion, ModelCell
+from covlens.db.models.rules import Approval, RuleVersion
+from covlens.domain.types import MappingStatus, RuleStatus
+
+MAPPING_NOT_FOUND = "MAPPING_NOT_FOUND"
+# `Sheet!A1`, `'My Sheet'!$B$3`, or a bare `A1` (same sheet). Ranges yield both end cells.
+_REF = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:(?:'(?P<q>[^']+)'|(?P<s>[A-Za-z_][\w.]*))!)?\$?(?P<c>[A-Z]{1,3})\$?(?P<r>[0-9]+)(?![A-Za-z0-9_(])"
+)
 
 router = protected_router
 
@@ -87,3 +101,92 @@ async def list_mappings(
         )
     ).all()
     return ListResponse[MappingOut](items=await mapping_items(db, list(mappings)), total=total)
+
+
+def _formula_cells(formula: str, home_sheet: str) -> list[tuple[str, str]]:
+    seen: dict[tuple[str, str], None] = {}
+    for m in _REF.finditer(formula):
+        sheet = m.group("q") or m.group("s") or home_sheet
+        seen[(sheet, f"{m.group('c')}{m.group('r')}")] = None
+    return list(seen)
+
+
+@router.get(
+    "/mappings/{mid}",
+    response_model=MappingDetail,
+    tags=["rules"],
+    responses={404: ERR},
+)
+async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
+    row = (
+        await db.execute(
+            select(CellMapping, ModelCell, DocumentVersion.is_mock)
+            .join(ModelCell, ModelCell.id == CellMapping.model_cell_id)
+            .join(DocumentVersion, DocumentVersion.id == ModelCell.document_version_id)
+            .where(CellMapping.id == mid)
+        )
+    ).first()
+    if row is None:
+        raise ApiError(404, MAPPING_NOT_FOUND, "Mapping not found")
+    mapping, cell, is_mock = row
+
+    refs: list[FormulaRef] = []
+    if cell.formula:
+        wanted = _formula_cells(cell.formula, cell.sheet)
+        found = {
+            (c.sheet, c.cell): c
+            for c in await db.scalars(
+                select(ModelCell).where(
+                    ModelCell.document_version_id == cell.document_version_id,
+                    ModelCell.sheet.in_({s for s, _ in wanted}),
+                    ModelCell.cell.in_({c for _, c in wanted}),
+                )
+            )
+        }
+        for sheet, address in wanted:
+            hit = found.get((sheet, address))
+            refs.append(
+                FormulaRef(
+                    sheet=sheet,
+                    cell=address,
+                    row_label=hit.row_label if hit else None,
+                    value=(hit.value_num if hit.value_num is not None else hit.value_text)
+                    if hit
+                    else None,
+                    unit=hit.unit if hit else None,
+                    resolved=hit is not None,
+                )
+            )
+
+    approvals = (
+        await db.scalars(
+            select(Approval)
+            .where(Approval.target_kind == "mapping", Approval.target_id == mapping.id)
+            .order_by(Approval.approved_at, Approval.id)
+        )
+    ).all()
+    return MappingDetail(
+        id=mapping.id,
+        project_id=mapping.project_id,
+        metric=mapping.metric,
+        sheet=cell.sheet,
+        cell=cell.cell,
+        status=MappingStatus(mapping.status),
+        definition_note=mapping.definition_note,
+        is_mock=is_mock,
+        document_version_id=cell.document_version_id,
+        row_label=cell.row_label,
+        value=cell.value_num if cell.value_num is not None else cell.value_text,
+        unit=cell.unit,
+        formula=cell.formula,
+        formula_refs=refs,
+        approvals=[
+            ApprovalRecord(
+                approved_by=a.approved_by,
+                run_id=a.run_id,
+                approved_at=a.approved_at,
+                revoked_reason=a.revoked_reason,
+            )
+            for a in approvals
+        ],
+    )
