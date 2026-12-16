@@ -30,6 +30,7 @@ NON_ENUM_SECTIONS = {
     "run_node",
     "findings",
     "finding_consistency",
+    "review",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.

@@ -1,7 +1,8 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { findingDetail, listFindings } from "./findings";
-import { createRun, peekRun, previewFor, readRun, resetRuns } from "./runs";
+import { allChecked, checklistOf, putChecklist, recordDecisions, requestsOf, resetReview } from "./review";
+import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { CLAUSES, DOCUMENTS, MAPPINGS, PROJECTS, RULES, VID_CONTRACT, projectDetail } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
@@ -21,6 +22,12 @@ type MappingOut = components["schemas"]["MappingOut"];
 type PageImageResponse = components["schemas"]["PageImageResponse"];
 type RunRequest = components["schemas"]["RunRequest"];
 type FindingRow = components["schemas"]["FindingRow"];
+type ChecklistItem = components["schemas"]["ChecklistItem"];
+type ChecklistResponse = components["schemas"]["ChecklistResponse"];
+type ChecklistPutRequest = components["schemas"]["ChecklistPutRequest"];
+type ReviewResponse = components["schemas"]["ReviewResponse"];
+type DecisionsRequest = components["schemas"]["DecisionsRequest"];
+type DecisionsResponse = components["schemas"]["DecisionsResponse"];
 type ListResponse<T> = { items: T[]; total: number };
 
 // https: Chrome blocks http requests from the https Vercel page as mixed content before the
@@ -48,6 +55,7 @@ const registered = new Map<string, { doc: DocumentDetail; reads: number }>();
 export function resetMockState(): void {
   registered.clear();
   resetRuns();
+  resetReview();
 }
 
 const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
@@ -61,6 +69,15 @@ function findVersion(vid: string): DocumentVersionOut | undefined {
     .flatMap((d) => d.versions)
     .find((v) => v.id === vid);
 }
+
+// The mock tokens carry the role, so the handlers can enforce 05 §1 (reviewer includes operator).
+function reviewerOf(request: Request): UserOut | undefined {
+  return Object.values(MOCK_USERS).find((u) => request.headers.get("Authorization") === `Bearer ${tokenFor(u)}` && u.role === "reviewer");
+}
+
+const forbidden = () => HttpResponse.json(errorBody("FORBIDDEN", "reviewer role required"), { status: 403 });
+const invalid = (message: string) => HttpResponse.json(errorBody("VALIDATION_ERROR", message), { status: 422 });
+const notWaiting = () => HttpResponse.json(errorBody("RUN_NOT_WAITING_REVIEW", "run is not waiting for review"), { status: 409 });
 
 export const handlers = [
   http.post(`${MOCK_API_BASE}/v1/auth/login`, async ({ request }) => {
@@ -246,5 +263,48 @@ export const handlers = [
   http.get(`${MOCK_API_BASE}/v1/findings/:fid`, ({ params }) => {
     const f = findingDetail(String(params.fid));
     return f ? HttpResponse.json(f) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/checklist`, ({ params }) => {
+    const rid = String(params.rid);
+    if (!peekRun(rid)) return notFound();
+    const items = checklistOf(rid);
+    const out: ChecklistResponse = { items, total: items.length, all_checked: allChecked(rid) };
+    return HttpResponse.json(out);
+  }),
+  http.put(`${MOCK_API_BASE}/v1/runs/:rid/checklist/:fid`, async ({ params, request }) => {
+    const rid = String(params.rid);
+    if (!peekRun(rid)) return notFound();
+    const reviewer = reviewerOf(request);
+    if (!reviewer) return forbidden();
+    const body = (await request.json()) as ChecklistPutRequest;
+    if (body.note.trim() === "") return invalid("note must not be empty");
+    if (!isWaitingReview(rid)) return notWaiting();
+    const item: ChecklistItem | undefined = putChecklist(rid, String(params.fid), body.status, body.note, reviewer.id);
+    return item ? HttpResponse.json(item) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/review`, ({ params }) => {
+    const rid = String(params.rid);
+    if (!peekRun(rid)) return notFound();
+    const out: ReviewResponse = { locked: !allChecked(rid), requests: requestsOf(rid) };
+    return HttpResponse.json(out);
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs/:rid/decisions`, async ({ params, request }) => {
+    const rid = String(params.rid);
+    if (!peekRun(rid)) return notFound();
+    if (!reviewerOf(request)) return forbidden();
+    const body = (await request.json()) as DecisionsRequest;
+    if (body.decisions.length === 0 || body.decisions.some((d) => d.reason.trim() === "")) return invalid("reason must not be empty");
+    if (!isWaitingReview(rid)) return notWaiting();
+    if (!allChecked(rid)) return HttpResponse.json(errorBody("REVIEW_LOCKED", "checklist is not complete"), { status: 409 });
+    recordDecisions(rid, body.decisions);
+    const first = body.decisions[0]!;
+    // 03 §2.3: supplement stops without resuming, reject_run ends the run, the rest resume.
+    let out: DecisionsResponse;
+    if (first.action === "supplement") out = { route: "supplement", status: "waiting_supplement" };
+    else if (first.action === "reject_run") out = { route: "reject_run", status: "rejected" };
+    else if (first.action === "revise") out = { route: "revise_rules", status: "running" };
+    else out = { route: "approve", status: "running" };
+    setRunStatus(rid, out.status);
+    return HttpResponse.json(out, { status: 202 });
   }),
 ];
