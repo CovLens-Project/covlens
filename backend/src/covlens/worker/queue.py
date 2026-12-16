@@ -97,10 +97,16 @@ class JobQueue:
 
     async def complete(self, job: ClaimedJob) -> None:
         async with self._sessions() as session, session.begin():
-            await session.execute(
+            result = await session.execute(
                 update(Job)
                 .where(Job.id == job.id, Job.status == RUNNING)
                 .values(status=DONE, locked_at=None, last_error=None)
+            )
+        if not result.rowcount:  # type: ignore[attr-defined]
+            # Reclaimed while we worked: another worker may run it again (I-21).
+            logger.warning(
+                "complete ignored: job no longer running",
+                extra={"job_id": str(job.id), "kind": job.kind},
             )
 
     async def fail(self, job: ClaimedJob, error: BaseException | str) -> str:
@@ -108,10 +114,15 @@ class JobQueue:
         text = describe_error(error) if isinstance(error, BaseException) else error
         status = QUEUED if job.attempts < self._max_attempts else FAILED
         async with self._sessions() as session, session.begin():
-            await session.execute(
+            result = await session.execute(
                 update(Job)
                 .where(Job.id == job.id, Job.status == RUNNING)
                 .values(status=status, locked_at=None, last_error=text[:MAX_STORED_CHARS])
+            )
+        if not result.rowcount:  # type: ignore[attr-defined]
+            logger.warning(
+                "fail ignored: job no longer running",
+                extra={"job_id": str(job.id), "kind": job.kind},
             )
         logger.warning(
             "job failed", extra={"job_id": str(job.id), "kind": job.kind, "next_status": status}

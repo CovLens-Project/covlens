@@ -24,15 +24,27 @@ class UnknownJobKind(Exception):
     pass
 
 
+class WorkerDbUnavailable(Exception):
+    """A queue operation kept failing; the worker stops so the container restarts
+    instead of quietly running with fewer slots (I-21)."""
+
+
 class Worker:
     def __init__(
         self,
         queue: JobQueue,
         settings: Settings,
         handlers: dict[JobKind, Handler] | None = None,
+        *,
+        db_retry_base_seconds: float = 1.0,
+        db_retry_max_seconds: float = 30.0,
+        db_max_consecutive_failures: int = 8,
     ) -> None:
         self._queue = queue
         self._settings = settings
+        self._db_retry_base = db_retry_base_seconds
+        self._db_retry_max = db_retry_max_seconds
+        self._db_max_failures = db_max_consecutive_failures
         self._handlers: dict[str, Handler] = {k.value: h for k, h in (handlers or {}).items()}
         self.stop_event = asyncio.Event()
 
@@ -44,6 +56,7 @@ class Worker:
 
     async def process(self, job: ClaimedJob) -> None:
         handler = self._handlers.get(job.kind)
+        error: Exception | None = None
         try:
             if handler is None:
                 raise UnknownJobKind(job.kind)
@@ -51,9 +64,30 @@ class Worker:
         except Exception as exc:
             # Handler failures are recorded on the job, never swallowed silently.
             logger.exception("job handler raised", extra={"job_id": str(job.id)})
-            await self._queue.fail(job, exc)
+            error = exc
+        if error is not None:
+            failure = error
+            await self._db("fail", lambda: self._queue.fail(job, failure))
         else:
-            await self._queue.complete(job)
+            await self._db("complete", lambda: self._queue.complete(job))
+
+    async def _db[T](self, operation: str, call: Callable[[], Awaitable[T]]) -> T:
+        """Run a queue call, retrying DB errors with capped exponential backoff.
+        Past the failure limit the error is raised and the slot (and worker) stops."""
+        failures = 0
+        while True:
+            try:
+                return await call()
+            except Exception as exc:
+                failures += 1
+                logger.exception(
+                    "queue operation failed",
+                    extra={"operation": operation, "consecutive_failures": failures},
+                )
+                if failures >= self._db_max_failures:
+                    raise WorkerDbUnavailable(f"{operation} failed {failures} times") from exc
+                delay = min(self._db_retry_base * 2 ** (failures - 1), self._db_retry_max)
+                await asyncio.sleep(delay)
 
     async def _wait_stop(self, seconds: float) -> None:
         with contextlib.suppress(TimeoutError):
@@ -61,7 +95,7 @@ class Worker:
 
     async def _slot(self) -> None:
         while not self.stop_event.is_set():
-            job = await self._queue.claim_one()
+            job = await self._db("claim", self._queue.claim_one)
             if job is None:
                 await self._wait_stop(self._settings.worker_poll_interval_seconds)
                 continue
@@ -72,6 +106,11 @@ class Worker:
             await self._queue.reclaim_stale(self._settings.worker_stale_lock_seconds)
             await self._wait_stop(self._settings.worker_reclaim_interval_seconds)
 
+    def _stop_on_crash(self, task: "asyncio.Task[None]") -> None:
+        if not task.cancelled() and task.exception() is not None:
+            logger.error("worker slot crashed; stopping worker", extra={"slot": task.get_name()})
+            self.stop_event.set()
+
     async def run(self) -> None:
         """Run until `stop()`. In-flight jobs get `worker_shutdown_grace_seconds` to finish;
         any still running afterwards are cancelled and left `running`, so the stale-lock
@@ -80,6 +119,8 @@ class Worker:
             asyncio.create_task(self._slot(), name=f"slot-{i}")
             for i in range(max(1, self._settings.worker_concurrency))
         ]
+        for task in slots:
+            task.add_done_callback(self._stop_on_crash)
         reclaimer = asyncio.create_task(self._reclaimer(), name="reclaimer")
         logger.info("worker started", extra={"concurrency": len(slots)})
         try:
