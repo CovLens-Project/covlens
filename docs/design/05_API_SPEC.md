@@ -119,7 +119,7 @@
 | --- | --- | --- | --- | --- |
 | `GET /runs/{rid}/report-draft` | 모두 | P1 | 초안(문장, 근거)과 검증 결과 | 35 |
 | `PUT /runs/{rid}/report-draft` | reviewer | P1 | `waiting_publish`일 때 편집 저장. 저장할 때 검증을 다시 돌린다 | 36 |
-| `POST /runs/{rid}:publish` | reviewer | P1 | `waiting_publish` 실행을 발행으로 재개. 검증 실패 항목이 있으면 409와 목록 | 45, 46 |
+| `POST /runs/{rid}:publish` | reviewer | P1 | `waiting_publish` 실행을 발행으로 재개. 본문 `{comment?, follow_ups: [{item, owner?, due?}]}`(담당자 검토 의견·후속 조치, 모두 선택이라 `{}` 가능). 검증 실패 항목이 있으면 409와 목록 | 45, 46 |
 | `GET /reports?project_id&published` | 모두 | P1 | 보고서 목록(미발행 초안 포함) | 26, 66 |
 | `GET /publications/{pubid}` | 모두 | P1 | 발행본(판정표, 원인 분석 보고서, Watchlist 제안, 질의서 초안) | 47 |
 | `GET /follow-ups` · `PATCH /follow-ups/{id}` | 모두 · reviewer | P2 | 후속 조치 | 51, 52 |
