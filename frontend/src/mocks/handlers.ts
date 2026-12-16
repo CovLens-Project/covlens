@@ -1,6 +1,7 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { dashboard } from "./dashboard";
+import { actualsFor, reportsFor, runsFor } from "./assets";
 import { findingDetail, listFindings } from "./findings";
 import { allChecked, checklistOf, putChecklist, recordDecisions, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
@@ -105,6 +106,18 @@ export const handlers = [
   http.get(`${MOCK_API_BASE}/v1/projects/:pid`, ({ params }) => {
     const p = PROJECTS.find((x) => x.id === params.pid);
     return p ? HttpResponse.json(projectDetail(p)) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ params }) => {
+    const items = actualsFor(String(params.pid));
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs`, ({ request }) => {
+    const items = runsFor(new URL(request.url).searchParams.get("project_id"));
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/reports`, ({ request }) => {
+    const items = reportsFor(new URL(request.url).searchParams.get("project_id"));
+    return HttpResponse.json({ items, total: items.length });
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/documents`, ({ params, request }) => {
     const url = new URL(request.url);

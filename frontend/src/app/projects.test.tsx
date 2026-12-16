@@ -90,18 +90,41 @@ describe("project list and overview", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("server exploded");
   });
 
-  it("shows the overview cards read-only and disabled later tabs", async () => {
+  it("lists the asset's recent checks with a per-period verdict summary and links every tab", async () => {
     render(wrap(<ProjectOverview pid={PID_VL} />));
-    expect(await screen.findByText("문서 4건")).toBeTruthy();
-    expect(screen.getByText(L.projects.auto_publish_off)).toBeTruthy();
-    // G-04 turned the rules tab into a link; the later tabs stay disabled.
-    expect(screen.getByText(L.projects.tab_actuals).getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByRole("link", { name: L.projects.tab_rules }).getAttribute("href")).toBe(`/projects/${PID_VL}/rules`);
-    expect(screen.getByRole("link", { name: L.projects.tab_documents }).getAttribute("href")).toBe(`/projects/${PID_VL}/documents`);
+    expect(await screen.findByText(L.projects.recent_checks)).toBeTruthy();
+    const r2 = (await screen.findByText("VL-001-R2")).closest("[data-run]") as HTMLElement;
+    expect(within(r2).getByText(L.verdict.suspected_breach)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "VL-001-R2" }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/progress");
+    expect(screen.getByText(L.projects.period_summary)).toBeTruthy();
+    expect(screen.getByRole("link", { name: L.projects.to_history }).getAttribute("href")).toBe(`/projects/${PID_VL}/history`);
+    for (const [label, path] of [
+      [L.projects.tab_documents, "/documents"],
+      [L.projects.tab_rules, "/rules"],
+      [L.projects.tab_actuals, "/actuals"],
+      [L.projects.tab_findings, "/results"],
+      [L.projects.tab_history, "/history"],
+    ] as const) {
+      expect(screen.getByRole("link", { name: new RegExp(`^${label}`) }).getAttribute("href")).toBe(`/projects/${PID_VL}${path}`);
+    }
+    // Tab tails: documents ready/total and run count.
+    expect(screen.getByRole("link", { name: /^문서/ }).textContent).toContain("3/4");
+    expect(screen.getByRole("link", { name: /^이력·보고서/ }).textContent).toContain("실행 2");
   });
 });
 
 describe("documents tab", () => {
+  it("shows the extraction call-out, folder status cards and the contract reader on all folders", async () => {
+    render(wrap(<DocumentsScreen pid={PID_VL} />));
+    expect(await screen.findByText(L.documents.status_title)).toBeTruthy();
+    await screen.findByText("VL_누락증빙.pdf");
+    expect(screen.getByRole("link", { name: /AI 계약 조건 추출/ }).getAttribute("href")).toBe(`/projects/${PID_VL}/rules`);
+    const tech = document.querySelector('[data-folder="기술실사"]') as HTMLElement;
+    expect(within(tech).getByText("VL_누락증빙.pdf")).toBeTruthy();
+    expect(screen.getByText(L.documents.read_title)).toBeTruthy();
+    expect(screen.getByRole("link", { name: L.documents.view }).getAttribute("href")).toBe(`/projects/${PID_VL}/documents/${DID_CONTRACT}`);
+  });
+
   it("changes the URL and the list when a folder is picked", async () => {
     render(wrap(<DocumentsScreen pid={PID_VL} />));
     expect(await screen.findByText("VL_모델.xlsx")).toBeTruthy();
@@ -112,16 +135,17 @@ describe("documents tab", () => {
   });
 
   it("filters by search term through the URL", async () => {
+    resetNavigation(`/projects/${PID_VL}/documents?folder=%EC%9A%B4%EC%98%81%EC%8B%A4%EC%A0%81`);
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    await screen.findByText("VL_모델.xlsx");
+    await screen.findByRole("searchbox", { name: L.documents.search_label });
     fireEvent.change(screen.getByRole("searchbox", { name: L.documents.search_label }), { target: { value: "운영기록" } });
     fireEvent.click(screen.getByRole("button", { name: L.documents.search_button }));
     expect(await screen.findByText("VL_운영기록.csv")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText("VL_모델.xlsx")).toBeNull());
     expect(currentQuery()).toContain("q=");
   });
 
-  it("shows role, ingest status and the mock badge per document", async () => {
+  it("shows role, ingest status and no mock badge per document in a folder", async () => {
+    resetNavigation(`/projects/${PID_VL}/documents?folder=%EA%B8%B0%EC%88%A0%EC%8B%A4%EC%82%AC`);
     render(wrap(<DocumentsScreen pid={PID_VL} />));
     const row = (await screen.findByText("VL_누락증빙.pdf")).closest("tr")!;
     expect(row.querySelector('[data-flag="mock"]')).toBeNull();

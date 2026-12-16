@@ -16,15 +16,15 @@ export const PID_AT = "10000000-0000-4000-8000-0000000000a2";
 export const PID_EMPTY = "10000000-0000-4000-8000-0000000000a3";
 
 const RUN = {
-  id: "20000000-0000-4000-8000-000000000001",
-  run_no: "RUN-2030Q3",
+  id: "90000000-0000-4000-8000-0000000000f2",
+  run_no: "VL-001-R2",
   mode: "mock",
   status: "waiting_review",
   is_mock: true,
-  period_start: "2030-07-01",
-  period_end: "2030-09-30",
+  period_start: "2030-04-01",
+  period_end: "2030-06-30",
   updated_at: "2030-10-01T09:00:00Z",
-  period_label: "2030/31 2분기",
+  period_label: "2030/31 1분기",
   counts: { normal: 1, caution: 1, suspected_breach: 1, undeterminable: 1, human_check: 1, pending_approval: 2 },
 } as const satisfies NonNullable<ProjectSummary["latest_run"]>;
 
@@ -58,7 +58,16 @@ export const PROJECTS = [
 ] as const satisfies readonly ProjectSummary[];
 
 export function projectDetail(p: ProjectSummary): ProjectDetail {
-  return { ...p, auto_publish: false, document_count: p.id === PID_VL ? 4 : 0 };
+  const vl = p.id === PID_VL;
+  return {
+    ...p,
+    auto_publish: false,
+    document_count: vl ? 4 : 0,
+    documents_ready: vl ? 3 : 0,
+    rules_summary: vl ? { extracted: true, rules_approved: 4, rules_total: 6, mappings_approved: 1, mappings_total: 2 } : { extracted: false, rules_approved: 0, rules_total: 0, mappings_approved: 0, mappings_total: 0 },
+    actuals_count: vl ? 3 : 0,
+    run_count: vl ? 2 : 0,
+  };
 }
 
 function version(id: string, documentId: string, over: Partial<DocumentVersionOut> = {}): DocumentVersionOut {
