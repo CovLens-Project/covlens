@@ -13,24 +13,16 @@ services:
       interval: 5s
       retries: 10
 
+  # MinIO stopped publishing images to Docker Hub (minio/minio, minio/mc are gone, I-07).
+  # The frozen Bitnami legacy image is enough for a local S3 stand-in; production uses AWS S3.
   minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_DEFAULT_BUCKETS: covlens-dev
     ports: ["9000:9000", "9001:9001"]
-    volumes: ["miniodata:/data"]
-
-  minio-init:
-    image: minio/mc:latest
-    depends_on: [minio]
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done;
-      mc mb --ignore-existing local/covlens-dev;
-      mc anonymous set none local/covlens-dev;
-      "
+    volumes: ["miniodata:/bitnami/minio/data"]
 
   api:
     build: ./backend

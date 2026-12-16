@@ -31,7 +31,7 @@ LangGraph  checkpoints, checkpoint_blobs, checkpoint_writes (라이브러리가 
 | 테이블 | 핵심 칸 | 비고 |
 | --- | --- | --- |
 | `users` | email(유일), password_hash, role(`operator`·`reviewer`), display_name | 시드 2명(OQ-05) |
-| `projects` | code(`VL`·`AT`), name, language, config_key, auto_publish bool(기본 false) | `config_key`가 `domain/projects/*.yaml`을 가리킨다. 자동 발행 정책의 원본은 이 칸 하나다 |
+| `projects` | code(`VL`·`AT`, 유일), name, language, config_key, auto_publish bool(기본 false) | `config_key`가 `domain/projects/*.yaml`을 가리킨다. 자동 발행 정책의 원본은 이 칸 하나다 |
 
 ### 2.2 자료
 
@@ -39,7 +39,7 @@ LangGraph  checkpoints, checkpoint_blobs, checkpoint_writes (라이브러리가 
 | --- | --- | --- |
 | `uploads` | project_id, s3_key, filename, size, mime, issued_by, expires_at, used bool | 서명 URL 발급 기록 |
 | `documents` | project_id, role, folder, title, source_url | 같은 문서의 판을 묶는 단위. role: `contract`·`license`·`model`·`regulatory_model`·`actuals`·`approval`·`notice`·`signed_terms`·`reference` |
-| `document_versions` | document_id, version_label, valid_from, valid_to, language, is_mock, redistributable bool, s3_key, sha256, size, mime, ingest_status, text_extractable bool, uploaded_by, note | S3 키는 덮어쓰지 않는다. `(document_id, sha256)` 유일. `redistributable`이 참이면 근거 쪽 이미지를 보여준다(02 8절) |
+| `document_versions` | document_id, version_label, valid_from, valid_to, language, is_mock, redistributable bool, s3_key, sha256, size, mime, ingest_status(`queued`·`running`·`done`·`failed`), text_extractable bool, uploaded_by, note | S3 키는 덮어쓰지 않는다. `(document_id, sha256)` 유일. `redistributable`이 참이면 근거 쪽 이미지를 보여준다(02 8절) |
 | `clauses` | document_version_id, clause_no, heading, text, text_hash, language, page_from, page_to, bbox jsonb, needs_source_check bool | 근거 ID(`evidence_id`)는 `clause:{doc_version}:{clause_no}` 형태로 유일 |
 | `clause_translations` | text_hash, target_lang(`ko`), text, status(`pending`·`done`·`check_failed`·`failed`), check_notes jsonb, llm_call_id, prompt_version, created_at | (text_hash, target_lang, prompt_version) 유일. 판이 바뀌어도 본문이 같으면 재사용(D-22) |
 | `clause_chunks` | clause_id, seq, text, embedding vector(1024), tsv tsvector | GIN(tsv). 벡터는 정확 검색으로 시작(02 6절) |
