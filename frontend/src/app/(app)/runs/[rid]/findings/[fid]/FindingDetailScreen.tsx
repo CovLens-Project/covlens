@@ -10,6 +10,7 @@ import { ApiError, api } from "../../../../../../lib/api";
 import { fill } from "../../../../../../lib/format";
 import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
 import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
+import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
 import { consistencyLabel, describeEvidence, flagsOf, show, showQuantity, t } from "../format";
@@ -121,8 +122,8 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
   const ex = f.explanation;
   return (
     <>
-      <div className={runStyles.footer} style={{ border: 0, paddingTop: 0 }}>
-        <Link className={runStyles.link} href={`/runs/${rid}/findings`}>
+      <div className={styles.backRow}>
+        <Link className={runStyles.ghost} href={`/runs/${rid}/findings`}>
           {t("back")}
         </Link>
       </div>
@@ -239,8 +240,9 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
 
 export function FindingDetailScreen({ rid, fid }: { rid: string; fid: string }) {
   const q = useQuery({ queryKey: ["finding", fid], queryFn: () => api.get("/v1/findings/{fid}", { params: { fid } }) });
-  return (
-    <div className={runStyles.page}>
+  const run = useQuery({ queryKey: ["run", rid], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }) });
+  const content = (
+    <>
       {q.isPending ? <p role="status">{t("detail_loading")}</p> : null}
       {q.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -248,6 +250,13 @@ export function FindingDetailScreen({ rid, fid }: { rid: string; fid: string }) 
         </p>
       ) : null}
       {q.data ? <Body rid={rid} f={q.data} /> : null}
-    </div>
+    </>
+  );
+  return run.data ? (
+    <RunFrame run={run.data} current="findings">
+      {content}
+    </RunFrame>
+  ) : (
+    <div className={runStyles.page}>{content}</div>
   );
 }

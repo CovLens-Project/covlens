@@ -4,10 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { components } from "@covlens/contracts";
-import { Badge } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
+import { RunFrame } from "../../RunFrame";
 import styles from "../../runs.module.css";
 import { PARALLEL_NODES, runRefetchInterval } from "./format";
 
@@ -47,7 +47,7 @@ function StageGroup({ stage, steps }: { stage: 1 | 2 | 3; steps: readonly RunSte
   return (
     <section className={styles.stage} aria-label={t(`stage_${stage}`)} data-stage={stage}>
       <h3>{t(`stage_${stage}`)}</h3>
-      <ul className={styles.nodes} style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      <ul className={styles.nodes}>
         {before.map((s) => (
           <NodeCard key={s.node} step={s} />
         ))}
@@ -55,14 +55,14 @@ function StageGroup({ stage, steps }: { stage: 1 | 2 | 3; steps: readonly RunSte
       {parallel.length > 0 ? (
         <div className={styles.parallel} role="group" aria-label={t("parallel_note")} data-parallel="true">
           <p className={styles.muted}>{t("parallel_note")}</p>
-          <ul className={styles.nodes} style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          <ul className={styles.nodes}>
             {parallel.map((s) => (
               <NodeCard key={s.node} step={s} />
             ))}
           </ul>
         </div>
       ) : null}
-      <ul className={styles.nodes} style={{ listStyle: "none", padding: 0, margin: 0 }}>
+      <ul className={styles.nodes}>
         {after.map((s) => (
           <NodeCard key={s.node} step={s} />
         ))}
@@ -104,35 +104,9 @@ function NextAction({ run }: { run: RunDetail }) {
 function Body({ run }: { run: RunDetail }) {
   const stopped = run.status.startsWith("waiting_");
   return (
-    <>
-      <section className={styles.panel}>
-        <div className={styles.head}>
-          <h1 className={styles.title}>
-            {run.project.name} · {run.run_no}
-          </h1>
-          <div className={styles.row}>
-            {run.is_mock ? <Badge flag="mock" /> : null}
-            <span>{labelFor("run_status", run.status)}</span>
-          </div>
-        </div>
-        <p className={styles.muted}>
-          {t("run_id")} {run.id} · {t("period")} {run.period.start} ~ {run.period.end} · {t("reference_date")} {run.reference_date} · {labelFor("run_mode", run.mode)}
-        </p>
-        <h2>{t("pinned_title")}</h2>
-        {run.inputs.length === 0 ? (
-          <p className={styles.muted}>{t("pinned_none")}</p>
-        ) : (
-          <div className={styles.chips}>
-            {run.inputs.map((i) => (
-              <span key={`${i.role}-${i.sha256}`} className={styles.chip}>
-                {i.title} · {i.version_label} · {i.sha256.slice(0, 8)}
-                {i.is_mock ? <> <Badge flag="mock" /></> : null}
-              </span>
-            ))}
-          </div>
-        )}
-        {run.exclusions.length > 0 ? (
-          <>
+    <RunFrame run={run} current="progress">
+      {run.exclusions.length > 0 ? (
+        <section className={styles.panel}>
             <h2>{t("exclusions_title")}</h2>
             <ul className={styles.list}>
               {run.exclusions.map((x) => (
@@ -141,11 +115,15 @@ function Body({ run }: { run: RunDetail }) {
                 </li>
               ))}
             </ul>
-          </>
-        ) : null}
-      </section>
+        </section>
+      ) : null}
       <section className={styles.panel}>
-        <h2>{t("steps_title")}</h2>
+        <div className={styles.head}>
+          <h1 className={styles.panelTitle}>{t("steps_title")}</h1>
+          <span className={styles.muted}>
+            {t("run_id")} {run.id}
+          </span>
+        </div>
         {STAGES.map((stage) => (
           <StageGroup key={stage} stage={stage} steps={run.steps.filter((s) => s.stage === stage)} />
         ))}
@@ -191,7 +169,7 @@ function Body({ run }: { run: RunDetail }) {
           </ul>
         </section>
       ) : null}
-    </>
+    </RunFrame>
   );
 }
 

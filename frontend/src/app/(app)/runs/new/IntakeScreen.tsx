@@ -208,10 +208,16 @@ export function IntakeScreen() {
           <h1 className={styles.title}>{t("title")}</h1>
           <ol className={styles.steps} aria-label={t("title")}>
             <li className={step === 1 ? styles.stepOn : styles.stepOff} aria-current={step === 1 ? "step" : undefined}>
-              1 {t("step1")}
+              <span className={styles.stepNum} aria-hidden="true">
+                1
+              </span>
+              {t("step1")}
             </li>
             <li className={step === 2 ? styles.stepOn : styles.stepOff} aria-current={step === 2 ? "step" : undefined}>
-              2 {t("step2")}
+              <span className={styles.stepNum} aria-hidden="true">
+                2
+              </span>
+              {t("step2")}
             </li>
           </ol>
         </div>
@@ -258,11 +264,11 @@ export function IntakeScreen() {
                   {t("field_reference_date")}
                   <input type="date" value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
                 </label>
-                <fieldset className={styles.field}>
+                <fieldset className={`${styles.field} ${styles.fieldset}`}>
                   <legend>{t("field_mode")}</legend>
-                  <div className={styles.row}>
+                  <div className={styles.segment}>
                     {MODES.map((m) => (
-                      <label key={m}>
+                      <label key={m} className={form.mode === m ? styles.segmentOn : undefined}>
                         <input
                           type="radio"
                           name="mode"
@@ -288,8 +294,8 @@ export function IntakeScreen() {
                   </p>
                 ) : null}
                 <div className={styles.footer}>
-                  <Link className={styles.link} href="/projects">
-                    {t("back")}
+                  <Link className={styles.ghost} href="/projects">
+                    <span aria-hidden="true">‹</span> {t("back")}
                   </Link>
                   <Button kind="primary" type="submit" disabled={!step1Ready || previewMutation.isPending}>
                     {previewMutation.isPending ? t("checking") : t("next")}

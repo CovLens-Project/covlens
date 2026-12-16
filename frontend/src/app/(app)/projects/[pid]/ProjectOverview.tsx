@@ -55,7 +55,9 @@ function Overview({ pid }: { pid: string }) {
         </div>
       </dl>
       <p>
-        <Link href={`/runs/new?project_id=${pid}`}>{t("start_run")}</Link>
+        <Link className={styles.cta} href={`/runs/new?project_id=${pid}`}>
+          {t("start_run")} <span aria-hidden="true">→</span>
+        </Link>
       </p>
     </section>
   );

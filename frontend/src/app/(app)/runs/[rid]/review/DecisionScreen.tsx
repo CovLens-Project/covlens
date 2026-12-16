@@ -12,6 +12,7 @@ import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
 import { hasRole } from "../../../../../lib/roles";
+import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { ACTIONS, buildDecisions, t, targetsFor } from "./format";
@@ -22,7 +23,7 @@ const DOCUMENT_ROLES = Object.keys(LABELS_KO.document_role);
 
 function RequestCard({ req }: { req: ReviewRequestOut }) {
   return (
-    <li className={styles.req} data-request={req.kind} style={{ listStyle: "none" }}>
+    <li className={styles.req} data-request={req.kind}>
       <strong>
         {labelFor("review_request_kind", req.kind)} · {req.title}
       </strong>
@@ -91,8 +92,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
           ? submit.error.message
           : t("submit_error");
 
-  return (
-    <div className={runStyles.page}>
+  const content = (
+    <>
       {run.isPending || review.isPending ? <p role="status">{t("loading")}</p> : null}
       {run.isError || review.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -103,7 +104,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
         <>
           <section className={runStyles.panel}>
             <div className={runStyles.head}>
-              <h1 className={runStyles.title}>
+              <h1 className={styles.heading}>
                 {t("decide_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span> {run.data.is_mock ? <Badge flag="mock" /> : null}
               </h1>
               <span>{labelFor("run_status", run.data.status)}</span>
@@ -125,7 +126,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
             {requests.length === 0 ? (
               <p>{t("requests_none")}</p>
             ) : (
-              <ul style={{ padding: 0, margin: 0 }}>
+              <ul className={styles.items}>
                 {requests.map((r) => (
                   <RequestCard key={r.id} req={r} />
                 ))}
@@ -235,6 +236,13 @@ export function DecisionScreen({ rid }: { rid: string }) {
           </Dialog>
         </>
       ) : null}
-    </div>
+    </>
+  );
+  return run.data ? (
+    <RunFrame run={run.data} current="decide">
+      {content}
+    </RunFrame>
+  ) : (
+    <div className={runStyles.page}>{content}</div>
   );
 }

@@ -9,6 +9,7 @@ import { Badge, FlagBadges, Table, type Column } from "../../../../../components
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
+import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
 import { COUNTED_FLAGS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, parseType, parseVerdict, show, showQuantity, t } from "./format";
@@ -21,7 +22,7 @@ const TILE_TONE: Partial<Record<Verdict, string>> = { caution: styles.tileCautio
 
 function Summary({ counts }: { counts: RunDetail["counts"] }) {
   return (
-    <>
+    <div className={styles.summaryRow}>
       <div className={styles.summary} role="group" aria-label={t("summary_label")}>
         {VERDICT_ORDER.map((v) => (
           <div key={v} className={`${styles.tile} ${TILE_TONE[v] ?? ""}`} data-verdict-count={v}>
@@ -38,7 +39,7 @@ function Summary({ counts }: { counts: RunDetail["counts"] }) {
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -142,7 +143,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
       header: t("col_deviation"),
       render: (r) => direction(r, false, (d) => (d.deviation ? `${showQuantity(d.deviation)}${d.deviation.material ? ` · ${t("material")}` : ""}` : t("no_value"))),
     },
-    { key: "verdict", header: t("col_verdict"), render: (r) => <Badge verdict={r.verdict} /> },
+    { key: "verdict", header: t("col_verdict"), render: (r) => <Badge verdict={r.verdict} inTable /> },
     {
       key: "flags",
       header: t("col_flags"),
@@ -157,15 +158,15 @@ export function FindingsScreen({ rid }: { rid: string }) {
       key: "detail",
       header: "",
       render: (r) => (
-        <Link className={runStyles.link} href={`/runs/${rid}/findings/${r.id}`}>
+        <Link className={styles.detail} href={`/runs/${rid}/findings/${r.id}`}>
           {t("detail")} →
         </Link>
       ),
     },
   ];
 
-  return (
-    <div className={runStyles.page}>
+  const content = (
+    <>
       {run.isPending ? <p role="status">{t("loading")}</p> : null}
       {run.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -175,8 +176,8 @@ export function FindingsScreen({ rid }: { rid: string }) {
       {run.data ? (
         <section className={runStyles.panel}>
           <div className={runStyles.head}>
-            <h1 className={runStyles.title}>
-              {t("title")} <span className={styles.sub}>{run.data.project.name} · {run.data.run_no}</span>{" "}
+            <h1 className={styles.heading}>
+              {t("title")} <span className={styles.headingSub}>{run.data.project.name} · {run.data.run_no}</span>{" "}
               {run.data.is_mock ? <Badge flag="mock" /> : null}
             </h1>
             {parentId !== null ? (
@@ -184,13 +185,13 @@ export function FindingsScreen({ rid }: { rid: string }) {
                 <Link className={runStyles.link} href={`/runs/${parentId}/findings`}>
                   {fill(t("view_prev"), { run_no: parent.data?.run_no ?? parentId })}
                 </Link>
-                <button type="button" aria-pressed={compare} onClick={() => setParam("compare", compare ? "" : "1")}>
+                <button type="button" className={styles.compare} aria-pressed={compare} onClick={() => setParam("compare", compare ? "" : "1")}>
                   {compare ? t("compare_off") : fill(t("compare_on"), { run_no: parent.data?.run_no ?? parentId })}
                 </button>
               </div>
             ) : null}
           </div>
-          <p className={runStyles.muted}>{t("lead")}</p>
+          <p className={styles.lead}>{t("lead")}</p>
           <Summary counts={run.data.counts} />
           <div className={styles.filters}>
             <label>
@@ -227,6 +228,13 @@ export function FindingsScreen({ rid }: { rid: string }) {
         ) : null}
         {list.data ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText={t("empty")} /> : null}
       </section>
-    </div>
+    </>
+  );
+  return run.data ? (
+    <RunFrame run={run.data} current="findings">
+      {content}
+    </RunFrame>
+  ) : (
+    <div className={runStyles.page}>{content}</div>
   );
 }
