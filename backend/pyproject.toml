@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # bge-m3 ONNX embedder (B-04). Heavy, only the worker needs it.
-embed = ["onnxruntime>=1.18", "tokenizers>=0.19", "numpy>=1.26"]
+embed = ["onnxruntime>=1.18", "tokenizers>=0.19,<1", "numpy>=1.26"]
 dev = [
   "pytest>=8.2",
   "pytest-asyncio>=0.23",
