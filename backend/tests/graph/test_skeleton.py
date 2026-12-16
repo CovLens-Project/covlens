@@ -238,6 +238,44 @@ async def test_failing_branch_is_recorded_and_the_rest_continue(
     assert final["map_model"] == "failed" and final["compare"] == "done"
 
 
+async def test_prep_branch_raising_value_error_is_retried_then_marked_failed(
+    new_runner: RunnerFactory, sessions: Sessions, run_id: uuid.UUID
+) -> None:
+    attempts: list[int] = []
+    seen: list[dict[str, Any]] = []
+
+    async def broken(state: RunState) -> dict[str, Any]:
+        attempts.append(1)
+        raise ValueError("bad sheet layout")
+
+    async def resolve(state: RunState) -> dict[str, Any]:
+        seen.append(dict(state["prep"]))
+        return {}
+
+    async with new_runner(node_overrides={"map_model": broken, "resolve_rules": resolve}) as runner:
+        await runner.start_run(run_id)
+
+    assert len(attempts) == 3
+    assert seen[0]["model"]["status"] == "failed"
+    assert "ValueError" in (seen[0]["model"]["reason"] or "")
+    assert seen[0]["clauses"]["status"] == "ok" and seen[0]["actuals"]["status"] == "ok"
+    assert await run_row(sessions, run_id) == ("waiting_review", "human_review")
+
+
+def test_failure_reason_masks_database_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    from covlens.graph.build import _failure_reason
+    from covlens.settings import get_settings
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:Zq9-hunter-pw@db:5432/x")
+    get_settings.cache_clear()
+    try:
+        reason = _failure_reason(RuntimeError("connect failed, password Zq9-hunter-pw rejected"))
+    finally:
+        get_settings.cache_clear()
+    assert "Zq9-hunter-pw" not in reason
+    assert "RuntimeError" in reason
+
+
 async def test_failure_outside_prep_branches_fails_the_run(
     new_runner: RunnerFactory, sessions: Sessions, run_id: uuid.UUID
 ) -> None:

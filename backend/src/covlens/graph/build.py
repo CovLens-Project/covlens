@@ -16,6 +16,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import RetryPolicy
+from sqlalchemy.engine import make_url
 
 from covlens.domain.types import RunStatus, StepStatus
 from covlens.graph.nodes import NODES, PREP_KEYS, STAGES, NodeFn
@@ -40,7 +41,13 @@ def always_review(state: RunState) -> bool:
 
 def _failure_reason(exc: BaseException) -> str:
     message = " ".join(str(exc).split())[:MAX_REASON_CHARS]
-    masker = MaskingFilter(get_settings().secret_values())
+    settings = get_settings()
+    secrets = settings.secret_values()
+    # A driver error can echo the connection string, so its password is a secret too.
+    password = make_url(settings.database_url).password
+    if password:
+        secrets.append(password)
+    masker = MaskingFilter(secrets)
     return masker.mask_text(f"{type(exc).__name__}: {message}")
 
 
@@ -132,7 +139,12 @@ def build_graph(
     "no review needed" path without touching the DB conditions."""
     nodes = {**NODES, **(node_overrides or {})}
     retry = RetryPolicy(
-        max_attempts=PREP_MAX_ATTEMPTS, initial_interval=prep_retry_interval, jitter=False
+        max_attempts=PREP_MAX_ATTEMPTS,
+        initial_interval=prep_retry_interval,
+        jitter=False,
+        # The default skips ValueError/TypeError/RuntimeError..., which would fail the whole
+        # run on the first attempt instead of marking only this branch failed (03 §2.1).
+        retry_on=Exception,
     )
 
     async def route_after_review_gate(state: RunState) -> str:
