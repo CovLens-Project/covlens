@@ -105,8 +105,11 @@ def build_translate_payloads(
 ) -> list[LlmPayload]:
     """Glossary goes into the cacheable prefix; defined terms only when the batch uses them."""
     glossary = load_glossary().entries_for(project_code, lang)
-    fixed = "glossary (term -> fixed Korean rendering):\n" + _dump(
-        [{"term": e.term, "ko": e.ko} for e in glossary]
+    fixed = (
+        "fixed_terms (use exactly this Korean rendering):\n"
+        + _dump([{"term": e.term, "ko": e.ko} for e in glossary if e.status == "confirmed"])
+        + "\nrecommended_terms (unconfirmed; prefer, but a better practice term is allowed):\n"
+        + _dump([{"term": e.term, "ko": e.ko} for e in glossary if e.status == "draft"])
     )
     defined = defined_terms or {}
     payloads = []

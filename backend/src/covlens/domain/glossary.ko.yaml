@@ -1,25 +1,27 @@
-# Translation glossary (D-22, 04 §4). `common` applies to every project; `projects.<code>` adds
-# project terms. Entry: term (source wording), ko (the one fixed Korean rendering), lang (en|es),
-# source (where the pairing comes from), status.
-# status `confirmed`: pairing appears in docs/design or docs/planning.
-# status `draft`: the term is named by 04 §4 (or a CASE fixture) but the Korean rendering is a
-# standard contract-practice choice that a domain reviewer still has to confirm.
+# Translation glossary (D-22, 03 §4.2). `common` applies to every project; `projects.<code>` adds
+# project terms. Entry: term (source wording), ko (Korean rendering), lang (en|es), source (where
+# the pairing is found in docs/), status.
+# status `confirmed`: the term and its Korean rendering both appear in docs/. Enforced by the code
+#   check and sent to the model as the fixed rendering.
+# status `draft`: the Korean rendering is a contract-practice suggestion with no pairing in docs/
+#   (a domain reviewer must confirm it). Sent to the model as a recommendation only; never enforced.
 common:
-  - {term: Availability, ko: 가용률, lang: en, source: "03 §4.2", status: confirmed}
-  - {term: Long-stop Date, ko: 최종 기한, lang: en, source: "03 §4.2", status: confirmed}
-  - {term: Commercial Operation Date, ko: 상업운전개시일, lang: en, source: "planning 01 PRD (상업운전개시일(COD))", status: confirmed}
-  - {term: Allowed Outage, ko: 허용 정전, lang: en, source: "planning 02 (허용 정전), CASE-2 formula", status: confirmed}
-  - {term: Force Majeure, ko: 불가항력, lang: en, source: "04 §4 term list", status: draft}
-  - {term: Liquidated Damages, ko: 손해배상 예정액, lang: en, source: "04 §4 term list", status: draft}
-  - {term: Termination, ko: 해지, lang: en, source: "04 §4 term list", status: draft}
-  - {term: Disponibilidad, ko: 가용률, lang: es, source: "03 §4.2 (Availability)", status: draft}
-  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "planning 01 PRD", status: draft}
-  - {term: Fuerza Mayor, ko: 불가항력, lang: es, source: "CASE-3 undetermined list", status: draft}
+  - {term: Availability, ko: 가용률, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", status: confirmed}
+  - {term: Long-stop Date, ko: 최종 기한, lang: en, source: "docs/design/03_AGENT_GRAPH.md §4.2 (example)", status: confirmed}
+  - {term: COD, ko: 상업운전개시일, lang: en, source: "docs/planning/03_DATA_PLAN.md (상업운전개시일(COD))", status: confirmed}
+  - {term: Commercial Operation Date, ko: 상업운전개시일, lang: en, source: "미확인(도메인 검토 필요): English long form is not in docs/; Korean is in planning 03", status: draft}
+  - {term: Allowed Outage, ko: 허용 정전, lang: en, source: "미확인(도메인 검토 필요): Korean 허용 정전 is in planning 05; English wording is not in docs/", status: draft}
+  - {term: Force Majeure, ko: 불가항력, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
+  - {term: Liquidated Damages, ko: 손해배상 예정액, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
+  - {term: Termination, ko: 해지, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
+  - {term: Disponibilidad, ko: 가용률, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+  - {term: Fecha de Operación Comercial, ko: 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+  - {term: Fuerza Mayor, ko: 불가항력, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
 projects:
   vl:
-    - {term: Interconnector Outage, ko: 송전선 정전, lang: en, source: "CASE-2 licence formula", status: draft}
-    - {term: Exceptional Event, ko: 예외 사건, lang: en, source: "CASE-2 treatment, planning 05", status: draft}
-    - {term: Licensee, ko: 인가 사업자, lang: en, source: "04 §4 term list", status: draft}
+    - {term: Interconnector Outage, ko: 송전선 정전, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
+    - {term: Exceptional Event, ko: 예외 사건, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
+    - {term: Licensee, ko: 인가 사업자, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
   at:
-    - {term: Garantía de Cumplimiento, ko: 이행보증, lang: es, source: "planning 02 (이행보증)", status: draft}
-    - {term: Terminación, ko: 해지, lang: es, source: "03 §4.2 CASE-3 7.1(e)", status: draft}
+    - {term: Garantía de Cumplimiento, ko: 이행보증, lang: es, source: "미확인(도메인 검토 필요): Korean 이행보증 is in planning 05; Spanish wording is not in docs/", status: draft}
+    - {term: Terminación, ko: 해지, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}

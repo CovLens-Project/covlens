@@ -1,5 +1,7 @@
 """Code checks for Korean clause translations (03 §4.2, D-22).
 
+Only `confirmed` glossary entries are enforced; `draft` entries are never a failure.
+
 The model translates; code decides whether the translation kept every number, percentage,
 date, currency amount, clause number and glossary term of the source. A failed check is
 returned as a list. Retrying once and marking `check_failed` is B-09's job.
@@ -232,6 +234,8 @@ def check_translation(
 
     squashed_ko = re.sub(r"\s+", "", translated)
     for entry in glossary:
+        if entry.status != "confirmed":
+            continue  # draft renderings are recommendations; enforcing them would invent policy
         pattern = rf"(?<!\w){re.escape(entry.term)}(?:s|es)?(?!\w)"
         if (
             re.search(pattern, source, re.IGNORECASE)

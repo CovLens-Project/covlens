@@ -351,13 +351,41 @@ def test_glossary_term_check_ignores_terms_absent_from_the_source() -> None:
     )
 
 
-def test_glossary_check_is_language_scoped() -> None:
+def test_draft_term_rendered_differently_still_passes() -> None:
+    # Licensee is a draft entry: the model may pick another practice term.
+    assert _kinds(VL_GOOD.replace("인가 사업자", "면허 보유자")) == []
     es = load_glossary().entries_for("at", "es")
-    assert check_translation("La Disponibilidad es 90%.", "가용률은 90%이다.", es) == []
-    kinds = [
-        i.kind for i in check_translation("La Disponibilidad es 90%.", "이용률은 90%이다.", es)
-    ]
+    assert check_translation("La Disponibilidad es 90%.", "이용률은 90%이다.", es) == []
+
+
+def test_confirmed_term_rendered_differently_fails_in_either_language_scope() -> None:
+    source = "The Long-stop Date is 30 June 2019."
+    en = load_glossary().entries_for("vl", "en")
+    assert check_translation(source, "최종 기한은 2019년 6월 30일이다.", en) == []
+    kinds = [i.kind for i in check_translation(source, "마감일은 2019년 6월 30일이다.", en)]
     assert kinds == ["glossary_violation"]
+    es = load_glossary().entries_for("at", "es")  # English entries are out of scope for es
+    assert check_translation(source, "마감일은 2019년 6월 30일이다.", es) == []
+
+
+def test_translate_payload_splits_fixed_and_recommended_terms() -> None:
+    fixed_part, recommended_part = build_translate_payloads(
+        _clauses(1), lang="en", project_code="vl"
+    )[0].fixed_context.split("recommended_terms", 1)
+    assert "Long-stop Date" in fixed_part and "COD" in fixed_part
+    assert "Licensee" not in fixed_part and "Force Majeure" not in fixed_part
+    assert "Licensee" in recommended_part and "Force Majeure" in recommended_part
+    assert "Availability" not in recommended_part
+
+
+def test_glossary_confirmed_entries_have_docs_sources() -> None:
+    glossary = load_glossary()
+    entries = [*glossary.common, *(e for es in glossary.projects.values() for e in es)]
+    for e in entries:
+        if e.status == "confirmed":
+            assert e.source.startswith("docs/"), e.term
+        else:
+            assert "미확인" in e.source, e.term
 
 
 def test_empty_translation_fails() -> None:
