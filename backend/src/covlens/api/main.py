@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from covlens import __version__
 from covlens.api.errors import register_error_handlers
 from covlens.api.routes import audit, documents, projects, reports, review, rules, runs, system
+from covlens.logging import configure_logging
 from covlens.settings import get_settings
 
 # Imported for their route registrations on the shared protected router.
@@ -14,6 +15,7 @@ _ROUTE_MODULES = (audit, documents, projects, reports, review, rules, runs)
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings)
     app = FastAPI(title="CovLens API", version=__version__)
     app.add_middleware(
         CORSMiddleware,

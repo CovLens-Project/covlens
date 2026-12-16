@@ -3,18 +3,25 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-change-me"  # noqa: S105 - public development placeholder
+
+
+def _has_value(secret: SecretStr | None) -> bool:
+    return secret is not None and bool(secret.get_secret_value())
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
+    app_env: Literal["local", "test", "prod"] = "local"
     database_url: str = "postgresql+psycopg://covlens:covlens@localhost:5432/covlens"
     s3_endpoint_url: str | None = None
     s3_bucket: str = "covlens-dev"
     s3_region: str = "ap-northeast-2"
-    jwt_secret: SecretStr = SecretStr("dev-only-change-me")
+    jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
     jwt_ttl_hours: int = 12
     cors_allow_origins: str = "http://localhost:3000"
 
@@ -25,6 +32,31 @@ class Settings(BaseSettings):
     embedder: Literal["fake", "bge-m3"] = "fake"
     bge_m3_path: str | None = None
     worker_concurrency: int = 2
+
+    @model_validator(mode="after")
+    def _check_required(self) -> "Settings":
+        # Collect every problem so one failed start shows the whole fix list.
+        problems: list[str] = []
+        if self.app_env == "prod":
+            if self.jwt_secret.get_secret_value() == DEV_JWT_SECRET:
+                problems.append("JWT_SECRET (must not be the development default)")
+            for name in ("database_url", "s3_bucket"):
+                if name not in self.model_fields_set or not getattr(self, name):
+                    problems.append(f"{name.upper()} (must be set explicitly in prod)")
+            if "*" in self.cors_origins:
+                problems.append("CORS_ALLOW_ORIGINS (must not contain '*')")
+        if self.llm_backend == "anthropic" and not _has_value(self.anthropic_api_key):
+            problems.append("ANTHROPIC_API_KEY (required when LLM_BACKEND=anthropic)")
+        if self.embedder == "bge-m3" and not self.bge_m3_path:
+            problems.append("BGE_M3_PATH (required when EMBEDDER=bge-m3)")
+        if problems:
+            raise ValueError("Invalid settings: " + "; ".join(problems))
+        return self
+
+    def secret_values(self) -> list[str]:
+        """Secret strings the log filter must scrub."""
+        candidates = (self.jwt_secret, self.anthropic_api_key)
+        return [c.get_secret_value() for c in candidates if c is not None and _has_value(c)]
 
     @property
     def cors_origins(self) -> list[str]:
