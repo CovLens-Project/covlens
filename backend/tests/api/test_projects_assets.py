@@ -182,6 +182,16 @@ def test_create_validates_the_body(client: TestClient, auth: dict[str, str]) -> 
     assert _create(client, auth, profile={**BODY["profile"], "country": "FR"}).status_code == 422
 
 
+def test_only_a_reviewer_may_create_with_auto_publish_on(
+    client: TestClient, auth: dict[str, str], reviewer_auth: dict[str, str]
+) -> None:
+    denied = _create(client, auth, auto_publish=True)
+    assert denied.status_code == 403
+    assert denied.json()["error"]["code"] == "INSUFFICIENT_ROLE"
+    assert _create(client, auth, auto_publish=False).status_code == 201
+    assert _create(client, reviewer_auth, code="BX", auto_publish=True).status_code == 201
+
+
 # --- PATCH ------------------------------------------------------------------------------------
 
 
@@ -201,6 +211,23 @@ def test_patch_changes_only_the_given_fields(
     assert {k: after[k] for k in unchanged} == unchanged
     event = db.scalars(select(AuditEvent).where(AuditEvent.event == "project.updated")).one()
     assert event.data == {"fields": ["archived", "owner", "reviewer"], "archived": True}
+
+
+def test_auto_publish_change_needs_a_reviewer(
+    client: TestClient, auth: dict[str, str], reviewer_auth: dict[str, str]
+) -> None:
+    url = f"/v1/projects/{_create(client, auth).json()['id']}"
+    denied = client.patch(url, headers=auth, json={"auto_publish": True})
+    assert denied.status_code == 403
+    assert denied.json()["error"]["code"] == "INSUFFICIENT_ROLE"
+    assert client.get(url, headers=auth).json()["auto_publish"] is False
+    ok = client.patch(url, headers=reviewer_auth, json={"auto_publish": True})
+    assert (ok.status_code, ok.json()["auto_publish"]) == (200, True)
+    # Same value or another field: an operator may still edit the asset.
+    assert client.patch(url, headers=auth, json={"auto_publish": True}).status_code == 200
+    other = client.patch(url, headers=auth, json={"owner": "Someone"})
+    assert (other.status_code, other.json()["owner"]) == (200, "Someone")
+    assert client.patch(url, headers=auth, json={"auto_publish": False}).status_code == 403
 
 
 def test_patch_profile_and_back_from_archived(client: TestClient, auth: dict[str, str]) -> None:

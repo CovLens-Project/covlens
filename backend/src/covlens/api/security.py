@@ -51,18 +51,23 @@ def _allowed(roles: tuple[Role, ...]) -> frozenset[Role]:
     return frozenset(allowed)
 
 
-def require_role(*roles: Role) -> Callable[..., Awaitable[User]]:
-    """Dependency factory. The only place that compares roles."""
+def ensure_role(user: User, *roles: Role) -> None:
+    """Raise 403 unless the user holds one of `roles` (or a role that implies it)."""
     allowed = _allowed(roles)
+    if Role(user.role) not in allowed:
+        raise ApiError(
+            403,
+            INSUFFICIENT_ROLE,
+            "Role is not allowed for this endpoint",
+            {"required": sorted(r.value for r in allowed)},
+        )
+
+
+def require_role(*roles: Role) -> Callable[..., Awaitable[User]]:
+    """Dependency factory for whole endpoints; field-level rules call `ensure_role`."""
 
     async def check(user: Annotated[User, Depends(get_current_user)]) -> User:
-        if Role(user.role) not in allowed:
-            raise ApiError(
-                403,
-                INSUFFICIENT_ROLE,
-                "Role is not allowed for this endpoint",
-                {"required": sorted(r.value for r in allowed)},
-            )
+        ensure_role(user, *roles)
         return user
 
     return check

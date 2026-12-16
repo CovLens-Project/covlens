@@ -23,7 +23,7 @@ from covlens.api.schemas.projects import (
     ProjectSummary,
     ProjectUpdate,
 )
-from covlens.api.security import require_role
+from covlens.api.security import ensure_role, require_role
 from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import ActualSeries, Document, DocumentVersion
 from covlens.db.models.records import AuditEvent
@@ -183,9 +183,12 @@ async def list_actuals(pid: UUID, db: Db) -> ListResponse[ActualSnapshot]:
     response_model=ProjectDetail,
     status_code=201,
     tags=["projects"],
-    responses={409: ERR},
+    responses={403: ERR, 409: ERR},
 )
 async def create_project(body: ProjectCreate, db: Db, user: OperatorUser) -> ProjectDetail:
+    if body.auto_publish:
+        # 05 §3: turning on automatic publishing is a reviewer decision.
+        ensure_role(user, Role.REVIEWER)
     taken = await db.scalar(select(Project.id).where(func.lower(Project.code) == body.code.lower()))
     if taken is not None:
         raise ApiError(409, PROJECT_CODE_TAKEN, "Project code is already in use")
@@ -227,13 +230,15 @@ async def create_project(body: ProjectCreate, db: Db, user: OperatorUser) -> Pro
     "/projects/{pid}",
     response_model=ProjectDetail,
     tags=["projects"],
-    responses={404: ERR},
+    responses={403: ERR, 404: ERR},
 )
 async def update_project(
     pid: UUID, body: ProjectUpdate, db: Db, user: OperatorUser
 ) -> ProjectDetail:
     project = await _load(db, pid)
     changes = body.model_dump(exclude_unset=True)
+    if "auto_publish" in changes and changes["auto_publish"] != project.auto_publish:
+        ensure_role(user, Role.REVIEWER)
     # Only columns on the project row change: rules, approvals and runs are never touched.
     for field, value in changes.items():
         if value is None and field in _NOT_NULLABLE:
