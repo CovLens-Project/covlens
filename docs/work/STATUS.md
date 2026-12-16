@@ -35,7 +35,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-03 | done | #91 (check_xref LLM·실제 COD 출처·재분류는 후속) | D-02, B-03, B-05~B-08, E-02 |
 | D-04 | done | #92 (CASE-2 OUT-2025-03 골든은 D-05로) | D-03, E-03 |
 | D-05 | done | #93 (D-37) | D-04, C-05 |
-| D-06 | todo | | D-05, E-04 |
+| D-06 | done | #94 (D-38) | D-05, E-04 |
 | D-07 | todo | | D-06 |
 | D-08 | todo | | D-07, E-04 |
 | F-01 | done | PR #5 (2112351) | |
