@@ -39,6 +39,7 @@ MAX_EVIDENCE_CHARS = 1500  # same cap as one clause in prep (Q-04: excerpts, nev
 MAX_EVIDENCE_REFS = 40  # draft sees ids and labels only, so the cap can be wider
 MAX_HYPOTHESES = 5
 MAX_DECISIONS = 10
+MAX_FEEDBACK = 20
 MAX_LABEL_CHARS = 120
 MAX_TEXT_CHARS = 300
 
@@ -194,8 +195,12 @@ def build_draft_payload(
     results: Sequence[HypothesisResult],
     evidence_refs: Sequence[EvidenceRef],
     decisions: Sequence[DecisionNote] = (),
+    prior_feedback: Sequence[str] = (),
 ) -> LlmPayload:
-    """Verdict, cause and decision rows only (03 §4.8); no clause text, no model values."""
+    """Verdict, cause and decision rows only (03 §4.8); no clause text, no model values.
+
+    `prior_feedback` lists what the code found wrong in the first answer (the one regeneration).
+    """
     fixed = "evidence_refs (cite these ids only):\n" + _dump(
         [
             {
@@ -218,6 +223,8 @@ def build_draft_payload(
             for d in decisions[:MAX_DECISIONS]
         ],
     }
+    if prior_feedback:
+        body["prior_feedback"] = [clip(f, MAX_TEXT_CHARS) for f in prior_feedback[:MAX_FEEDBACK]]
     return LlmPayload(input=_dump(body), fixed_context=fixed)
 
 

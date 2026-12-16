@@ -11,9 +11,12 @@ from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from covlens.db.session import make_async_engine, make_async_session_factory, make_sync_engine
+from covlens.graph.deps import NodeDeps
 from covlens.graph.nodes import PREP_KEYS, NodeFn
 from covlens.graph.runner import GraphRunner, open_runner
 from covlens.graph.state import PrepResult, RunState
+from covlens.llm.calllog import InMemoryCallLog
+from covlens.llm.fake import FakeBackend
 from db.conftest import get_test_database_url, reset_schema, upgrade
 
 
@@ -79,6 +82,29 @@ def _stub(key: str) -> NodeFn:
 # ones need S3 and an embedder, and are tested in test_prep.py.
 EMPTY_PREP: dict[str, NodeFn] = {node: _stub(key) for node, key in PREP_KEYS.items()}
 
+
+class MemoryStorage:
+    """The two S3Storage calls the publish node makes, kept in a dict (no network)."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, tuple[bytes, str]] = {}
+
+    def put_bytes(self, key: str, data: bytes, content_type: str) -> None:
+        self.objects[key] = (data, content_type)
+
+    def read_bytes(self, key: str) -> bytes:
+        return self.objects[key][0]
+
+
+def default_deps() -> NodeDeps:
+    """Fake LLM, in-memory call log and storage: enough for draft and publish to run."""
+    return NodeDeps(
+        storage=MemoryStorage(),  # type: ignore[arg-type]
+        call_log=InMemoryCallLog(),
+        llm_backend=FakeBackend(),
+    )
+
+
 RunnerFactory = Callable[..., AbstractAsyncContextManager[GraphRunner]]
 
 
@@ -91,11 +117,16 @@ def new_runner(migrated_engine: Engine) -> RunnerFactory:
         *,
         needs_review: Callable[[Any], bool] | None = None,
         node_overrides: dict[str, NodeFn] | None = None,
+        deps: NodeDeps | None = None,
     ) -> AsyncIterator[GraphRunner]:
         url = get_test_database_url()
         engine = make_async_engine(url)
         try:
-            kwargs: dict[str, Any] = {"database_url": url, "prep_retry_interval": 0.01}
+            kwargs: dict[str, Any] = {
+                "database_url": url,
+                "prep_retry_interval": 0.01,
+                "deps": deps or default_deps(),
+            }
             if needs_review is not None:
                 kwargs["needs_review"] = needs_review
             async with open_runner(
