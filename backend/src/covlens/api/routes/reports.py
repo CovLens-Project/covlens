@@ -1,10 +1,12 @@
 from uuid import UUID
 
 from fastapi import Request
+from sqlalchemy import func, select
 
 from covlens.api.errors import raise_not_implemented
-from covlens.api.routes.projects import Limit, Offset
+from covlens.api.routes.projects import Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
+from covlens.api.run_view import report_items, report_query
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.reports import (
     Publication,
@@ -53,16 +55,27 @@ async def publish_run(rid: UUID, body: PublishRequest, request: Request) -> Publ
     "/reports",
     response_model=ListResponse[ReportListItem],
     tags=["reports"],
-    responses={501: ERR},
 )
 async def list_reports(
-    request: Request,
+    db: Db,
     project_id: UUID | None = None,
     published: bool | None = None,
     limit: Limit = 100,
     offset: Offset = 0,
 ) -> ListResponse[ReportListItem]:
-    raise_not_implemented(request)
+    query, draft, _ = report_query(project_id, published)
+    total = await db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = (
+        await db.execute(
+            query.order_by(
+                func.greatest(draft.c.created_at, query.selected_columns.published_at).desc(),
+                query.selected_columns.id,
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return ListResponse[ReportListItem](items=report_items(list(rows)), total=total)
 
 
 @router.get(

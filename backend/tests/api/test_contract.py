@@ -76,7 +76,8 @@ BODIES: dict[tuple[str, str], dict[str, object]] = {
 }
 
 # Implemented endpoints: health, A-04 login and me (test_auth.py); F-02 projects, documents,
-# uploads and page images (test_documents.py, test_projects.py).
+# uploads and page images (test_documents.py, test_projects.py); F-03 run, finding and report
+# reads (test_runs_read.py).
 IMPLEMENTED = {
     ("GET", "/health"),
     ("POST", "/auth/login"),
@@ -88,6 +89,11 @@ IMPLEMENTED = {
     ("POST", "/projects/{pid}/documents"),
     ("GET", "/documents/{did}"),
     ("GET", "/document-versions/{vid}/pages/{n}"),
+    ("GET", "/runs"),
+    ("GET", "/runs/{rid}"),
+    ("GET", "/runs/{rid}/findings"),
+    ("GET", "/findings/{fid}"),
+    ("GET", "/reports"),
 }
 STUBS = [e for e in P1_ENDPOINTS if e not in IMPLEMENTED]
 
