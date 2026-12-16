@@ -1,5 +1,6 @@
 import type { components } from "@covlens/contracts";
 import { PID_AT, PID_VL, PROJECTS } from "./data";
+import { seededRuns } from "./findings";
 
 type RunRequest = components["schemas"]["RunRequest"];
 type RunPreviewResponse = components["schemas"]["RunPreviewResponse"];
@@ -122,7 +123,19 @@ export function createRun(req: RunRequest): { run: RunDetail; existing: boolean 
   return { run, existing: false };
 }
 
+// Two finished rounds of one project (R2 follows R1) so the findings screens have a before and after without polling.
+function seeded(rid: string): RunDetail | undefined {
+  return seededRuns({ steps: stepsAt(PHASES.length + 1).steps, inputs: [INPUT_CONTRACT, INPUT_MODEL, INPUT_ACTUALS] }).get(rid);
+}
+
+// Reads a run without advancing its mock progress; the findings handlers only need its identity.
+export function peekRun(rid: string): RunDetail | undefined {
+  return seeded(rid) ?? runs.get(rid)?.run;
+}
+
 export function readRun(rid: string): RunDetail | undefined {
+  const fixed = seeded(rid);
+  if (fixed) return fixed;
   const s = runs.get(rid);
   if (!s) return undefined;
   s.reads += 1;

@@ -1,0 +1,258 @@
+import type { components } from "@covlens/contracts";
+import { PID_VL, PROJECTS } from "./data";
+
+type FindingDetail = components["schemas"]["FindingDetail"];
+type FindingRow = components["schemas"]["FindingRow"];
+type RunDetail = components["schemas"]["RunDetail"];
+type Verdict = components["schemas"]["Verdict"];
+type Evidence = FindingDetail["evidence"][number];
+
+// Invented scenes that echo CASE-1 to CASE-3 in shape only; every value is made up and marked mock (CLAUDE.md rules 2 and 3).
+export const RID_R1 = "90000000-0000-4000-8000-0000000000f1";
+export const RID_R2 = "90000000-0000-4000-8000-0000000000f2";
+export const ISET_R1 = "a0000000-0000-4000-8000-0000000000f1";
+export const ISET_R2 = "a0000000-0000-4000-8000-0000000000f2";
+
+const S3 = "http://mock-s3.local";
+const fid = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const clauseEvidence: Evidence = {
+  kind: "clause",
+  evidence_id: "clause:mock-a",
+  document_title: "MOCK_조건서.pdf",
+  version_label: "모의 v1",
+  clause_no: "모의 조건 A",
+  excerpt: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+  translation_ko: "시연 조건 A에서 해당 분기의 가용률은 87% 이상이다.",
+  translation_status: "done",
+  page: 1,
+  page_image_url: `${S3}/covlens/pages/1.png`,
+  bbox: [0.1, 0.2, 0.6, 0.28],
+  source_url: null,
+};
+// Not redistributable: no page image, only the excerpt and the public source link.
+const clauseNoImage: Evidence = {
+  ...clauseEvidence,
+  evidence_id: "clause:mock-b",
+  document_title: "MOCK_인가문서.pdf",
+  clause_no: "모의 조건 B",
+  excerpt: "Mock clause B. The start date shall be confirmed by the operator.",
+  translation_ko: null,
+  translation_status: "pending",
+  page_image_url: null,
+  bbox: null,
+  source_url: "https://mock-source.example/license",
+};
+const cellEvidence: Evidence = { kind: "model_cell", evidence_id: "cell:mock", sheet: "Inputs", cell: "B2", value: 89, is_mock: true, model_version: "모의 v1" };
+const rowEvidence: Evidence = { kind: "actual_row", evidence_id: "row:mock-7", document_title: "MOCK_운영기록.csv", row: 7, is_mock: true };
+const docEvidence: Evidence = { kind: "document", evidence_id: "doc:mock", document_title: "MOCK_운영기록.csv", role: "actuals", is_mock: true };
+const calcEvidence: Evidence = { kind: "calc", evidence_id: "calc:mock-av", formula_id: "mock.availability.v1", result: 88 };
+
+const availabilityCalc = {
+  formula_id: "mock.availability.v1",
+  formula_version: "v1",
+  inputs: [
+    { name: "운영 가능 시간", value: 1925, unit: "h", evidence_id: "row:mock-7" },
+    { name: "기간 시간", value: 2190, unit: "h", evidence_id: null },
+  ],
+  result: 88,
+};
+
+type Tagged = { type: "consistency" | "compliance" | "deviation"; detail: FindingDetail };
+
+function detail(n: number, iset: string, rid: string, over: Partial<FindingDetail> & Pick<FindingDetail, "item_key" | "title" | "verdict">): FindingDetail {
+  return {
+    id: fid(n),
+    run_id: rid,
+    input_set_id: iset,
+    stage: 2,
+    reason_codes: [],
+    flags: ["mock"],
+    is_mock: true,
+    overridden_by_review: false,
+    evidence: [],
+    interpretation_results: [],
+    ...over,
+  };
+}
+
+const unexplained: FindingDetail["explanation"] = {
+  unexplained: true,
+  residual_ratio: 0.4,
+  factors: [],
+  questions: ["정전 기록과 승인된 제외 정전 증빙을 확인해 주세요."],
+  hypotheses: [
+    { text: "계획 정비·고장 정전", outcome: "uncertain", evidence: [docEvidence] },
+    { text: "외부 계통 사고", outcome: "no_evidence", evidence: [] },
+    { text: "측정 누락", outcome: "refuted", evidence: [rowEvidence] },
+    { text: "운영사 보고 지연", outcome: "supported", evidence: [calcEvidence] },
+  ],
+};
+
+function r2(): Tagged[] {
+  return [
+    {
+      type: "compliance",
+      detail: detail(21, ISET_R2, RID_R2, {
+        item_key: "availability",
+        title: "가용률",
+        verdict: "normal",
+        flags: ["mock", "pending_approval", "provisional"],
+        reason_codes: [],
+        consistency: { result: "mismatch", contract_value: 87, model_value: 89 },
+        compliance: { value: 88, threshold: 87, margin: { value: 1, unit: "%p" }, calc: availabilityCalc },
+        deviation: { value: -1, unit: "%p", material: false },
+        next_test_date: "2030-06-30",
+        evidence: [clauseEvidence, cellEvidence, rowEvidence, docEvidence, calcEvidence],
+      }),
+    },
+    {
+      type: "consistency",
+      detail: detail(22, ISET_R2, RID_R2, {
+        item_key: "excused_outage",
+        title: "제외 정전 승인",
+        verdict: "undeterminable",
+        flags: ["mock", "human_check"],
+        reason_codes: ["NO_EVIDENCE", "VERSION_CONFLICT"],
+        next_test_date: "2030-06-30",
+        evidence: [clauseNoImage],
+      }),
+    },
+    {
+      type: "compliance",
+      detail: detail(23, ISET_R2, RID_R2, {
+        item_key: "commercial_operation_date",
+        title: "상업운전개시일",
+        verdict: "suspected_breach",
+        flags: ["mock", "pending_approval"],
+        reason_codes: ["COMPLIANCE_NOT_MET", "MODEL_MISMATCH"],
+        consistency: { result: "match", contract_value: 20300516, model_value: 20300516 },
+        compliance: { value: 20300518, threshold: 20300516, margin: null, calc: null },
+        deviation: { value: 2, unit: "일", material: true },
+        evidence: [clauseEvidence, cellEvidence],
+        interpretation_results: [
+          { label: "해석 A", description: "개시일은 시험 완료일로 본다.", verdict: "suspected_breach", calc: { formula_id: "mock.cod.v1", formula_version: "v1", inputs: [{ name: "지연 일수", value: 2, unit: "일", evidence_id: null }], result: 2 } },
+          { label: "해석 B", description: "개시일은 계통 연결일로 본다.", verdict: "normal", calc: { formula_id: "mock.cod.v1", formula_version: "v1", inputs: [{ name: "지연 일수", value: 0, unit: "일", evidence_id: null }], result: 0 } },
+        ],
+      }),
+    },
+    {
+      type: "deviation",
+      detail: detail(24, ISET_R2, RID_R2, {
+        item_key: "cause_analysis",
+        title: "원인 분석: 원인 미확정",
+        verdict: "caution",
+        flags: ["mock", "unexplained", "provisional"],
+        reason_codes: ["MARGIN_BELOW_THRESHOLD"],
+        deviation: { value: -4, unit: "%p", material: true },
+        explanation: unexplained,
+        evidence: [rowEvidence],
+      }),
+    },
+  ];
+}
+
+function r1(): Tagged[] {
+  return [
+    {
+      type: "compliance",
+      detail: detail(11, ISET_R1, RID_R1, {
+        item_key: "availability",
+        title: "가용률",
+        verdict: "undeterminable",
+        flags: ["mock", "pending_approval"],
+        reason_codes: ["NO_CRITERION", "INTERPRETATION_UNRESOLVED"],
+        consistency: null,
+        compliance: { value: null, threshold: 87, margin: null, calc: null },
+        evidence: [clauseEvidence],
+      }),
+    },
+    {
+      type: "consistency",
+      detail: detail(12, ISET_R1, RID_R1, {
+        item_key: "excused_outage",
+        title: "제외 정전 승인",
+        verdict: "undeterminable",
+        flags: ["mock", "human_check"],
+        reason_codes: ["MISSING_INPUT"],
+        evidence: [],
+      }),
+    },
+  ];
+}
+
+const SETS = { [ISET_R1]: r1(), [ISET_R2]: r2() } as const;
+const ALL: readonly Tagged[] = [...SETS[ISET_R1], ...SETS[ISET_R2]];
+
+const toRow = (d: FindingDetail): FindingRow => ({
+  id: d.id,
+  run_id: d.run_id,
+  input_set_id: d.input_set_id,
+  item_key: d.item_key,
+  title: d.title,
+  stage: d.stage,
+  verdict: d.verdict,
+  reason_codes: d.reason_codes,
+  flags: d.flags,
+  is_mock: d.is_mock,
+  overridden_by_review: d.overridden_by_review,
+});
+
+// A run's own set: seeded R1 shows the first round, every other run shows the supplemented round.
+export function inputSetOfRun(rid: string): string {
+  return rid === RID_R1 ? ISET_R1 : ISET_R2;
+}
+
+export function listFindings(rid: string, q: { input_set_id: string | null; type: string | null; state: string | null }): FindingRow[] {
+  const iset = q.input_set_id !== null && q.input_set_id in SETS ? q.input_set_id : inputSetOfRun(rid);
+  const rows = SETS[iset as keyof typeof SETS] ?? [];
+  return rows
+    .filter((t) => q.type === null || q.type === "" || t.type === q.type)
+    .filter((t) => q.state === null || q.state === "" || t.detail.verdict === q.state)
+    .map((t) => ({ ...toRow(t.detail), run_id: rid }));
+}
+
+export function findingDetail(id: string): FindingDetail | undefined {
+  return ALL.find((t) => t.detail.id === id)?.detail;
+}
+
+const VERDICTS: readonly Verdict[] = ["normal", "caution", "suspected_breach", "undeterminable"];
+
+export function countsOf(iset: string): RunDetail["counts"] {
+  const rows = SETS[iset as keyof typeof SETS] ?? [];
+  const counts = { normal: 0, caution: 0, suspected_breach: 0, undeterminable: 0, human_check: 0, pending_approval: 0 };
+  for (const { detail: d } of rows) {
+    counts[d.verdict] += 1;
+    if (d.flags.includes("human_check")) counts.human_check += 1;
+    if (d.flags.includes("pending_approval")) counts.pending_approval += 1;
+  }
+  return counts;
+}
+export { VERDICTS };
+
+// Two fixed rounds of one project so the round switch and the before/after diff are reachable (06 screen 65).
+export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<string, RunDetail> {
+  const project = PROJECTS.find((p) => p.id === PID_VL);
+  const common = {
+    project: { id: PID_VL, code: project?.code ?? "MOCK-VL", name: project?.name ?? "모의 Viking Link" },
+    mode: "mock" as const,
+    is_mock: true,
+    reference_date: "2030-06-30",
+    status: "waiting_review" as const,
+    current_node: "review_gate",
+    created_at: "2030-07-01T09:00:00Z",
+    updated_at: "2030-07-01T09:00:00Z",
+    apply_mock_defaults: true,
+    steps: base.steps,
+    inputs: base.inputs,
+    exclusions: [],
+    missing: [],
+    warnings: [],
+  };
+  const first: RunDetail = { ...common, id: RID_R1, run_no: "MOCK-VL-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1 };
+  const second: RunDetail = { ...common, id: RID_R2, run_no: "MOCK-VL-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2 };
+  return new Map([
+    [RID_R1, first],
+    [RID_R2, second],
+  ]);
+}

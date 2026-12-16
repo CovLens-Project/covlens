@@ -1,0 +1,206 @@
+import { LABELS_KO } from "@covlens/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOCK_USERS } from "../mocks/handlers";
+import { RID_R1, RID_R2, findingDetail, listFindings } from "../mocks/findings";
+import { currentQuery, resetNavigation } from "../mocks/navigation";
+import { resetRuns } from "../mocks/runs";
+import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
+import { FindingDetailScreen } from "./(app)/runs/[rid]/findings/[fid]/FindingDetailScreen";
+import { FindingsScreen } from "./(app)/runs/[rid]/findings/FindingsScreen";
+import { ProgressScreen } from "./(app)/runs/[rid]/progress/ProgressScreen";
+
+vi.mock("next/navigation", async () => await import("../mocks/navigation"));
+vi.mock("../lib/polling", () => ({ POLL_INTERVAL_MS: 20 }));
+
+const L = LABELS_KO;
+
+function wrap(ui: React.ReactNode) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  resetRuns();
+  resetNavigation(`/runs/${RID_R2}/findings`);
+  setSession({ token: "mock-token-operator", user: MOCK_USERS.operator });
+});
+afterEach(() => {
+  cleanup();
+  clearSession();
+  resetAuthForTests();
+  window.sessionStorage.clear();
+});
+
+const idOf = (rid: string, key: string) => listFindings(rid, { input_set_id: null, type: null, state: null }).find((r) => r.item_key === key)!.id;
+
+async function rowFor(title: string) {
+  const cell = await screen.findByText(title);
+  return cell.closest("tr") as HTMLElement;
+}
+
+describe("findings table", () => {
+  it("shows verdict counts and flag counts apart", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const verdicts = await screen.findByRole("group", { name: L.findings.summary_label });
+    for (const v of ["normal", "caution", "suspected_breach", "undeterminable"] as const) {
+      expect(within(verdicts).getByText(L.verdict[v])).toBeTruthy();
+    }
+    expect(verdicts.querySelector('[data-verdict-count="suspected_breach"]')?.textContent).toContain("1");
+    const flags = screen.getByRole("group", { name: L.findings.flags_summary_label });
+    expect(flags.querySelector('[data-flag-count="human_check"]')?.textContent).toContain("1");
+    expect(flags.querySelector('[data-flag-count="pending_approval"]')?.textContent).toContain("2");
+    // Flags are not verdict tiles.
+    expect(verdicts.querySelector("[data-flag-count]")).toBeNull();
+  });
+
+  it("shows the three directions of a row from server values", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const row = await rowFor("가용률");
+    await waitFor(() => expect(within(row).getByText(L.finding_consistency.mismatch)).toBeTruthy());
+    const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toContain("87");
+    expect(cells).toContain("89");
+    expect(cells).toContain("88");
+  });
+
+  it("puts mock on every row and keeps pending, provisional and human check as marks", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    await screen.findByText("가용률");
+    const rows = screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"));
+    expect(rows).toHaveLength(4);
+    for (const r of rows) expect(r.querySelector('[data-flag="mock"]')).not.toBeNull();
+    const av = await rowFor("가용률");
+    expect(av.querySelector('[data-flag="pending_approval"]')).not.toBeNull();
+    expect(av.querySelector('[data-flag="provisional"]')).not.toBeNull();
+    expect(av.querySelector('[data-verdict="normal"]')?.textContent).toBe(L.verdict.normal);
+    const outage = await rowFor("제외 정전 승인");
+    expect(outage.querySelector('[data-flag="human_check"]')).not.toBeNull();
+    expect(outage.querySelector('[data-verdict="undeterminable"]')).not.toBeNull();
+    // A flag never shows up as a verdict badge.
+    expect(document.querySelectorAll('[data-verdict="human_check"]')).toHaveLength(0);
+  });
+
+  it("filters on the server and keeps the filter in the URL", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    await screen.findByText("가용률");
+    fireEvent.change(screen.getByLabelText(L.findings.filter_state), { target: { value: "suspected_breach" } });
+    await waitFor(() => expect(screen.queryByText("가용률")).toBeNull());
+    expect(await screen.findByText("상업운전개시일")).toBeTruthy();
+    expect(currentQuery()).toContain("state=suspected_breach");
+    fireEvent.change(screen.getByLabelText(L.findings.filter_state), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText(L.findings.filter_type), { target: { value: "deviation" } });
+    await screen.findByText("원인 분석: 원인 미확정");
+    expect(screen.queryByText("상업운전개시일")).toBeNull();
+    expect(currentQuery()).toContain("type=deviation");
+  });
+
+  it("restores filters from the URL", async () => {
+    resetNavigation(`/runs/${RID_R2}/findings?state=caution`);
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    await screen.findByText("원인 분석: 원인 미확정");
+    expect(screen.queryByText("가용률")).toBeNull();
+    expect((screen.getByLabelText(L.findings.filter_state) as HTMLSelectElement).value).toBe("caution");
+  });
+
+  it("switches to the previous round and shows the before and after change", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const link = await screen.findByRole("link", { name: /MOCK-VL-R1/ });
+    expect(link.getAttribute("href")).toBe(`/runs/${RID_R1}/findings`);
+    fireEvent.click(screen.getByRole("button", { name: /MOCK-VL-R1/ }));
+    const row = await rowFor("가용률");
+    await waitFor(() => expect(within(row).getByText(`변경: ${L.verdict.undeterminable} → ${L.verdict.normal}`)).toBeTruthy());
+    expect(currentQuery()).toContain("compare=1");
+    const added = await rowFor("상업운전개시일");
+    expect(within(added).getByText(L.findings.prev_new)).toBeTruthy();
+  });
+
+  it("shows the earlier round itself without a switch back", async () => {
+    resetNavigation(`/runs/${RID_R1}/findings`);
+    render(wrap(<FindingsScreen rid={RID_R1} />));
+    await screen.findByText("가용률");
+    expect(screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"))).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: /MOCK-VL-R1/ })).toBeNull();
+  });
+});
+
+describe("finding detail", () => {
+  it("shows marks, directions and the calc record with server numbers", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "availability")} />));
+    const calc = await screen.findByRole("region", { name: L.findings.calc_title });
+    expect(within(calc).getByText("mock.availability.v1")).toBeTruthy();
+    expect(within(calc).getByText(/버전 v1/)).toBeTruthy();
+    const rows = within(calc).getAllByRole("row");
+    expect(rows.map((r) => r.textContent).join("|")).toContain("1925");
+    // Source of an input is the described evidence, not a bare id.
+    expect(within(calc).getByText(/MOCK_운영기록\.csv · 7행/)).toBeTruthy();
+    expect(within(calc).getByText("88")).toBeTruthy();
+    const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
+    for (const flag of ["mock", "pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
+    expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
+  });
+
+  it("renders each evidence kind and a page image only when a signed URL came", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "availability")} />));
+    const ev = await screen.findByRole("region", { name: L.findings.evidence_title });
+    for (const kind of ["clause", "model_cell", "actual_row", "document", "calc"]) expect(ev.querySelector(`[data-evidence-kind="${kind}"]`)).not.toBeNull();
+    expect(within(ev).getByText(/Inputs!B2/)).toBeTruthy();
+    expect(within(ev).getByText(/Mock clause A/)).toBeTruthy();
+    expect(within(ev).getByText(/시연 조건 A/)).toBeTruthy();
+    expect(within(ev).getByRole("img").getAttribute("src")).toContain("/pages/1.png");
+    expect(within(ev).getAllByTestId("bbox")).toHaveLength(1);
+  });
+
+  it("shows no page image for a document that cannot be redistributed", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "excused_outage")} />));
+    const ev = await screen.findByRole("region", { name: L.findings.evidence_title });
+    expect(within(ev).getAllByText(/Mock clause B/).length).toBeGreaterThan(0);
+    expect(within(ev).queryByRole("img")).toBeNull();
+    expect(within(ev).getByRole("note")).toBeTruthy();
+  });
+
+  it("explains an undeterminable verdict with reason labels and keeps its marks", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "excused_outage")} />));
+    const reason = await screen.findByRole("note", { name: L.findings.reason_title });
+    expect(within(reason).getByText(L.reason_code.NO_EVIDENCE)).toBeTruthy();
+    expect(within(reason).getByText(L.reason_code.VERSION_CONFLICT)).toBeTruthy();
+    const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
+    expect(head.querySelector('[data-flag="mock"]')).not.toBeNull();
+    expect(head.querySelector('[data-flag="human_check"]')).not.toBeNull();
+  });
+
+  it("shows hypotheses with outcomes, questions and the unexplained mark", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "cause_analysis")} />));
+    const sec = await screen.findByRole("region", { name: L.findings.explain_title });
+    for (const o of ["supported", "refuted", "no_evidence", "uncertain"] as const) {
+      expect(sec.querySelector(`[data-outcome="${o}"]`)?.textContent).toContain(L.hypothesis_outcome[o]);
+    }
+    expect(within(sec).getByText("정전 기록과 승인된 제외 정전 증빙을 확인해 주세요.")).toBeTruthy();
+    expect(sec.querySelector('[data-flag="unexplained"]')).not.toBeNull();
+  });
+
+  it("previews each interpretation result and says it is not final", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
+    const sec = await screen.findByRole("region", { name: L.findings.interp_title });
+    const a = sec.querySelector('[data-interpretation="해석 A"]') as HTMLElement;
+    const b = sec.querySelector('[data-interpretation="해석 B"]') as HTMLElement;
+    expect(a.querySelector('[data-verdict="suspected_breach"]')).not.toBeNull();
+    expect(b.querySelector('[data-verdict="normal"]')).not.toBeNull();
+    expect(within(sec).getByText(L.findings.interp_note)).toBeTruthy();
+  });
+
+  it("shows the empty-state text when a finding has no calc and no interpretation", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R1} fid={findingDetail(idOf(RID_R1, "excused_outage"))!.id} />));
+    await screen.findByRole("region", { name: L.findings.calc_title });
+    expect(screen.getByText(L.findings.calc_none)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: L.findings.interp_title })).toBeNull();
+  });
+});
+
+describe("progress link", () => {
+  it("links the stopped run to its findings table", async () => {
+    render(wrap(<ProgressScreen rid={RID_R2} />));
+    const link = await screen.findByRole("link", { name: L.run_progress.findings_link });
+    expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/findings`);
+  });
+});

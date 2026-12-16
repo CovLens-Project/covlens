@@ -156,6 +156,11 @@ function Body({ run }: { run: RunDetail }) {
           <p>
             {t("next_action")}: <NextAction run={run} />
           </p>
+          <p>
+            <Link className={styles.link} href={`/runs/${run.id}/findings`}>
+              {t("findings_link")}
+            </Link>
+          </p>
         </section>
       ) : null}
       {run.status === "failed" ? (
