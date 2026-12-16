@@ -3,7 +3,7 @@
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); padding-top: var(--s2); }
 .title { margin: 0 0 var(--s2); font-size: var(--fs-page-title); font-weight: var(--fw-title); letter-spacing: -1px; line-height: 1.35; }
 .sub { margin: 0; color: var(--muted); font-size: 17px; }
-.primary { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--primary-min-height); padding: 13px 26px; border: 1.25px solid var(--black); border-radius: var(--radius-control); background: var(--black); color: var(--on-black); font-size: 17px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.primary { font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--primary-min-height); padding: 13px 26px; border: 1.25px solid var(--black); border-radius: var(--radius-control); background: var(--black); color: var(--on-black); font-size: 17px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .primary:hover { background: var(--bar2); }
 .panel { padding: var(--panel-padding); margin-bottom: 18px; border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
 .afilter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3); margin-bottom: var(--s4); }

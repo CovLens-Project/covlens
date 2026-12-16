@@ -15,6 +15,7 @@ LABELS = json.loads(
 # UI-only sections: not backed by an enum, so they are excluded from the sync checks.
 NON_ENUM_SECTIONS = {
     "nav",
+    "asset_form",
     "shell",
     "auth",
     "auth_error",
@@ -65,6 +66,7 @@ API_ENUMS: dict[str, type[StrEnum]] = {
     "todo_kind": types.TodoKind,
     "todo_task": types.TodoTask,
     "actual_nature": types.ActualNature,
+    "check_cycle": types.CheckCycle,
 }
 
 

@@ -1,13 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { components } from "@covlens/contracts";
 import { Icon, Tabs, useCrumbs, type Tab } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { api } from "../../../../lib/api";
 import { fill } from "../../../../lib/format";
+import { AssetForm } from "../AssetForm";
 import { AssetThumb } from "../AssetThumb";
 import styles from "../projects.module.css";
 
@@ -54,6 +54,7 @@ function tailOf(key: TabKey, p: ProjectDetail | undefined): string | undefined {
 
 export function ProjectFrame({ pid, active, children }: { pid: string; active: TabKey; children: ReactNode }) {
   const project = useProject(pid);
+  const [editing, setEditing] = useState(false);
   const name = project.data?.name ?? "";
   useCrumbs(name === "" ? null : [{ label: labelFor("nav", "assets"), href: "/projects" }, { label: name }]);
   const tabs: Tab[] = TABS.map((tab) => ({
@@ -69,13 +70,14 @@ export function ProjectFrame({ pid, active, children }: { pid: string; active: T
           <AssetThumb type={project.data?.profile?.asset_type} size="md" />
           <h1 className={styles.title}>{name}</h1>
         </div>
-        <Link className={styles.cta} href={`/projects/${pid}?settings=1`}>
+        <button type="button" className={styles.cta} onClick={() => setEditing(true)} disabled={!project.data}>
           <Icon name="gear" size={16} /> {t("settings")}
-        </Link>
+        </button>
       </div>
       {project.isError ? <p role="alert" className={styles.error}>{project.error.message}</p> : null}
       <Tabs tabs={tabs} current={active} label={t("tabs_label")} />
       {children}
+      {editing && project.data ? <AssetForm project={project.data} onClose={() => setEditing(false)} /> : null}
     </div>
   );
 }
