@@ -125,5 +125,19 @@
     "refuted": "반박됨",
     "no_evidence": "근거 없음",
     "uncertain": "불확실"
+  },
+  "reason_code": {
+    "NO_EVIDENCE": "근거 없음",
+    "MISSING_INPUT": "필수 자료 결측",
+    "NO_FORMULA": "산식 없음",
+    "NO_CRITERION": "판정 기준 없음",
+    "VERSION_CONFLICT": "유효판 충돌",
+    "DEFINITION_MISMATCH": "정의·단위·기간 불일치",
+    "INTERPRETATION_UNRESOLVED": "해석 미확정",
+    "COMPLIANCE_NOT_MET": "준수 조건 미충족",
+    "MARGIN_BELOW_THRESHOLD": "기준까지 여유 부족",
+    "MATERIAL_DEVIATION": "모델 대비 중요 괴리",
+    "MODEL_MISMATCH": "모델 반영 불일치",
+    "BELOW_TARGET": "목표 미달"
   }
 }

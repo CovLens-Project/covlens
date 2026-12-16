@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from covlens.domain import types
+from covlens.domain import reason_codes, types
 
 LABELS = json.loads(
     (Path(__file__).parents[3] / "packages/contracts/labels.ko.json").read_text(encoding="utf-8")
@@ -35,6 +35,7 @@ API_ENUMS: dict[str, type[StrEnum]] = {
     "exclusion_reason": types.ExclusionReason,
     "clause_ref_kind": types.ClauseRefKind,
     "hypothesis_outcome": types.HypothesisOutcome,
+    "reason_code": reason_codes.ReasonCode,
 }
 
 
@@ -48,7 +49,8 @@ def test_every_code_has_a_korean_label(section: str, enum_cls: type[StrEnum]) ->
 def test_every_api_enum_is_registered() -> None:
     all_enums = {
         obj
-        for obj in vars(types).values()
+        for module in (types, reason_codes)
+        for obj in vars(module).values()
         if isinstance(obj, type) and issubclass(obj, StrEnum) and obj is not StrEnum
     }
     assert all_enums - set(API_ENUMS.values()) == {types.JobKind}
