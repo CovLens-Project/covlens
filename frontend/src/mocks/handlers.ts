@@ -2,10 +2,11 @@ import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { dashboard } from "./dashboard";
 import { actualsFor, dueChecksFor, reportsFor, runsFor } from "./assets";
+import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
 import { allChecked, checklistOf, putChecklist, recordDecisions, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
-import { CLAUSES, DOCUMENTS, MAPPINGS, PROJECTS, RULES, VID_CONTRACT, projectDetail } from "./data";
+import { CLAUSES, DOCUMENTS, MAPPINGS, RULES, VID_CONTRACT } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type LoginRequest = components["schemas"]["LoginRequest"];
@@ -18,6 +19,8 @@ type DocumentVersionOut = components["schemas"]["DocumentVersionOut"];
 type DocumentDetail = components["schemas"]["DocumentDetail"];
 type DocumentOut = components["schemas"]["DocumentOut"];
 type ProjectSummary = components["schemas"]["ProjectSummary"];
+type ProjectCreate = components["schemas"]["ProjectCreate"];
+type ProjectUpdate = components["schemas"]["ProjectUpdate"];
 type ClauseOut = components["schemas"]["ClauseOut"];
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type MappingOut = components["schemas"]["MappingOut"];
@@ -57,6 +60,7 @@ const registered = new Map<string, { doc: DocumentDetail; reads: number }>();
 export function resetMockState(): void {
   registered.clear();
   resetRuns();
+  resetProjects();
   resetReview();
 }
 
@@ -99,13 +103,21 @@ export const handlers = [
   }),
   http.get(`${MOCK_API_BASE}/v1/dashboard`, ({ request }) => HttpResponse.json(dashboard(new URL(request.url).searchParams.get("period")))),
   http.get(`${MOCK_API_BASE}/v1/projects`, () => {
-    const items: ProjectSummary[] = [...PROJECTS];
+    const items: ProjectSummary[] = allProjects();
     const out: ListResponse<ProjectSummary> = { items, total: items.length };
     return HttpResponse.json(out);
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid`, ({ params }) => {
-    const p = PROJECTS.find((x) => x.id === params.pid);
-    return p ? HttpResponse.json(projectDetail(p)) : notFound();
+    const p = findProject(String(params.pid));
+    return p ? HttpResponse.json(p) : notFound();
+  }),
+  http.post(`${MOCK_API_BASE}/v1/projects`, async ({ request }) => {
+    const p = createProject((await request.json()) as ProjectCreate);
+    return p === "conflict" ? HttpResponse.json(errorBody("PROJECT_CODE_TAKEN", "이미 쓰는 자산코드입니다."), { status: 409 }) : HttpResponse.json(p, { status: 201 });
+  }),
+  http.patch(`${MOCK_API_BASE}/v1/projects/:pid`, async ({ params, request }) => {
+    const p = updateProject(String(params.pid), (await request.json()) as ProjectUpdate);
+    return p ? HttpResponse.json(p) : notFound();
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ params }) => {
     const items = actualsFor(String(params.pid));

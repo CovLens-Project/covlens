@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { components } from "@covlens/contracts";
 import { Pager, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill } from "../../../lib/format";
+import { AssetForm } from "./AssetForm";
 import { AssetCell, ReadinessTag, VerdictSummary, riskRank } from "./AssetCell";
 import styles from "./ProjectList.module.css";
 
@@ -88,6 +89,11 @@ export function ProjectList() {
   const [sort, setSort] = useState<Sort>("risk");
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
+  // "?new=1" opens the registration form so the dashboard can link straight to it.
+  const search = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const creating = search.get("new") === "1";
 
   const items = useMemo(() => query.data?.items ?? [], [query.data]);
   const rows = useMemo(() => visible(items, q, archive, filters, sort), [items, q, archive, filters, sort]);
@@ -137,9 +143,9 @@ export function ProjectList() {
           <h1 className={styles.title}>{t("title")}</h1>
           <p className={styles.sub}>{fill(t("list_subtitle"), { count: query.data?.total ?? 0 })}</p>
         </div>
-        <Link className={styles.primary} href="/projects?new=1">
+        <button type="button" className={styles.primary} onClick={() => router.replace(`${pathname}?new=1`)}>
           ＋ {t("add_asset")}
-        </Link>
+        </button>
       </div>
       <section className={styles.panel}>
         <div className={styles.afilter}>
@@ -190,6 +196,7 @@ export function ProjectList() {
           </>
         ) : null}
       </section>
+      {creating ? <AssetForm onClose={() => router.replace(pathname)} /> : null}
     </div>
   );
 }
