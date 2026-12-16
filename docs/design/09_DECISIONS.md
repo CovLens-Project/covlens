@@ -189,3 +189,22 @@
 - **같이 정한 것.** Vercel Hobby는 GitHub 조직의 비공개 저장소를 배포하지 못해 상훈이 저장소를 공개로 바꿨다(12-16). 공개 전에 커밋 이력에 실제 키·`.env`·원본 자료·개인 이메일이 없음을 확인했다. 공개 저장소라 main 브랜치 보호도 걸 수 있게 됐다.
 - **관련.** 02 §배포, 계획서 0-2, PR #28, `frontend/README.md`.
 
+
+## D-26. 업로드 등록 시 해시는 API가, 크기 상한은 라우트가 검사
+
+- **결정.** `POST /projects/{pid}/documents`가 S3 객체를 1MiB 단위로 스트리밍해 sha256을 계산하고 판을 등록한다(02 §4.1은 워커가 계산한다고 적었음). `UploadRequest.size`의 스키마 상한(`maximum`)은 빼고, 선언 크기와 HEAD 크기 둘 다 라우트에서 100MB를 넘으면 413으로 막는다.
+- **근거.** `document_versions.sha256`이 NOT NULL이고 `(document_id, sha256)` 유일 제약이 있어 등록 시점에 해시가 필요하다. S3 ETag는 md5라 대신 쓸 수 없다. 스키마 상한을 두면 FastAPI가 422를 내서 I-17(413)과 어긋난다. 계산은 스레드에서 돌려 이벤트 루프를 막지 않는다.
+- **대안.** 브라우저가 보낸 체크섬(`x-amz-checksum-sha256`)을 쓰면 API의 읽기가 없어진다. 업로드가 느려지면 이쪽으로 바꾼다.
+- **관련.** 05 §3, 04 §3, I-17, F-02(PR #47).
+
+## D-27. 쪽 그림 키는 `pages/{sha256}/{n}.png`
+
+- **결정.** 쪽 그림 S3 키를 04 §3의 `derived/{sha256}/pages/{n}.png`가 아니라 `pages/{sha256}/{n}.png`로 한다. 키는 `page_image_key()` 한 곳에서 만든다.
+- **근거.** A-03의 `presign_get`이 `pages/` 접두사 키만 서명하게 막아 원본·파생 텍스트가 서명 URL로 나가지 않게 했다. 접두사 하나로 "밖으로 나가도 되는 것"을 구분하는 편이 안전하다. 쪽 그림을 만드는 작업(ingest)이 이 함수를 쓴다.
+- **관련.** 04 §3, A-03, F-02(PR #47).
+
+## D-28. 평가 실행기는 저장소 밖 매니페스트와 평가 전용 DB로 돈다
+
+- **결정.** `make eval`은 원본 위치를 `SOURCES_DIR/eval_sources.yaml`(저장소 밖)에서 읽고, 이름에 `eval`이 들어간 `EVAL_DATABASE_URL`에만 색인한다. 평가 설정 키(`EVAL_DATABASE_URL`, `SOURCES_DIR`, `EVAL_BUDGET_USD`)는 앱 설정이 아니라 `backend/eval/config.py`에 둔다. 10 §3.1의 구성 비교 기준은 `hybrid ≥ min(vector, keyword)`로 읽는다.
+- **근거.** 원본 파일 이름·경로를 저장소에 넣지 않는다(CLAUDE.md 절대 규칙 2). 색인이 판 행을 지우고 다시 만들므로 개발 DB를 가리키면 안 된다. 평가 키는 서비스 실행과 무관하다.
+- **관련.** 10 §2·§4, E-05(PR #46).

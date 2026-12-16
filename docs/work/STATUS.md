@@ -28,7 +28,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-02 | done | PR #27 (9802b1c) | E-01 |
 | E-03 | done | PR #30 (de886fc) | E-01 |
 | E-04 | done | #33 | E-01 |
-| E-05 | todo | | B-05, E-02, E-03 |
+| E-05 | in-review | #46 | B-05, E-02, E-03 |
 | E-06 | done | #42 | 평가 데이터셋(10_EVALUATION) |
 | D-01 | done | #38 | A-02, E-01 |
 | D-02 | todo | | D-01, C-04 |
@@ -39,7 +39,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-07 | todo | | D-06 |
 | D-08 | todo | | D-07, E-04 |
 | F-01 | done | PR #5 (2112351) | |
-| F-02 | todo | | F-01, A-03, A-04 |
+| F-02 | in-review | #47 | F-01, A-03, A-04 |
 | F-03 | todo | | F-01, D-02 |
 | F-04 | todo | | F-03, D-07 |
 | F-05 | todo | | F-04, D-08 |
@@ -50,7 +50,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-04 | done | PR #31 (801fc94) | G-02 |
 | G-05 | done | #36 | G-02 |
 | G-06 | done | #45 | G-05 |
-| G-07 | todo | | G-06 |
+| G-07 | in-review | #48 | G-06 |
 | G-08 | todo | | G-07 |
 | G-09 | todo | | G-08, F-06 |
 | H-01 | done | PR #20 (c6ae036) | 하루 상한 |

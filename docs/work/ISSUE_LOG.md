@@ -326,3 +326,12 @@
 - **G-06 계약 빈칸.** 화면에 필요하지만 OpenAPI에 없는 것: 적용 제외와 미도래 구분, 판정표 행의 3방향 값, 이전 회차 목록, 판정 유형·상태 값 목록. 목 데이터로 채웠고 백엔드 F 트랙에서 계약을 정할 때 반영한다. 행별 상세 조회는 N+1이라 50건 상한을 뒀다(목록 응답에 필요한 값이 들어오면 없앤다).
 - **간헐 실패.** `runs.test.tsx` "groups nodes into three stages…"가 main과 여러 PR CI에서 간헐 실패했다. 목 `readRun`이 읽을 때마다 단계를 올려 폴링 횟수에 따라 결과가 달라졌다. 테스트에서 첫 단계 응답을 고정해 해결했다(PR #44).
 - **상태.** 기록(빈칸 해소는 E-05·F 트랙)
+
+## I-39. 묶음 2-f(E-05·F-02·G-07) 검토 기록
+
+- **E-05 평가 실행기.** 상훈 질문("RAG 평가는 진행했니?")으로 10 §4 시점 ①(B-05 직후 검색 평가)을 놓친 것을 확인하고 E-05를 묶음 맨 앞에 뒀다. 컨테이너에는 원본·bge-m3·API 키가 없어 테스트는 가짜로만 돌고, 실제 검색 평가는 상훈 PC에서 한다. 실행 준비물: 평가 DB와 `alembic upgrade head`, `SOURCES_DIR/eval_sources.yaml`, `EMBEDDER=bge-m3`·`BGE_M3_PATH`(LLM 층이면 API 키). 설계 해석은 D-28.
+- **E-05 남은 것.** 규칙 층 기준값은 숫자 일치와 `%` 환산만 인정해 계산된 정답(RULE-02 `11462422`)은 늘 미달로 나온다(E-07에서 정답 또는 채점 보강). 한국어 질의는 `simple` tsvector 키워드 갈래에서 영어·스페인어 조항을 거의 못 찾는다. 가짜 임베더에서 keyword Recall이 hybrid보다 낮았고, 실제 bge-m3 결과로 판단한다. `backend/eval`·`tests`는 mypy 대상(`files=["src"]`) 밖이다. 루트 `.gitignore`의 `eval/results/`가 `backend/eval/results/`를 막지 못해 한 줄 추가했다.
+- **F-02 문서 API.** 해시를 API가 계산(D-26), 쪽 그림 키(D-27). 새 오류 코드: UPLOAD_NOT_FOUND, UPLOAD_ALREADY_USED, UPLOAD_OBJECT_MISSING, DUPLICATE_VERSION, DOCUMENT_ROLE_MISMATCH, INVALID_VALIDITY_PERIOD. 작업 큐 payload는 `document.ingest {"document_version_id"}`(I-34에 추가). I-17(등록 때 HEAD 크기로 413)과 I-24의 `alg: none` 회귀 테스트가 이 작업으로 해결됐다. 남은 것: 업로드 `expires_at`을 등록 때 보지 않음, 역할은 operator·reviewer 둘뿐이고 사업별 접근 표가 없어 사업 존재만 확인, `bboxes` 빈 배열(I-31), 조항 목록 API는 아직 501.
+- **G-07 계약 빈칸.** 검토 요청(`ReviewRequestOut`)에 표지가 없어 요청 카드에 `승인 대기`·`사람 확인` 배지를 못 붙였다. `revise` 결정의 고친 값 입력 형식, 잠금 409의 오류 코드(목은 `REVIEW_LOCKED`), `reject` 뒤 상태가 계약에 없다. 확인(agreed) 항목도 계약상 메모가 필수라 빈 메모면 "확인함"을 보낸다(사람이 직접 쓰게 할지 상훈 판단). 결정 화면은 캡처의 종류별 화면 대신 한 화면에서 종류를 고른다. F-04 때 계약과 함께 정리한다.
+- **상태.** 기록(빈칸은 F-04·E-07에서)
+
