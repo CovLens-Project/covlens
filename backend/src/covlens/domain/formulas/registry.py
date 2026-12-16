@@ -6,12 +6,13 @@ Decimal is used throughout so results match the golden values exactly.
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from pydantic import BaseModel
 
-Values = dict[str, Decimal | bool]
+Values = dict[str, Decimal | bool | date]
 FormulaFn = Callable[[Any], tuple[Values, Values]]
 
 _TWO_PLACES = Decimal("0.01")
