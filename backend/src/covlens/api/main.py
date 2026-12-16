@@ -9,6 +9,7 @@ from covlens.api.routes import (
     audit,
     dashboard,
     documents,
+    follow_ups,
     projects,
     reports,
     review,
@@ -21,7 +22,18 @@ from covlens.logging import configure_logging
 from covlens.settings import get_settings
 
 # Imported for their route registrations on the shared protected router.
-_ROUTE_MODULES = (audit, dashboard, documents, projects, reports, review, rules, runs, uploads)
+_ROUTE_MODULES = (
+    audit,
+    dashboard,
+    documents,
+    follow_ups,
+    projects,
+    reports,
+    review,
+    rules,
+    runs,
+    uploads,
+)
 
 
 def create_app() -> FastAPI:

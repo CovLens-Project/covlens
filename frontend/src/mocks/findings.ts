@@ -16,7 +16,7 @@ export const ISET_R2 = "a0000000-0000-4000-8000-0000000000f2";
 const S3 = "http://mock-s3.local";
 const fid = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-const clauseEvidence: Evidence = {
+export const clauseEvidence: Evidence = {
   kind: "clause",
   evidence_id: "clause:mock-a",
   document_title: "VL_조건서.pdf",
@@ -31,7 +31,7 @@ const clauseEvidence: Evidence = {
   source_url: null,
 };
 // Not redistributable: no page image, only the excerpt and the public source link.
-const clauseNoImage: Evidence = {
+export const clauseNoImage: Evidence = {
   ...clauseEvidence,
   evidence_id: "clause:mock-b",
   document_title: "VL_인가문서.pdf",

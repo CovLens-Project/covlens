@@ -209,6 +209,21 @@ class TodoTask(StrEnum):
     RULE_APPROVAL = "rule_approval"
 
 
+class FollowUpStatus(StrEnum):
+    """A follow-up action set at publish time (04 §2.6 follow_ups)."""
+
+    OPEN = "open"
+    DONE = "done"
+
+
+class FollowUpSource(StrEnum):
+    """Who set the follow-up: the reviewer by hand, or the cause analysis as proposed or edited."""
+
+    MANUAL = "manual"
+    CAUSE = "cause"
+    CAUSE_EDITED = "cause_edited"
+
+
 class ActualNature(StrEnum):
     """Where an actuals snapshot comes from: the operator's reports or public data."""
 

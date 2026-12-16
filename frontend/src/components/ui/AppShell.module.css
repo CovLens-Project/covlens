@@ -40,6 +40,7 @@
   text-decoration: none;
   transition: background var(--dur-fast) var(--ease);
 }
+.pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--on-black); color: var(--black); font-size: 12px; font-weight: 800; line-height: 1; }
 .menuItem:hover, .active { background: var(--bar2); color: var(--on-black); }
 .menuItem:focus-visible { outline-color: var(--on-black); }
 
