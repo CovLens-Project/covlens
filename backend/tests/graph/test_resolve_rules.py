@@ -26,6 +26,7 @@ from covlens.db.models import (
     ReviewRequest,
     RuleVersion,
 )
+from covlens.domain.config import load_project
 from covlens.graph import rule_bundle
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import resolve_rules
@@ -189,6 +190,16 @@ def queue(backend: FakeBackend, task: str, *drafts: RuleDraft) -> None:
 
 def tasks(backend: FakeBackend) -> list[str]:
     return [r.spec.name for r in backend.requests]
+
+
+@pytest.fixture(autouse=True)
+def one_slot_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests follow one slot through the node. The VL config has two slots on the same
+    clause (D-43 (2)), so keep `availability_target` only; the VL slot pair has its own tests
+    in `test_vl_rule_set.py`."""
+    config = load_project("vl")
+    one = config.model_copy(update={"slots": [s for s in config.slots if s.slot_key == SLOT]})
+    monkeypatch.setattr(resolve_rules, "load_project", lambda _key: one)
 
 
 @pytest.fixture
@@ -356,7 +367,7 @@ async def test_no_evidence_leaves_slot_undeterminable_and_asks_for_missing_types
         r.impact["clause_type"] for r in await requests_of(sessions, world.run_id, "missing_type")
     }
     assert asked == ALWAYS | {SLOT_TYPE}
-    assert report.slot_template_version == "1"
+    assert report.slot_template_version == str(load_project("vl").slots_version) == "2"
 
 
 async def test_missing_type_is_searched_again_by_its_own_words(

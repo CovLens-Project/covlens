@@ -36,6 +36,7 @@ class SlotSpec:
     clause_type: str
     query: str
     expected_metric: str | None = None
+    expected_formula: str | None = None  # a formula id, resolved from the config's key
     # Made for a clause type that no configured slot covers; its evidence is the labelled clauses.
     synthetic: bool = False
 
@@ -85,7 +86,16 @@ def build_slot_set(
     config: ProjectConfig, clause_types: ClauseTypes, labelled_types: Collection[str]
 ) -> list[SlotSpec]:
     """Configured slots, then one slot per other type that was found or is always extracted."""
-    slots = [SlotSpec(s.slot_key, s.clause_type, s.query, s.expected_metric) for s in config.slots]
+    slots = [
+        SlotSpec(
+            s.slot_key,
+            s.clause_type,
+            s.query,
+            s.expected_metric,
+            config.formulas[s.expected_formula] if s.expected_formula else None,
+        )
+        for s in config.slots
+    ]
     covered = {s.clause_type for s in slots}
     wanted = (set(labelled_types) | set(clause_types.always_extract)) - {NOT_APPLICABLE}
     # Clause type order of the type list keeps the result stable between runs.

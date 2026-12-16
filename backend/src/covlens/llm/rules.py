@@ -51,6 +51,7 @@ class SlotInfo(BaseModel):
     slot_key: str
     clause_type: str
     expected_metric: str | None = None
+    expected_formula: str | None = None
     query: str = ""
 
 

@@ -30,6 +30,7 @@ from covlens.graph.cross_references import (
     load_cross_reference_findings,
 )
 from covlens.graph.deps import get_deps, get_sessions
+from covlens.graph.model_rules import model_rule_specs, new_rule, same_rule
 from covlens.graph.prep_inputs import TEXT_ROLES, run_input_versions
 from covlens.graph.rule_bundle import (
     Bundle,
@@ -41,6 +42,7 @@ from covlens.graph.rule_bundle import (
 )
 from covlens.graph.rule_extraction import Extractor, SlotDraft
 from covlens.graph.state import PrepResult, RunState
+from covlens.graph.xref_check import XrefChecker
 from covlens.ingest.clauses import clause_evidence_id
 from covlens.llm.schemas import Interpretation, RuleDraft
 from covlens.llm.tasks import get_task
@@ -69,6 +71,8 @@ FAILED = "failed"
 NO_EVIDENCE = "no_evidence"
 PREP_CLAUSES_FAILED = "prep_clauses_failed"
 LLM_FAILED = "llm_failed"
+CROSS_REFERENCE_MISMATCH = "cross_reference_mismatch"
+XREF_NOTE_CHARS = 200  # the request carries numbers and a short reason, not clause text
 
 
 @dataclass
@@ -110,6 +114,7 @@ class Scope:
     evidence_by_hash: dict[str, str]
     llm_ctx_factory: Any
     tally: Tally
+    xref: XrefChecker = field(default_factory=XrefChecker)
 
 
 def _rule_from_draft(
@@ -162,7 +167,7 @@ def _request_for(
     elif draft.ambiguous:
         why = draft.ambiguity_note
     elif result.mismatched_refs:
-        why = "cross_reference_mismatch"
+        why = CROSS_REFERENCE_MISMATCH
     else:
         why = "needs_human"
     asks_reading = bool(result.interpretations) or draft.ambiguous or result.mismatched_refs
@@ -178,6 +183,45 @@ def _request_for(
             "clause_type": slot.clause_type,
             "evidence_ids": list(draft.evidence_ids),
             "conflict": result.conflicting,
+            "cross_references": [
+                {
+                    "clause_no": f.from_clause_no,
+                    "written": f.written_reference,
+                    "suggested": f.suggested_reference,
+                }
+                for f in result.xref_findings
+            ],
+        },
+        status=REQUEST_PENDING,
+    )
+
+
+def _cross_reference_request(
+    scope: Scope, slot: SlotSpec, rule: RuleVersion, draft: RuleDraft, result: SlotDraft
+) -> ReviewRequest:
+    """`check_xref` found a reference that does not fit its target (D-43 (3)). The rule stays
+    `pending_approval` and its own approval request carries the finding, so a person checks
+    the reference before the rule reaches long-term memory. No verdict waits for it."""
+    return ReviewRequest(
+        run_id=scope.run_id,
+        input_set_id=scope.input_set_id,
+        kind=ReviewRequestKind.RULE.value,
+        target_id=rule.id,
+        why=CROSS_REFERENCE_MISMATCH,
+        options=None,
+        impact={
+            "slot_key": slot.slot_key,
+            "clause_type": slot.clause_type,
+            "evidence_ids": list(draft.evidence_ids),
+            "cross_references": [
+                {
+                    "clause_no": f.from_clause_no,
+                    "written": f.written_reference,
+                    "suggested": f.suggested_reference,
+                    "expected": (f.check_note or "")[:XREF_NOTE_CHARS],
+                }
+                for f in result.xref_findings
+            ],
         },
         status=REQUEST_PENDING,
     )
@@ -240,8 +284,14 @@ async def _reuse(scope: Scope, slot: SlotSpec, approved: RuleVersion) -> RuleVer
 async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> SlotOutcome:
     ctx = scope.llm_ctx_factory()
     ctx.evidence_ids = bundle.evidence_ids
-    result = await Extractor(scope.session, ctx, scope.config).run(slot, bundle)
+    result = await Extractor(scope.session, ctx, scope.config, scope.xref).run(slot, bundle)
     scope.tally.work += 1
+    if result.xref_unchecked:
+        scope.tally.warn(
+            "xref_check_failed",
+            "cross references of the basis clauses were not checked",
+            slot_key=slot.slot_key,
+        )
     if result.draft is None:
         scope.tally.warn(
             LLM_FAILED,
@@ -273,6 +323,8 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
                 "readings could not be listed",
                 slot_key=slot.slot_key,
             )
+    elif result.xref_by_model:
+        scope.session.add(_cross_reference_request(scope, slot, rule, result.draft, result))
     return SlotOutcome(slot, rule.status, rule.id)
 
 
@@ -324,6 +376,34 @@ async def _resolve_slot(
     if not bundle:
         return SlotOutcome(slot, MISSING, reason=NO_EVIDENCE)
     return await _extract_and_save(scope, slot, bundle)
+
+
+async def _model_rules(scope: Scope, current: dict[str, RuleVersion]) -> list[uuid.UUID]:
+    """Rules of the model side, from the model cell mappings (D-43 (2)). A new rule version is
+    made when the mapping, its cell value or its status changed since this run's last pass."""
+    ids: list[uuid.UUID] = []
+    for spec in await model_rule_specs(
+        scope.session,
+        scope.config,
+        project_id=scope.project_id,
+        run_id=scope.run_id,
+        input_set_id=scope.input_set_id,
+    ):
+        old = current.get(spec.slot_key)
+        if old is not None and same_rule(old, spec):
+            ids.append(old.id)
+            continue
+        row = new_rule(
+            spec,
+            project_id=scope.project_id,
+            run_id=scope.run_id,
+            input_set_id=scope.input_set_id,
+            supersedes=old,
+        )
+        scope.session.add(row)
+        await scope.session.flush()
+        ids.append(row.id)
+    return ids
 
 
 async def _retry_missing_type(scope: Scope, outcome: SlotOutcome) -> SlotOutcome:
@@ -508,6 +588,7 @@ async def run(state: RunState) -> dict[str, Any]:
         else:
             tally.warn(PREP_CLAUSES_FAILED, "clause indexing failed; rules depend on it")
         await _write_coverage(scope, outcomes, labelled, ask=not clauses_failed)
+        model_rule_ids = await _model_rules(scope, rules)
 
     partial = clauses_failed or any(o.status == FAILED for o in outcomes)
     result: PrepResult = {
@@ -517,7 +598,10 @@ async def run(state: RunState) -> dict[str, Any]:
         "reuse": tally.reuse,
     }
     return {
-        "rule_version_ids": [str(o.rule_version_id) for o in outcomes if o.rule_version_id],
+        "rule_version_ids": [
+            *(str(o.rule_version_id) for o in outcomes if o.rule_version_id),
+            *map(str, model_rule_ids),
+        ],
         "prep": {PREP_KEY: result},
         "warnings": tally.warnings,
     }

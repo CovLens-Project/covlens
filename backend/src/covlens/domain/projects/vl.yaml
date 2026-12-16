@@ -4,12 +4,20 @@ code: vl
 check_item: availability   # CASE-2 check_item
 
 # 04 §4 slots. Version is recorded in the coverage report (03 §4.5).
-slots_version: 1
+# D-43 (2): SC4 gives two rules, the minimum and the target. The model assumption is the third
+# rule of the item; code makes it from the model cell mapping (`model_assumption_metrics`).
+slots_version: 2
 slots:
+  - slot_key: availability_minimum
+    clause_type: interconnector_availability   # CASE-2 licence_parameters: Ofgem SC4, minimum availability target 80%
+    query: interconnector minimum availability target, the level below which availability must not fall (SC4)
+    expected_metric: availability_pct
+    expected_formula: margin_to_min
   - slot_key: availability_target
     clause_type: interconnector_availability   # CASE-2 licence_parameters: Ofgem SC4, availability target 93.4%
-    query: interconnector availability target and minimum availability target (SC4)
+    query: interconnector annual availability target, percent of maximum possible availability (SC4)
     expected_metric: availability_pct
+    expected_formula: target_gap
 
 # 03 §4.1 / CASE-2 inputs: legal -> license, fin_model -> model, actuals -> actuals.
 # approval is optional: a missing approval only leaves the outage undetermined (CASE-2 OUT-2025-03).
@@ -21,6 +29,8 @@ metrics:
     name_ko: 가용률
     unit: ratio                 # CASE-2 fin_model Assumptions!C8 = 0.95
     label_synonyms: []          # no row-label evidence in docs/fixtures (mock model rows unavailable)
+
+model_assumption_metrics: [availability_pct]   # D-43 (2): CASE-2 fin_model Assumptions!C8
 
 formulas:                       # C-01 registry ids
   availability_mwh: vl.availability

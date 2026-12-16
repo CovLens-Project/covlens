@@ -1,23 +1,13 @@
 """A second place the real flow does not give what 01 §6 expects (see `test_gaps.py`).
 
-Uses the CASE-2 stand-in (`with_companions`) because the item that waits for the model
-assumption needs its three rules (closed by D-43 (2), the VL rule set).
+Closed by D-43 (2): the VL rule set gives the item its three rules without stand-ins.
 """
 
-import pytest
-
-from covlens.graph.nodes import NodeFn
-
 from .harness import Pipe
-from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl, with_companions
+from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl
 from .scripted_llm import ScriptedBackend
 
-ITEM = "availability_target:availability_pct:vl.margin_to_min"
-
-
-@pytest.fixture
-def node_overrides() -> dict[str, NodeFn]:
-    return {"resolve_rules": with_companions()}
+ITEM = "availability_minimum:availability_pct:vl.margin_to_min"
 
 
 async def test_approving_the_mapping_alone_gives_the_item_its_model_value(

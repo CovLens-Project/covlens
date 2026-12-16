@@ -8,6 +8,7 @@ MISSING_INPUT instead of guessing.
 
 import datetime as dt
 import uuid
+from collections.abc import Sequence
 from decimal import Decimal
 from enum import StrEnum
 
@@ -53,6 +54,18 @@ class CellValue(BaseModel):
 
 class UnknownMetricError(ValueError):
     pass
+
+
+def choose_mapping[M: CellMapping, C: ModelCell](
+    rows: Sequence[tuple[M, C]], rejected: set[uuid.UUID | None]
+) -> tuple[M, C] | None:
+    """Rows are newest first: the newest approved mapping wins, then the newest proposed one
+    that nobody rejected. Shared with the model assumption rules so both read the same cell."""
+    usable = [r for r in rows if r[0].id not in rejected]
+    approved = [r for r in usable if r[0].status in APPROVED_STATUSES]
+    proposed = [r for r in usable if r[0].status == MappingStatus.PROPOSED.value]
+    chosen = approved or proposed
+    return chosen[0] if chosen else None
 
 
 def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> CellValue:
@@ -106,18 +119,14 @@ def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> Ce
             )
         )
     )
-    # Rows are newest first: the newest approved mapping wins, then the newest proposed one
-    # that nobody rejected.
-    usable = [r for r in rows if r[0].id not in rejected]
-    approved = [r for r in usable if r[0].status in APPROVED_STATUSES]
-    proposed = [r for r in usable if r[0].status == MappingStatus.PROPOSED.value]
-    if not approved and not proposed:
+    picked = choose_mapping(rows, rejected)
+    if picked is None:
         return CellValue(
             metric=metric, availability=CellAvailability.NOT_APPROVED,
             document_version_id=version.id, version_label=version.version_label,
             mapping_status=rows[0][0].status,
         )  # fmt: skip
-    mapping, cell = (approved or proposed)[0]
+    mapping, cell = picked
 
     value: Decimal | dt.date | None = None
     availability = CellAvailability.OK
@@ -132,5 +141,5 @@ def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> Ce
         sheet=cell.sheet, cell=cell.cell, document_version_id=version.id,
         version_label=version.version_label, mapping_status=mapping.status,
         definition_note=mapping.definition_note,
-        pending_approval=not approved,
+        pending_approval=mapping.status not in APPROVED_STATUSES,
     )  # fmt: skip

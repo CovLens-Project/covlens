@@ -41,12 +41,14 @@ def run_id(migrated_engine: Engine) -> uuid.UUID:
             ),
             {"e": f"{tag}@x.test"},
         ).scalar_one()
+        # Own project: intake takes the project's latest documents, so a shared code would pull
+        # in the model files other tests left behind and the run would get rules from them.
         project = conn.execute(
             text(
                 "INSERT INTO projects (code, name, language, config_key) "
-                "VALUES ('VL', 'MOCK_p', 'en', 'vl') "
-                "ON CONFLICT (code) DO UPDATE SET name = projects.name RETURNING id"
-            )
+                "VALUES (:c, 'MOCK_p', 'en', 'vl') RETURNING id"
+            ),
+            {"c": f"T{tag}"},
         ).scalar_one()
         # One project only allows one active run per period, so give each run its own.
         start = dt.date(2000, 1, 1) + dt.timedelta(days=uuid.uuid4().int % 100_000)

@@ -13,6 +13,8 @@ from covlens.llm import schemas
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 from covlens.llm.fake import FAKE_OUTPUTS, FakeBackend
 
+from .mockdocs import load_case
+
 
 @dataclass(frozen=True)
 class RuleScript:
@@ -26,6 +28,8 @@ class RuleScript:
     unit: str = ""
     period: str | None = None
     input_refs: tuple[str, ...] = ()
+    # Further clauses the rule rests on (a substring each), cited besides the quote's clause.
+    also_cites: tuple[str, ...] = ()
 
 
 class ScriptedBackend(FakeBackend):
@@ -68,6 +72,8 @@ class ScriptedBackend(FakeBackend):
             output = schemas.MappingProposals(proposals=[])
         elif name in ("extract_rule", "extract_rule_escalated"):
             output = self._rule_draft(request, body)
+        elif name == "check_xref":
+            output = _xref_answers(body)
         elif name == "draft_paragraphs":
             output = _draft(request)
         return LlmResponse(
@@ -93,7 +99,13 @@ class ScriptedBackend(FakeBackend):
             formula_id=script.formula_id,
             input_refs=list(script.input_refs),
             quote=script.quote,
-            evidence_ids=cited[:1],
+            evidence_ids=cited[:1]
+            + [
+                e["evidence_id"]
+                for part in script.also_cites
+                for e in body["evidence"]
+                if part in e["text"] and e["evidence_id"] not in cited[:1]
+            ],
         )
 
 
@@ -111,3 +123,26 @@ def _draft(request: LlmRequest) -> schemas.DraftParagraphs:
             ]
         ]
     )
+
+
+def _xref_answers(body: dict[str, Any]) -> schemas.XrefCheck:
+    """CASE-3 expected.cross_reference_finding: a sentence about the delay penalty cites
+    "cláusula 10.1(k)", but 10.1(k) is about the guarantee and the penalty text is 10.1(l).
+    Every other reference fits its target."""
+    finding = load_case("case3_atsolar_cod.json")["expected"]["cross_reference_finding"]
+    wrong = finding["written_reference"]  # "cláusula 10.1(k)"
+    right = finding["where_penalty_text_is"].split()[-1]  # "10.1(l)"
+    checks = []
+    for ref in body["references"]:
+        bad = wrong in ref["ref_label"] or ref["ref_label"] in wrong
+        checks.append(
+            schemas.XrefCheckItem(
+                ref_id=ref["ref_id"],
+                matches=not bad,
+                mismatch_reason="모의: 인용 문장은 지연 벌칙인데 대상 조항은 보증을 다룬다."
+                if bad
+                else "",
+                suggested_target=right if bad else None,
+            )
+        )
+    return schemas.XrefCheck(checks=checks)

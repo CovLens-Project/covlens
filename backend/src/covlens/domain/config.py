@@ -59,6 +59,9 @@ class Slot(_Strict):
     clause_type: str
     query: str
     expected_metric: str | None = None
+    # Key in `formulas` (not the id): the formula this slot's rule is read for. Two slots may
+    # share a clause and still be told apart by it (VL: minimum and target, D-43 (2)).
+    expected_formula: str | None = None
 
 
 class Metric(_Strict):
@@ -217,6 +220,9 @@ class ProjectConfig(_Strict):
     required_inputs: dict[str, list[DocumentRole]]
     metrics: list[Metric]
     formulas: dict[str, str]
+    # Metrics whose model cell mapping makes a `model_deviation` rule (D-43 (2)): the model
+    # side of the three-way comparison, made by code, not read from a clause.
+    model_assumption_metrics: list[str] = []
     alert_policy: AlertPolicy
     # Fixed licence values some formulas take as inputs (e.g. hours in the relevant year).
     licence_parameters: dict[str, Decimal] = {}
@@ -248,6 +254,21 @@ class ProjectConfig(_Strict):
         """The clause patterns for a document of `role`; the default set unless a profile is set."""
         name = self.role_profiles.get(DocumentRole(role))
         return self.clause_patterns if name is None else self.clause_profiles[name]
+
+    @model_validator(mode="after")
+    def _slot_and_model_keys_exist(self) -> Self:
+        for slot in self.slots:
+            if slot.expected_formula is not None and slot.expected_formula not in self.formulas:
+                raise ValueError(
+                    f"slot {slot.slot_key!r}: unknown formula key {slot.expected_formula!r}"
+                )
+        metric_keys = {m.key for m in self.metrics}
+        for metric in self.model_assumption_metrics:
+            if metric not in metric_keys:
+                raise ValueError(f"model_assumption_metrics: unknown metric {metric!r}")
+        if self.model_assumption_metrics and "model_deviation" not in self.formulas:
+            raise ValueError("model_assumption_metrics needs the formula key 'model_deviation'")
+        return self
 
     @model_validator(mode="after")
     def _formula_prefix(self) -> Self:
