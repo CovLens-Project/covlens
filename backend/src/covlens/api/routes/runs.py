@@ -2,11 +2,11 @@ import logging
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import Request, Response
+from fastapi import Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from covlens.api.errors import ApiError, raise_not_implemented
+from covlens.api.errors import ApiError
 from covlens.api.routes.projects import PROJECT_NOT_FOUND, Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
 from covlens.api.routes.uploads import OperatorUser
@@ -31,11 +31,12 @@ from covlens.api.schemas.runs import (
     RunSummary,
     VersionConflict,
 )
-from covlens.db.models import Document, DocumentVersion, Project
+from covlens.db.models import AuditEvent, Document, DocumentVersion, Project, ReviewDecision
 from covlens.db.models.findings import Finding
 from covlens.db.models.runs import ACTIVE_RUN_STATUSES, Job, Run
-from covlens.domain.types import DocumentRole, Flag, JobKind, RunStatus, Verdict
+from covlens.domain.types import DocumentRole, Flag, JobKind, ResumeRoute, RunStatus, Verdict
 from covlens.graph.intake_plan import plan_intake
+from covlens.graph.state import ResumePayload
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,8 @@ RUN_NOT_FOUND = "RUN_NOT_FOUND"
 INVALID_PERIOD = "INVALID_PERIOD"
 INVALID_TIMEZONE = "INVALID_TIMEZONE"
 FINDING_NOT_FOUND = "FINDING_NOT_FOUND"
+RUN_NOT_WAITING_SUPPLEMENT = "RUN_NOT_WAITING_SUPPLEMENT"
+SUPPLEMENT_NOT_RECORDED = "SUPPLEMENT_NOT_RECORDED"
 # `type` filters on which comparison a finding holds a result for (05 §2.4, wireframe 31).
 _TYPE_COLUMNS = {
     "consistency": Finding.consistency,
@@ -244,12 +247,63 @@ async def create_run(
 @router.post(
     "/runs/{rid}:resume-after-supplement",
     response_model=ResumeResponse,
-    status_code=202,
     tags=["runs"],
-    responses={409: ERR, 501: ERR},
+    responses={404: ERR, 409: ERR},
 )
-async def resume_after_supplement(rid: UUID, request: Request) -> ResumeResponse:
-    raise_not_implemented(request)
+async def resume_after_supplement(rid: UUID, db: Db, user: OperatorUser) -> ResumeResponse:
+    run = await db.scalar(select(Run).where(Run.id == rid).with_for_update())
+    if run is None:
+        raise ApiError(404, RUN_NOT_FOUND, "Run not found")
+    if run.status != RunStatus.WAITING_SUPPLEMENT.value:
+        raise ApiError(
+            409, RUN_NOT_WAITING_SUPPLEMENT, "Run is not waiting for a supplement",
+            {"status": run.status},
+        )  # fmt: skip
+    # Whether new material was registered is not checked here: the screen offers this call
+    # only after the upload (05 §2.5).
+    submitted = await db.scalar(
+        select(AuditEvent)
+        .where(AuditEvent.run_id == run.id, AuditEvent.event == "review_submitted")
+        .order_by(AuditEvent.at.desc(), AuditEvent.created_at.desc())
+        .limit(1)
+    )
+    decision_ids = (
+        [UUID(i) for i in ((submitted.data or {}).get("decision_ids") or [])] if submitted else []
+    )
+    reviewer_id = (
+        await db.scalar(
+            select(ReviewDecision.reviewer_id)
+            .where(ReviewDecision.id.in_(decision_ids))
+            .order_by(ReviewDecision.created_at, ReviewDecision.id)
+            .limit(1)
+        )
+        if decision_ids
+        else None
+    )
+    if reviewer_id is None:
+        raise ApiError(409, SUPPLEMENT_NOT_RECORDED, "No submitted review decisions to resume from")
+    payload = ResumePayload(
+        route=ResumeRoute.SUPPLEMENT.value, decision_ids=decision_ids, reviewer_id=reviewer_id
+    )
+    db.add(
+        Job(
+            kind=JobKind.RUN_RESUME.value,
+            run_id=run.id,
+            payload={"run_id": str(run.id), **payload.model_dump(mode="json")},
+        )
+    )
+    run.status = RunStatus.QUEUED.value
+    db.add(
+        AuditEvent(
+            run_id=run.id,
+            actor=f"user:{user.id}",
+            event="supplement_resumed",
+            target=str(run.id),
+            data={"decision_ids": [str(i) for i in decision_ids]},
+        )
+    )
+    await db.commit()
+    return ResumeResponse(status=RunStatus.QUEUED)
 
 
 async def _run(db: Db, rid: UUID) -> Run:

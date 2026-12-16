@@ -95,6 +95,11 @@ IMPLEMENTED = {
     ("GET", "/runs/{rid}"),
     ("GET", "/runs/{rid}/findings"),
     ("GET", "/findings/{fid}"),
+    ("GET", "/runs/{rid}/checklist"),
+    ("PUT", "/runs/{rid}/checklist/{fid}"),
+    ("GET", "/runs/{rid}/review"),
+    ("POST", "/runs/{rid}/decisions"),
+    ("POST", "/runs/{rid}:resume-after-supplement"),
     ("GET", "/reports"),
     ("GET", "/publications/{pubid}"),
     ("GET", "/history"),
@@ -150,12 +155,11 @@ def test_bearer_required_in_openapi_except_login_and_health(client: TestClient) 
 
 
 def test_colon_paths_hit_their_own_routes(client: TestClient, auth: dict[str, str]) -> None:
-    for method, path in [
-        ("POST", "/runs/{rid}:publish"),
-        ("POST", "/runs/{rid}:resume-after-supplement"),
-    ]:
-        resp = _call(client, auth, method, path)
-        assert resp.json()["error"]["details"]["endpoint"] == f"{method} {path}"
+    resp = _call(client, auth, "POST", "/runs/{rid}:publish")
+    assert resp.json()["error"]["details"]["endpoint"] == "POST /runs/{rid}:publish"
+    # Implemented: an unknown run answers its own 404, not the generic one for unknown paths.
+    resp = _call(client, auth, "POST", "/runs/{rid}:resume-after-supplement")
+    assert resp.json()["error"]["code"] == "RUN_NOT_FOUND"
     # A colon suffix is never swallowed by GET /runs/{rid}.
     resp = client.get(f"/v1/runs/{RID}:publish", headers=auth)
     assert resp.status_code in (404, 405)
@@ -170,9 +174,9 @@ def test_validation_error_uses_error_shape(client: TestClient) -> None:
     assert error["details"]["errors"]
 
 
-def test_empty_decision_reason_is_422(client: TestClient, auth: dict[str, str]) -> None:
+def test_empty_decision_reason_is_422(client: TestClient, reviewer_auth: dict[str, str]) -> None:
     body = {"decisions": [{"action": "approve", "reason": ""}]}
-    resp = client.post(f"/v1/runs/{RID}/decisions", json=body, headers=auth)
+    resp = client.post(f"/v1/runs/{RID}/decisions", json=body, headers=reviewer_auth)
     assert resp.status_code == 422
 
 
