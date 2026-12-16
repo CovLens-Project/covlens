@@ -414,3 +414,7 @@ _HANDLERS = {
     (DecisionAction.REJECT, ReviewRequestKind.INTERPRETATION): _reject,
     (DecisionAction.REJECT, ReviewRequestKind.MAPPING): _reject,
 }
+
+# The API (F-04) refuses anything outside this table at submit time, so the graph never meets
+# a combination it cannot apply (D-39 (6)).
+ALLOWED_DECISIONS: frozenset[tuple[DecisionAction, ReviewRequestKind]] = frozenset(_HANDLERS)
