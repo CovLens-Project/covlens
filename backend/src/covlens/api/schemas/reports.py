@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import Field
 
-from covlens.api.schemas.common import ApiModel, Evidence
-from covlens.domain.types import RunStatus
+from covlens.api.schemas.common import ApiModel, Evidence, ProjectRef
+from covlens.domain.types import CheckReason, RunStatus
 
 
 class ReportSentence(ApiModel):
@@ -70,6 +70,12 @@ class ReportListItem(ApiModel):
     publication_id: UUID | None = None
     published_at: datetime | None = None
     updated_at: datetime
+    # Wireframe v3 report table: asset, period, kind, publisher, replaced by a later version.
+    project: ProjectRef | None = None
+    period_label: str | None = None
+    reason: CheckReason | None = None
+    published_by_name: str | None = None
+    superseded: bool = False
 
 
 class WatchlistProposal(ApiModel):
@@ -88,3 +94,11 @@ class Publication(ApiModel):
     cause_report: list[ReportSection]
     watchlist: list[WatchlistProposal]
     questionnaire: list[str]
+    # Header of the issued document and the link to the version it replaced (SR-26).
+    project: ProjectRef | None = None
+    run_no: str | None = None
+    period_label: str | None = None
+    reference_date: date | None = None
+    published_by_name: str | None = None
+    previous_publication_id: UUID | None = None
+    previous_version: int | None = None

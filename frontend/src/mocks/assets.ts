@@ -4,7 +4,6 @@ import { RID_R1, RID_R2 } from "./findings";
 import { readRun } from "./runs";
 
 type RunSummary = components["schemas"]["RunSummary"];
-type ReportListItem = components["schemas"]["ReportListItem"];
 type ActualSnapshot = components["schemas"]["ActualSnapshot"];
 
 const PERIOD_LABEL: Record<string, string> = { [RID_R1]: "2030/31 1분기", [RID_R2]: "2030/31 1분기" };
@@ -20,23 +19,6 @@ export function runSummary(rid: string): RunSummary {
 export function runsFor(projectId: string | null): RunSummary[] {
   const all = [runSummary(RID_R2), runSummary(RID_R1)];
   return projectId === null ? all : all.filter((r) => r.project.id === projectId);
-}
-
-export function reportsFor(projectId: string | null): ReportListItem[] {
-  const r1 = runSummary(RID_R1);
-  const all: ReportListItem[] = [
-    {
-      publication_id: "70000000-0000-4000-8000-000000000001",
-      project_id: r1.project.id,
-      run_id: r1.id,
-      run_no: r1.run_no,
-      version: 1,
-      published: true,
-      published_at: "2030-07-03T07:40:00Z",
-      updated_at: "2030-07-03T07:40:00Z",
-    },
-  ];
-  return projectId === null ? all : all.filter((r) => r.project_id === projectId);
 }
 
 export function actualsFor(projectId: string): ActualSnapshot[] {
