@@ -103,7 +103,7 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["run", run.id] }), qc.invalidateQueries({ queryKey: ["report-draft", run.id] })]),
     onSettled: () => setConfirming(false),
   });
-  const gaps = follow.filter((f) => f.owner.trim() === "" || f.due === "").length;
+  const gaps = follow.filter((f) => f.item.trim() !== "" && (f.owner.trim() === "" || f.due === "")).length;
   const issues = draft.data?.validation.issues ?? [];
   const passed = draft.data?.validation.passed === true;
   const blocked = !canPublish || !passed || publish.isPending;
@@ -164,6 +164,7 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
           {t("publish")}
         </Button>
       </div>
+      {draft.isError ? <p role="alert" className={runStyles.error}>{t("draft_error")}</p> : null}
       {issues.length > 0 ? <p className={runStyles.error}>{fill(t("publish_blocked"), { issues: issues.map((x) => x.message).join(" · ") })}</p> : null}
       {publish.isError ? (
         <p role="alert" className={runStyles.error}>
