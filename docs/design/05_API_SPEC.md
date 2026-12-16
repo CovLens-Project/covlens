@@ -54,7 +54,8 @@
 | `POST /uploads` | operator | P1 | `{project_id, filename, size, mime}` → `{upload_id, url, headers, expires_at}` 서명 PUT URL | 08, 62 |
 | `POST /projects/{pid}/documents` | operator | P1 | 업로드 완료 후 등록. `{upload_id, document_id?, role, folder, title, version_label, valid_from, valid_to, language, is_mock, redistributable, note}` → 문서 판 | 08 |
 | `GET /documents/{did}` | 모두 | P1 | 판 목록, 처리 상태, 출처 링크 | 09 |
-| `GET /document-versions/{vid}/clauses?q&page` | 모두 | P1 | 조항 목록(원문 발췌, 국문, 쪽, 라벨, 교차참조 표시). 원본 파일은 내주지 않는다 | 09, 16 |
+| `GET /document-versions/{vid}/clauses?q&page` | 모두 | P1 | 조항 목록(원문 발췌, 국문과 번역 상태 `translation.status`, 쪽, 라벨, 교차참조 표시). 원본 파일은 내주지 않는다 | 09, 16 |
+| `POST /clauses/{cid}/translation` | 운용역·검토자 | P2 | 번역이 `failed`·`check_failed`인 조항의 번역을 다시 요청(작업 큐) | 09 |
 | `GET /document-versions/{vid}/pages/{n}` | 모두 | P1 | 재배포 가능 문서의 쪽 이미지 서명 URL과 근거 위치. 그 밖의 문서는 403 | 16 |
 | `GET /documents/{did}/compare?from&to` | 모두 | P2 | 판 비교(조항 본문 해시 기준 추가·삭제·수정) | 10 |
 | `PATCH /documents/{did}` · `PATCH /document-versions/{vid}` | operator | P2 | 제목·폴더·유효일·비고 수정 | 11, 60 |
