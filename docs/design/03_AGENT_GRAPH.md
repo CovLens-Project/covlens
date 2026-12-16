@@ -1,6 +1,6 @@
 # 03. 에이전트 그래프 설계
 
-작성 2026-12-16 · 2단계 산출물, 3단계 리뷰 반영. 노드가 "무엇을" 하는지는 [plan/planning/04_AGENT_WORKFLOW.md](../../plan/planning/04_AGENT_WORKFLOW.md)(흐름 상세판 정리본)가 원본이다. 이 문서는 그것을 LangGraph 코드로 옮기는 방법(상태, 노드 경계, 엣지, 도구 인터페이스, LLM 호출 규약)을 정한다. 판정 결정표는 [plan/planning/02_DOMAIN_SPEC.md](../../plan/planning/02_DOMAIN_SPEC.md)가 원본이다. 링크는 저장소 구조(`docs/design/`, `plan/planning/`) 기준이다.
+작성 2026-12-16 · 2단계 산출물, 3단계 리뷰 반영. 노드가 "무엇을" 하는지는 [docs/planning/04_AGENT_WORKFLOW.md](../planning/04_AGENT_WORKFLOW.md)(흐름 상세판 정리본)가 원본이다. 이 문서는 그것을 LangGraph 코드로 옮기는 방법(상태, 노드 경계, 엣지, 도구 인터페이스, LLM 호출 규약)을 정한다. 판정 결정표는 [docs/planning/02_DOMAIN_SPEC.md](../planning/02_DOMAIN_SPEC.md)가 원본이다. 링크는 저장소 구조(`docs/design/`, `docs/planning/`) 기준이다.
 
 ## 1. 설계 원칙
 
@@ -285,5 +285,5 @@ def judge(rule: RuleVersion, inputs: ResolvedInputs, policy: AlertPolicy, ctx: R
 
 ## 참고
 
-- 노드별 처리 원본: [plan/planning/04_AGENT_WORKFLOW.md](../../plan/planning/04_AGENT_WORKFLOW.md)
+- 노드별 처리 원본: [docs/planning/04_AGENT_WORKFLOW.md](../planning/04_AGENT_WORKFLOW.md)
 - LangGraph interrupt: https://docs.langchain.com/oss/python/langgraph/interrupts

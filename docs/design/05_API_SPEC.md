@@ -1,6 +1,6 @@
 # 05. API 명세
 
-작성 2026-12-16 · 2단계 산출물, 3단계 리뷰 반영. `web`(Next.js)과 `api`(FastAPI) 사이의 REST 계약이다. 정식 계약은 FastAPI가 만드는 OpenAPI 문서(`packages/contracts/openapi.json`)이고, 이 문서는 그 설계 원칙과 엔드포인트 목록이다. 이름은 [04 데이터 모델](04_DATA_MODEL.md)을 따른다. 화면 ID는 [plan/planning/09_WIREFRAMES.md](../../plan/planning/09_WIREFRAMES.md)를 따른다.
+작성 2026-12-16 · 2단계 산출물, 3단계 리뷰 반영. `web`(Next.js)과 `api`(FastAPI) 사이의 REST 계약이다. 정식 계약은 FastAPI가 만드는 OpenAPI 문서(`packages/contracts/openapi.json`)이고, 이 문서는 그 설계 원칙과 엔드포인트 목록이다. 이름은 [04 데이터 모델](04_DATA_MODEL.md)을 따른다. 화면 ID는 [docs/planning/09_WIREFRAMES.md](../planning/09_WIREFRAMES.md)를 따른다.
 
 우선순위 칸의 **P1**은 시연 장면(CASE-1~3)에 꼭 필요한 것이고 먼저 만든다. **P2**는 화면 기획서에는 있지만 시연 흐름에 없어도 되는 것이고 P1이 끝난 뒤 만든다.
 

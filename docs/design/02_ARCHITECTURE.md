@@ -163,8 +163,8 @@ covlens/
     tests/                  단위 테스트, CASE-1~3 골든 테스트
   packages/contracts/       OpenAPI 문서와 생성된 TypeScript 타입
   infra/                    docker-compose(로컬·운영), Caddyfile, EC2 준비 스크립트
+  docs/planning/            기획 문서
   docs/design/              이 문서 세트
-  plan/                     기획 문서
 ```
 
 `packages/contracts`는 FastAPI가 내보내는 OpenAPI JSON을 커밋하고, 거기서 `openapi-typescript`로 TS 타입을 생성한다. CI는 커밋된 OpenAPI와 코드에서 새로 뽑은 OpenAPI가 다르면 실패한다. 이렇게 하면 프론트엔드와 백엔드가 계약 하나를 공유한다.

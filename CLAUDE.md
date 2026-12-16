@@ -7,9 +7,9 @@ CovLens는 다국어 계약·약정 모니터링 AI 에이전트다. 계약·인
 1. `docs/design/00_DOC_SET_PLAN.md` — 문서 지도
 2. `docs/design/09_DECISIONS.md` — 설계 판단 근거. 설계와 다르게 하고 싶으면 여기부터
 3. 맡은 작업의 ID(예: `D-04`)가 나오는 `docs/design/07_WORK_BREAKDOWN.md` 항목과 그 항목이 가리키는 설계 문서 절
-4. 기획 원본: `plan/planning/` (판정 정책은 `02_DOMAIN_SPEC.md`, 노드별 처리는 `04_AGENT_WORKFLOW.md`)
+4. 기획 원본: `docs/planning/` (판정 정책은 `02_DOMAIN_SPEC.md`, 노드별 처리는 `04_AGENT_WORKFLOW.md`)
 
-문서끼리 다르면 우선순위는 `plan/planning/04`(에이전트 흐름) > `docs/design` > 코드 주석이다. 기획서 방향(3단계 Agent, 3방향 대조, 4단계 판정, 사람 검토, Haiku 기본·Sonnet 승격, 로컬 임베딩, 하이브리드 RAG)은 바꾸지 않는다.
+문서끼리 다르면 우선순위는 `docs/planning/04`(에이전트 흐름) > `docs/design` > 코드 주석이다. 기획서 방향(3단계 Agent, 3방향 대조, 4단계 판정, 사람 검토, Haiku 기본·Sonnet 승격, 로컬 임베딩, 하이브리드 RAG)은 바꾸지 않는다.
 
 ## 저장소 구조
 
@@ -20,9 +20,9 @@ backend/         Python 3.12 백엔드: api(FastAPI) + worker(LangGraph), 같은
   tests/{domain,golden,fixtures,...}
 packages/contracts/     OpenAPI 계약, 생성된 TS 타입, 한국어 라벨 사전
 infra/                  운영 compose, Caddyfile, AWS 준비 문서
+docs/planning/          기획 문서 01~10과 screens/ 화면 캡처
 docs/design/            설계 문서(00~10)    docs/work/ 작업 상태    docs/reviews/ 리뷰 기록
 .claude/                에이전트 정의(agents/), /orchestrate skill(skills/), 권한(settings.json)
-plan/                   기획 문서와 화면 캡처
 ```
 
 ## 명령

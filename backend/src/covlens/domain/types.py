@@ -7,7 +7,7 @@ from enum import StrEnum
 
 
 class Verdict(StrEnum):
-    """4-level verdict (plan/planning/02_DOMAIN_SPEC.md). `human_check` is a flag, not a verdict."""
+    """4-level verdict (docs/planning/02_DOMAIN_SPEC.md). `human_check` is a flag, not a verdict."""
 
     NORMAL = "normal"
     CAUTION = "caution"

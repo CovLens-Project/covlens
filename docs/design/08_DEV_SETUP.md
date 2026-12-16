@@ -24,10 +24,10 @@ covlens/
   packages/contracts/        openapi.json, 생성된 TS 타입, labels.ko.json
   infra/                     운영 배포 구성 (H 트랙에서 채움)
   docs/
+    planning/                기획 문서 01~10, screens/ 화면 캡처
     design/                  설계 문서 00~10
     work/STATUS.md           작업 상태 (Orchestrator가 갱신)
     reviews/                 리뷰 기록
-  plan/                      기획 문서와 화면 캡처
 ```
 
 ## 2. 공통 타입과 계약
@@ -124,5 +124,5 @@ Orchestrator는 `docs/work/STATUS.md`에서 선행이 끝난 작업을 확인하
 `CovLens-Project/covlens`에 `initial commit` 하나로 올린다. 올리기 전 확인:
 
 - 추적 대상에 원본 자료·비밀 값·모델 파일이 없는지(`secrets-and-data` 검사와 같은 규칙을 로컬에서 먼저 돌린다)
-- `plan/`(캡처 77장 포함 약 9MB)와 `docs/`가 함께 올라간다
+- `docs/`(기획 문서의 캡처 77장 포함 약 9MB)가 함께 올라간다
 - 커밋 꼬리말: 세션이 안내한 `Co-Authored-By`, `Claude-Session`

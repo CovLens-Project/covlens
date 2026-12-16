@@ -33,7 +33,7 @@ LLM은 기본이 가짜(`LLM_BACKEND=fake`)라 API 키 없이 테스트와 로�
 
 | 위치 | 내용 |
 | --- | --- |
-| `plan/planning/` | 기획 문서(PRD, 도메인 명세, 에이전트 흐름, 화면 등)와 `screens/` 캡처 |
+| `docs/planning/` | 기획 문서(PRD, 도메인 명세, 에이전트 흐름, 화면 등)와 `screens/` 캡처 |
 | `docs/design/` | 설계 문서 00~10. 시작은 `00_DOC_SET_PLAN.md`, 판단 근거는 `09_DECISIONS.md` |
 | `docs/work/STATUS.md` | 작업 상태 |
 | `.claude/` | 구현·검증 에이전트 정의, `/orchestrate` skill(오케스트레이션 절차와 지시서 양식) |
