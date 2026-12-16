@@ -15,6 +15,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import ColumnElement, any_, func, literal, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from covlens.api.schemas.common import Evidence, Period, ProjectRef
 from covlens.api.schemas.findings import (
@@ -29,7 +30,10 @@ from covlens.api.schemas.findings import (
     Hypothesis,
     InterpretationResult,
 )
-from covlens.api.schemas.reports import ReportListItem
+from covlens.api.schemas.reports import (
+    Publication as PublicationOut,
+)
+from covlens.api.schemas.reports import ReportListItem, ReportSection, WatchlistProposal
 from covlens.api.schemas.runs import (
     RunCounts,
     RunDetail,
@@ -39,10 +43,11 @@ from covlens.api.schemas.runs import (
     RunSummary,
 )
 from covlens.db.models import findings as fm
-from covlens.db.models.accounts import Project
+from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import Document, DocumentVersion
 from covlens.db.models.findings import Finding
 from covlens.db.models.review import Publication, ReportDraft
+from covlens.db.models.review import WatchlistProposal as WatchlistProposalRow
 from covlens.db.models.rules import RuleVersion
 from covlens.db.models.runs import Run, RunInputExclusion
 from covlens.db.models.runs import RunInput as RunInputRow
@@ -51,7 +56,7 @@ from covlens.domain.config import load_clause_types, load_project
 from covlens.domain.types import Flag, RunStatus, Verdict
 
 # A run in one of these states produced no usable test dates (same rule as the asset list).
-_NO_DATES = (RunStatus.FAILED, RunStatus.REJECTED, RunStatus.INVALIDATED)
+NO_DATES = (RunStatus.FAILED, RunStatus.REJECTED, RunStatus.INVALIDATED)
 _EVIDENCE = TypeAdapter(list[Evidence])
 # Pipeline order of the nodes inside a stage, for the step list (03 §2).
 _NODE_ORDER = (
@@ -149,7 +154,7 @@ async def _next_test_dates(db: AsyncSession, runs: list[Run]) -> dict[UUID, dt.d
         select(Finding.run_id, func.min(Finding.next_test_date))
         .join(Run, (Run.id == Finding.run_id) & (Run.current_input_set_id == Finding.input_set_id))
         .where(
-            Run.id.in_([r.id for r in runs if r.status not in {s.value for s in _NO_DATES}]),
+            Run.id.in_([r.id for r in runs if r.status not in {s.value for s in NO_DATES}]),
             Finding.next_test_date >= Run.reference_date,
         )
         .group_by(Finding.run_id)
@@ -469,7 +474,11 @@ async def _explanation(db: AsyncSession, finding_id: UUID) -> Explanation | None
 
 
 def report_query(project_id: UUID | None, published: bool | None) -> Any:
-    """Runs that have a draft or a publication; the newest of each decides the row (05 §2.6)."""
+    """Runs that have a draft, a publication or wait for publishing; the newest decides the row.
+
+    A run in `waiting_publish` is listed as a draft line even before its first draft is saved
+    (05 §2.6, wireframe v3 report table).
+    """
     draft = (
         select(ReportDraft.run_id, ReportDraft.version, ReportDraft.created_at)
         .ext(distinct_on(ReportDraft.run_id))
@@ -477,26 +486,59 @@ def report_query(project_id: UUID | None, published: bool | None) -> Any:
         .subquery("d")
     )
     pub = (
-        select(Publication.run_id, Publication.id, Publication.version, Publication.published_at)
+        select(
+            Publication.run_id,
+            Publication.id,
+            Publication.version,
+            Publication.published_at,
+            Publication.published_by,
+        )
         .ext(distinct_on(Publication.run_id))
         .order_by(Publication.run_id, Publication.version.desc())
         .subquery("p")
+    )
+    other_run, other_pub = aliased(Run), aliased(Publication)
+    # A newer publication of another run of the same asset and period replaces this report.
+    replaced = (
+        select(literal(1))
+        .select_from(other_run)
+        .join(other_pub, other_pub.run_id == other_run.id)
+        .where(
+            other_run.project_id == Run.project_id,
+            other_run.period_start == Run.period_start,
+            other_run.period_end == Run.period_end,
+            other_run.id != Run.id,
+            other_pub.published_at > pub.c.published_at,
+        )
+        .correlate(Run, pub)
+        .exists()
     )
     query = (
         select(
             Run.id,
             Run.run_no,
             Run.project_id,
+            Run.reason,
+            Run.created_at.label("run_created_at"),
+            Project.code.label("project_code"),
+            Project.name.label("project_name"),
             draft.c.version.label("draft_version"),
             draft.c.created_at.label("draft_at"),
             pub.c.id.label("pub_id"),
             pub.c.version.label("pub_version"),
             pub.c.published_at,
+            pub.c.published_by,
+            replaced.label("superseded"),
         )
         .select_from(Run)
+        .join(Project, Project.id == Run.project_id)
         .outerjoin(draft, draft.c.run_id == Run.id)
         .outerjoin(pub, pub.c.run_id == Run.id)
-        .where((draft.c.run_id.is_not(None)) | (pub.c.run_id.is_not(None)))
+        .where(
+            (draft.c.run_id.is_not(None))
+            | (pub.c.run_id.is_not(None))
+            | (Run.status == RunStatus.WAITING_PUBLISH.value)
+        )
     )
     if project_id is not None:
         query = query.where(Run.project_id == project_id)
@@ -505,7 +547,21 @@ def report_query(project_id: UUID | None, published: bool | None) -> Any:
     return query, draft, pub
 
 
-def report_items(rows: list[Any]) -> list[ReportListItem]:
+async def publisher_names(db: AsyncSession, rows: list[Any]) -> dict[str, str]:
+    """Display names for publications made by a user; `auto` has no person behind it."""
+    ids = set()
+    for r in rows:
+        try:
+            ids.add(UUID(r.published_by))
+        except (ValueError, TypeError):
+            continue  # `auto`, or no publication
+    if not ids:
+        return {}
+    found = await db.execute(select(User.id, User.display_name).where(User.id.in_(ids)))
+    return {str(uid): name for uid, name in found.all()}
+
+
+def report_items(rows: list[Any], names: dict[str, str]) -> list[ReportListItem]:
     out = []
     for r in rows:
         published = r.pub_id is not None
@@ -519,7 +575,91 @@ def report_items(rows: list[Any]) -> list[ReportListItem]:
                 published=published,
                 publication_id=r.pub_id,
                 published_at=r.published_at,
-                updated_at=max(stamps),
+                # A run waiting to publish with no draft yet has only its own creation time.
+                updated_at=max(stamps) if stamps else r.run_created_at,
+                project=ProjectRef(id=str(r.project_id), code=r.project_code, name=r.project_name),
+                period_label=None,
+                reason=r.reason,
+                published_by_name=names.get(r.published_by) if published else None,
+                superseded=bool(r.superseded) if published else False,
             )
         )
     return out
+
+
+# --- publications -------------------------------------------------------------------------
+
+_SECTIONS = TypeAdapter(list[ReportSection])
+
+
+async def publication_detail(db: AsyncSession, pub: Publication) -> PublicationOut | None:
+    run = await db.scalar(select(Run).where(Run.id == pub.run_id))
+    project = await db.scalar(select(Project).where(Project.id == run.project_id)) if run else None
+    if run is None or project is None:
+        return None
+    draft = await db.scalar(select(ReportDraft).where(ReportDraft.id == pub.report_draft_id))
+    previous = await db.execute(
+        select(Publication.id, Publication.version)
+        .where(Publication.run_id == run.id, Publication.version < pub.version)
+        .order_by(Publication.version.desc())
+        .limit(1)
+    )
+    prev = previous.first()
+    names = await publisher_names(db, [pub])
+    iset = draft.input_set_id if draft is not None else run.current_input_set_id
+    rows = (
+        await db.execute(
+            finding_select()
+            .where(Finding.run_id == run.id, Finding.input_set_id == iset)
+            .order_by(Finding.stage, Finding.item_key)
+        )
+    ).all()
+    watch = (
+        await db.scalars(
+            select(WatchlistProposalRow)
+            .where(WatchlistProposalRow.run_id == run.id)
+            .order_by(WatchlistProposalRow.created_at, WatchlistProposalRow.id)
+        )
+    ).all()
+    # Questions of the newest explanation of each finding in the published round.
+    latest_explanation = (
+        select(fm.Explanation.id)
+        .join(Finding, Finding.id == fm.Explanation.finding_id)
+        .where(Finding.run_id == run.id, Finding.input_set_id == iset)
+        .ext(distinct_on(fm.Explanation.finding_id))
+        .order_by(
+            fm.Explanation.finding_id, fm.Explanation.created_at.desc(), fm.Explanation.id.desc()
+        )
+    )
+    questions = (
+        await db.scalars(
+            select(fm.Question.text)
+            .where(fm.Question.explanation_id.in_(latest_explanation))
+            .order_by(fm.Question.created_at, fm.Question.id)
+        )
+    ).all()
+    return PublicationOut(
+        id=pub.id,
+        run_id=run.id,
+        version=pub.version,
+        published_by=pub.published_by,
+        published_at=pub.published_at,
+        verdict_table=[r.model_dump(mode="json") for r in finding_rows_from(list(rows))],
+        cause_report=_SECTIONS.validate_python(draft.sections) if draft is not None else [],
+        watchlist=[
+            WatchlistProposal(
+                finding_id=w.finding_id,
+                reason=w.reason,
+                recheck_date=w.recheck_date.isoformat() if w.recheck_date else None,
+            )
+            for w in watch
+        ],
+        questionnaire=list(questions),
+        project=ProjectRef(id=str(project.id), code=project.code, name=project.name),
+        run_no=run.run_no,
+        period_label=None,
+        reference_date=run.reference_date,
+        published_by_name=names.get(pub.published_by),
+        previous_publication_id=prev[0] if prev else None,
+        previous_version=prev[1] if prev else None,
+    )

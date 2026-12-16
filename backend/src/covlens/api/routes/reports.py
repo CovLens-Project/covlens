@@ -3,10 +3,10 @@ from uuid import UUID
 from fastapi import Request
 from sqlalchemy import func, select
 
-from covlens.api.errors import raise_not_implemented
+from covlens.api.errors import ApiError, raise_not_implemented
 from covlens.api.routes.projects import Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
-from covlens.api.run_view import report_items, report_query
+from covlens.api.run_view import publication_detail, publisher_names, report_items, report_query
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.reports import (
     Publication,
@@ -16,7 +16,9 @@ from covlens.api.schemas.reports import (
     ReportDraftPutRequest,
     ReportListItem,
 )
+from covlens.db.models.review import Publication as PublicationRow
 
+PUBLICATION_NOT_FOUND = "PUBLICATION_NOT_FOUND"
 router = protected_router
 
 
@@ -68,21 +70,30 @@ async def list_reports(
     rows = (
         await db.execute(
             query.order_by(
-                func.greatest(draft.c.created_at, query.selected_columns.published_at).desc(),
+                func.coalesce(
+                    func.greatest(draft.c.created_at, query.selected_columns.published_at),
+                    query.selected_columns.run_created_at,
+                ).desc(),
                 query.selected_columns.id,
             )
             .limit(limit)
             .offset(offset)
         )
     ).all()
-    return ListResponse[ReportListItem](items=report_items(list(rows)), total=total)
+    return ListResponse[ReportListItem](
+        items=report_items(list(rows), await publisher_names(db, list(rows))), total=total
+    )
 
 
 @router.get(
     "/publications/{pubid}",
     response_model=Publication,
     tags=["reports"],
-    responses={501: ERR},
+    responses={404: ERR},
 )
-async def get_publication(pubid: UUID, request: Request) -> Publication:
-    raise_not_implemented(request)
+async def get_publication(pubid: UUID, db: Db) -> Publication:
+    row = await db.scalar(select(PublicationRow).where(PublicationRow.id == pubid))
+    detail = await publication_detail(db, row) if row is not None else None
+    if detail is None:
+        raise ApiError(404, PUBLICATION_NOT_FOUND, "Publication not found")
+    return detail
