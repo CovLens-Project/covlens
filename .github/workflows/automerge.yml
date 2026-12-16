@@ -11,7 +11,10 @@ on:
   workflow_run:
     workflows: [ci]
     types: [completed]
-  pull_request_target:
+  # Not pull_request_target: GitHub blocks it on public repositories by default (I-36).
+  # Same-repository PRs get the write token declared below; fork PRs get a read-only token
+  # and cannot merge. The job never checks out PR code.
+  pull_request:
     types: [labeled]
 
 permissions:
@@ -42,7 +45,7 @@ jobs:
           RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" = "pull_request_target" ]; then
+          if [ "$EVENT" = "pull_request" ]; then
             pr="$LABELED_PR"
           else
             [ "$RUN_EVENT" = "pull_request" ] || { echo "ci run was not for a PR"; exit 0; }
