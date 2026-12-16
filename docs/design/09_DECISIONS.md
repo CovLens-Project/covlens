@@ -326,3 +326,14 @@
 - **근거.** 03 §2.3, D-39 (3) 후속, D-41 후속, D-32.
 - **남은 것.** `judge` 결정표는 `rejected`를 모르고 보정 단계가 덮어쓴다. 매핑 반려는 여전히 요청 기록과 `choose_mapping` 제외로만 표현한다. 무효화된 실행의 미결 요청은 `pending`으로 남는다.
 - **관련.** 03 §2.3, 05 §2.5, 07 D-07·F-04, D-39, D-41, PR #105·#106.
+
+## D-45. Elexon 시장가는 MID 7일 창, System Prices 하루 단위로 받고 제공자별로 요약한다
+
+- **결정.**
+  - (1) **경로(2026-12-17 사람 PC에서 실제 응답으로 확인).** MID는 `GET /datasets/MID?from&to`다. 양끝을 포함하고 한 요청 최대 7일이며 8일 이상은 400이다. System Prices는 `GET /balancing/settlement/system-prices/{settlementDate}`(하루)다. 기간 경로는 없다(`datasets/DISEBSP`는 404). `datasets/MID/stream`은 최대 기간을 알 수 없어 쓰지 않는다. 03 §5의 "구현 때 확인"을 이것으로 대신한다.
+  - (2) **나누기.** MID 창은 첫날 00:00Z부터 마지막 날 23:30Z까지, 다음 창은 +30분에서 시작한다. System Prices는 날마다 1회, 동시 4개다. 1년치는 MID 53회(약 5초), System Prices 365회(약 30초 추정)다.
+  - (3) **요약.** MID는 volume > 0 줄만 제공자(`APXMIDP`, `N2EXMIDP`)별로 낸다. N2EX는 거의 0 줄이라 실제 지표는 APXMIDP다. System Prices는 sell·buy 따로. 시각은 `startTime`(UTC)만 쓰고 `settlementPeriod`는 시각 계산에 쓰지 않는다(서머타임 날 46·50건 확인). 가격은 Decimal 둘째 자리 반올림. 미래 날짜는 200 빈 응답이라 빠진 날로 센다.
+  - (4) **저장·실패.** 원본은 S3 `runs/{run_id}/market/{indicator}_{from}_{to}.json`, 요약은 `market_snapshots`. 기간은 날짜 포함, 저장은 반열린 구간. 멱등 키는 (run, provider, indicator, 기간). 재시도는 연결 오류·타임아웃·5xx·429만 3회, 다른 4xx는 바로 실패. 실패는 `market_unavailable` 경고이고 판정에 쓰지 않는다(SR-16). `MARKET_FETCH_ENABLED`로 끈다.
+  - (5) **출처 표기.** BMRS 라이선스 페이지의 지정 문장 `Contains BMRS data © Elexon Limited copyright and database right {year}.`와 라이선스 링크를 `attribution`에 둔다. 연도는 기간 끝 연도.
+- **남은 것.** 일부 반시간만 있는 날(당일 정산 전, 원천 결측)도 커버된 날로 센다. 보고서에 시장가를 보일 때 결측 반시간 수를 따로 보일지 정한다. `market_snapshots` 유니크 제약 없음(호출 경로가 하나라 지금은 문제 없음).
+- **관련.** I-27, 03 §4.4·§5, 07 B-08, PR #107.
