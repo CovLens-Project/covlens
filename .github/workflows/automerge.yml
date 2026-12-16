@@ -1,0 +1,74 @@
+# Squash-merge an implementation PR once the Verifier has passed it and CI is green.
+# The Orchestrator adds the `verified` label after a passing Verifier report. This workflow
+# then checks the four CI jobs on the PR head and merges. PRs that touch files a person must
+# review get the `needs-human` label instead. Rules: .claude/skills/orchestrate/SKILL.md.
+#
+# Note: a merge made with GITHUB_TOKEN does not start `push` workflows on main. The deploy
+# workflow (H-03) must also listen to `workflow_run` of this workflow.
+name: automerge
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+  pull_request_target:
+    types: [labeled]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  checks: read
+
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    # Never check out PR code here: this job runs with write permissions.
+    steps:
+      - name: Merge when verified and green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          EVENT: ${{ github.event_name }}
+          LABELED_PR: ${{ github.event.pull_request.number }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request_target" ]; then
+            pr="$LABELED_PR"
+          else
+            [ "$RUN_EVENT" = "pull_request" ] || { echo "ci run was not for a PR"; exit 0; }
+            pr=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$RUN_BRANCH" --jq '.[0].number // empty')
+          fi
+          [ -n "$pr" ] || { echo "no open PR"; exit 0; }
+
+          info=$(gh api "repos/$REPO/pulls/$pr")
+          labels=",$(jq -r '[.labels[].name] | join(",")' <<<"$info"),"
+          case "$labels" in *,verified,*) ;; *) echo "PR #$pr is not verified yet"; exit 0 ;; esac
+          case "$labels" in *,needs-decision,*|*,needs-human,*|*,hold,*) echo "PR #$pr is on hold"; exit 0 ;; esac
+          [ "$(jq -r .draft <<<"$info")" = "false" ] || { echo "draft PR"; exit 0; }
+          [ "$(jq -r .base.ref <<<"$info")" = "main" ] || { echo "base is not main"; exit 0; }
+
+          sha=$(jq -r .head.sha <<<"$info")
+          green=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '
+            [.check_runs[]
+             | select(.name == "agent" or .name == "contracts" or .name == "web" or .name == "secrets-and-data")
+             | select(.conclusion == "success") | .name] | unique | length')
+          [ "$green" -eq 4 ] || { echo "CI not green yet ($green/4)"; exit 0; }
+
+          files=$(gh api "repos/$REPO/pulls/$pr/files?per_page=100" --jq '.[].filename')
+          if grep -qE '^(docs/design/09_DECISIONS\.md|\.claude/|\.github/|(.*/)?CLAUDE\.md|infra/)' <<<"$files"; then
+            gh api "repos/$REPO/issues/$pr/labels" -f "labels[]=needs-human" > /dev/null
+            echo "PR #$pr touches files a person must review; labeled needs-human"
+            exit 0
+          fi
+
+          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" > /dev/null
+          gh api -X DELETE "repos/$REPO/git/refs/heads/$(jq -r .head.ref <<<"$info")" > /dev/null || true
+          echo "merged PR #$pr"
