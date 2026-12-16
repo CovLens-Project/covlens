@@ -241,6 +241,21 @@ def _reference_metrics(ok: list[QueryOutcome]) -> list[Metric]:
             note="D-31 이전 방식. 이전 회차와 비교용",
         )
     )
+    for target_lang in ("en", "es"):
+        rows = [o for o in ok if o.lang == "ko" and target_lang in o.expected_langs]
+        cv, cm = _counts(rows)
+        out.append(
+            make_metric(
+                f"ref_recall_cross_ko_{target_lang}_with_mock",
+                f"참고: 언어 교차 Recall@8 (ko → {target_lang}, 모의 질의 포함)",
+                ratio(sum(1 for o in rows if o.modes["hybrid"].satisfied), len(rows)),
+                n=len(rows),
+                verified_n=cv,
+                mock_n=cm,
+                reference=True,
+                note="D-33",
+            )
+        )
     for name, label, rows in (
         (
             "ref_recall_at_8_real",
@@ -306,9 +321,14 @@ def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
             _recall(
                 f"recall_cross_ko_{target_lang}",
                 f"언어 교차 Recall@8 (ko 질의 → {target_lang} 조항)",
-                [o for o in ok if o.lang == "ko" and target_lang in o.expected_langs],
+                [
+                    o
+                    for o in ok
+                    if o.lang == "ko" and target_lang in o.expected_langs and not o.mock
+                ],
                 "hybrid",
                 target=0.85,
+                note="D-33: 모의 질의 제외",
             )
         )
     exact = [o for o in ok if o.kind == "exact"]
@@ -346,20 +366,20 @@ def compute_metrics(outcomes: list[QueryOutcome]) -> list[Metric]:
         config_value: float | None = None
     else:
         vec, kw, hyb = values  # type: ignore[misc]
-        # 10 §3.1: the merged result must not be lower than at least one single branch.
-        config_value = 1.0 if hyb >= min(vec, kw) - 1e-9 else 0.0
+        # D-33: the merged result must not be lower than the better single branch.
+        config_value = 1.0 if hyb >= max(vec, kw) - 1e-9 else 0.0
     cv, cm = _counts(ok)
     out.append(
         make_metric(
-            "config_hybrid_not_below_both",
-            "구성 비교 (합친 결과 ≥ 단독 중 하나)",
+            "config_hybrid_not_below_best",
+            "구성 비교 (합친 결과 ≥ 단독 중 높은 쪽)",
             config_value,
             n=len(ok),
             verified_n=cv,
             mock_n=cm,
             comparator=">=",
             target=1.0,
-            note="hybrid가 vector·keyword 둘 다보다 높은지는 표의 세 값으로 본다",
+            note="D-33: hybrid ≥ max(vector, keyword)",
         )
     )
     out.extend(_reference_metrics(ok))

@@ -112,9 +112,11 @@ def _layer_table(
         target = f"{m.comparator} {_fmt(m.target, pct=pct)}" if m.target is not None else "-"
         prev = _fmt(before.get(m.name), pct=pct, count=m.count) if m.name in before else "-"
         value = _fmt(m.value, pct=pct, count=m.count)
+        # No item behind the value: say so instead of leaving a bare dash (D-33).
+        verdict = "n=0, 판정 없음" if m.n == 0 and m.status == "no_data" else STATUS_KO[m.status]
         lines.append(
             f"| {m.label} | {value} | {m.n} (검증 {m.verified_n}) | {target} "
-            f"| {STATUS_KO[m.status]} | {_marks(m)} | {prev} |"
+            f"| {verdict} | {_marks(m)} | {prev} |"
         )
     return lines
 

@@ -10,6 +10,7 @@ meta:
     - {date: 2026-12-16, reason: "B-02 real structure: paragraph keys are SC4.18 / SC4.21 (numbering restarts per special condition; the splitter now emits SC<n>.<para>). Condition SC4 chosen from CASE-2 text 'SC4 para 18'; verified stays false"}
     - {date: 2026-12-16, reason: "D-31 version scope: every query with as_of null now carries scope (document@version of the expected clause) so the search sees one version per document, as intake does. Expected clauses and verified flags unchanged"}
     - {date: 2026-12-16, reason: "Mock-document queries RET-24..31 added for the mock signed terms, allowed-outage designation and outage notice PDFs; all unverified"}
+    - {date: 2026-12-16, reason: "D-33/I-44: RET-03 and RET-04 ask for the Allowed Outage definition, which D-30 moved to the per-term key SC1.5:Allowed Outage; expected changed from SC1. RET-16 and RET-30 unchanged. verified stays false"}
 items:
   - id: RET-01
     query: "interconnector availability target and minimum availability target (SC4)"
@@ -51,7 +52,7 @@ items:
     as_of: null
     scope: ["VL-10@2025-07-11"]
     match: any
-    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1.5:Allowed Outage"}]
     verified: false
     source: "CASE-2 expected.treatment OUT-2025-02 (SC1 Allowed Outage (a),(b))"
     notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
@@ -66,7 +67,7 @@ items:
     as_of: null
     scope: ["VL-10@2025-07-11"]
     match: any
-    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1"}]
+    expected: [{doc: VL-10, version: "2025-07-11", clause: "SC1.5:Allowed Outage"}]
     verified: false
     source: "CASE-2 expected.treatment OUT-2025-02"
     notes: "Document and version are the best guess from CASE JSON; confirm the clause number and which document holds it."
