@@ -72,7 +72,7 @@
 - **검토.** Docker Hub API에서 `minio/minio`, `minio/mc` 저장소가 404였다. MinIO가 Docker Hub 이미지 배포를 멈춘 것이다. 대안으로 Bitnami 이미지(`bitnami/minio`는 태그 없음, `bitnamilegacy/minio`는 2025-07 판이 남아 있음), SeaweedFS(`chrislusf/seaweedfs`, 최신 유지), LocalStack을 확인했다.
 - **해결·개선.** CI와 `compose.yml`을 `bitnamilegacy/minio:2025.7.23-debian-12-r5`로 바꿨다. 서비스 컨테이너로 바로 뜨고 `MINIO_DEFAULT_BUCKETS`로 버킷을 만들어 `minio-init`이 필요 없다(PR #6).
 - **판단 근거.** 운영은 AWS S3이고 MinIO는 로컬·CI용 S3 대용일 뿐이라 갱신이 멈춘 이미지여도 된다. MinIO API를 그대로 쓰므로 설계(02)와 A-03 지시서를 바꿀 필요가 없다. SeaweedFS는 유지되지만 설정과 서명 URL 동작이 달라 확인할 것이 늘어난다. Bitnami legacy도 사라지면 SeaweedFS로 옮긴다.
-- **상태.** 해결 대기(PR #6 사람 병합 필요)
+- **상태.** 해결(PR #6 병합, 0b5bca3)
 
 ## I-08. `.gitignore`의 `models/`가 DB 모델 폴더를 가림
 
@@ -80,7 +80,7 @@
 - **검토.** `.gitignore` 31행 `models/`(내려받은 임베딩 모델 폴더용)가 경로 어디의 `models/`든 무시했다.
 - **해결·개선.** `/models/`로 저장소 루트에만 걸리게 고쳤다(PR #6).
 - **판단 근거.** 모델 파일(`*.onnx`)은 별도 규칙으로도 막혀 있어 루트 고정으로 충분하다.
-- **상태.** 해결 대기(PR #6)
+- **상태.** 해결(PR #6 병합)
 
 ## I-09. SQLAlchemy 비동기 엔진에 필요한 `greenlet`이 없음
 
@@ -113,4 +113,4 @@
 - **검토.** #3은 MinIO 서비스가 뜨지 않아 CI가 lint 단계 전에 멈췄다(I-07). 그 상태에서 수동으로 병합되었다. Verifier 보고에는 lint 통과로 적혀 있었다. 하지만 `ruff check .`를 백엔드 전체에 돌리면 오류가 나온다. Verifier가 범위를 좁혀 돌렸거나 결과를 잘못 읽은 것으로 본다.
 - **해결·개선.** PR #7로 두 줄을 고쳤다. verifier 지시서에 다음을 넣는다. 저장소 루트에서 `make lint` 전체를 돌리고, 마지막 줄 출력을 보고에 그대로 붙인다. CI가 빨간 PR은 원인이 코드 밖이라도 병합 전에 다시 돌려 초록을 확인한다.
 - **판단 근거.** lint는 CI가 잡아 주는 것이 기준이다(CLAUDE.md). CI가 끝까지 돌지 못한 PR은 검증되지 않은 것으로 본다.
-- **상태.** 해결 대기(PR #7)
+- **상태.** 해결(PR #7 병합, 2ed0c5a)

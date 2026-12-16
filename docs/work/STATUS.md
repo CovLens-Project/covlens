@@ -5,12 +5,12 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | ID | 상태 | 브랜치 · PR | 비고 |
 | --- | --- | --- | --- |
 | S-01 | done | initial commit | 저장소 골격 |
-| C-01 | in-review | feat/C-01-vl-formulas · PR #4 | 검증 통과, CI 수리(PR #6) 뒤 자동 병합 |
+| C-01 | done | PR #4 (d2e6112) | |
 | C-02 | ready | | |
 | C-03 | ready | | |
 | C-04 | ready | | |
 | C-05 | todo | | C-01~C-04 |
-| A-01 | in-review | feat/A-01-db-models · PR #3 | 검증 통과, CI 수리(PR #6) 뒤 자동 병합 |
+| A-01 | done | PR #3, lint 후속 PR #7 | |
 | A-02 | todo | | A-01 |
 | A-03 | ready | | |
 | A-04 | todo | | A-01 |
@@ -37,7 +37,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-06 | todo | | D-05, E-04 |
 | D-07 | todo | | D-06 |
 | D-08 | todo | | D-07, E-04 |
-| F-01 | in-review | feat/F-01-api-contract · PR #5 | 검증 통과, CI 수리(PR #6) 뒤 자동 병합 |
+| F-01 | done | PR #5 (2112351) | |
 | F-02 | todo | | F-01, A-03, A-04 |
 | F-03 | todo | | F-01, D-02 |
 | F-04 | todo | | F-03, D-07 |
