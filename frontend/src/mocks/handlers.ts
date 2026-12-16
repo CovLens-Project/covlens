@@ -1,6 +1,7 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
-import { createRun, previewFor, readRun, resetRuns } from "./runs";
+import { findingDetail, listFindings } from "./findings";
+import { createRun, peekRun, previewFor, readRun, resetRuns } from "./runs";
 import { CLAUSES, DOCUMENTS, MAPPINGS, PROJECTS, RULES, VID_CONTRACT, projectDetail } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
@@ -19,6 +20,7 @@ type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type MappingOut = components["schemas"]["MappingOut"];
 type PageImageResponse = components["schemas"]["PageImageResponse"];
 type RunRequest = components["schemas"]["RunRequest"];
+type FindingRow = components["schemas"]["FindingRow"];
 type ListResponse<T> = { items: T[]; total: number };
 
 // https: Chrome blocks http requests from the https Vercel page as mixed content before the
@@ -232,5 +234,17 @@ export const handlers = [
   http.get(`${MOCK_API_BASE}/v1/runs/:rid`, ({ params }) => {
     const run = readRun(String(params.rid));
     return run ? HttpResponse.json(run) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/findings`, ({ params, request }) => {
+    const rid = String(params.rid);
+    if (!peekRun(rid)) return notFound();
+    const q = new URL(request.url).searchParams;
+    const items: FindingRow[] = listFindings(rid, { input_set_id: q.get("input_set_id"), type: q.get("type"), state: q.get("state") });
+    const out: ListResponse<FindingRow> = { items, total: items.length };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/findings/:fid`, ({ params }) => {
+    const f = findingDetail(String(params.fid));
+    return f ? HttpResponse.json(f) : notFound();
   }),
 ];
