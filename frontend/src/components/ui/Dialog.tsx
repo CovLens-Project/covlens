@@ -9,9 +9,10 @@ type DialogProps = {
   title: string;
   children: ReactNode;
   // Button texts come from the caller (labels), not from this component.
-  confirmLabel: string;
+  // Omit both for a read-only dialog that only closes.
+  confirmLabel?: string;
   cancelLabel: string;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel: () => void;
   confirmDisabled?: boolean;
   size?: "narrow" | "wide";
@@ -83,9 +84,11 @@ export function Dialog({
         <div className={styles.body}>{children}</div>
         <div className={styles.actions}>
           <Button onClick={onCancel}>{cancelLabel}</Button>
-          <Button kind="primary" onClick={onConfirm} disabled={confirmDisabled}>
-            {confirmLabel}
-          </Button>
+          {confirmLabel !== undefined && onConfirm !== undefined ? (
+            <Button kind="primary" onClick={onConfirm} disabled={confirmDisabled}>
+              {confirmLabel}
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>
