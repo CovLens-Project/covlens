@@ -25,6 +25,9 @@ NON_ENUM_SECTIONS = {
     "rules",
     "mappings",
     "mock_mode",
+    "run_intake",
+    "run_progress",
+    "run_node",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.

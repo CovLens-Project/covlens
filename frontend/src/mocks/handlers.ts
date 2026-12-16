@@ -1,5 +1,6 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
+import { createRun, previewFor, readRun, resetRuns } from "./runs";
 import { CLAUSES, DOCUMENTS, MAPPINGS, PROJECTS, RULES, VID_CONTRACT, projectDetail } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
@@ -17,6 +18,7 @@ type ClauseOut = components["schemas"]["ClauseOut"];
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type MappingOut = components["schemas"]["MappingOut"];
 type PageImageResponse = components["schemas"]["PageImageResponse"];
+type RunRequest = components["schemas"]["RunRequest"];
 type ListResponse<T> = { items: T[]; total: number };
 
 export const MOCK_API_BASE = "http://api.test";
@@ -41,6 +43,7 @@ const registered = new Map<string, { doc: DocumentDetail; reads: number }>();
 
 export function resetMockState(): void {
   registered.clear();
+  resetRuns();
 }
 
 const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
@@ -218,5 +221,14 @@ export const handlers = [
     const items: MappingOut[] = MAPPINGS.filter((m) => m.project_id === params.pid);
     const out: ListResponse<MappingOut> = { items, total: items.length };
     return HttpResponse.json(out);
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, async ({ request }) => HttpResponse.json(previewFor((await request.json()) as RunRequest))),
+  http.post(`${MOCK_API_BASE}/v1/runs`, async ({ request }) => {
+    const out = createRun((await request.json()) as RunRequest);
+    return HttpResponse.json(out, { status: out.existing ? 200 : 201 });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid`, ({ params }) => {
+    const run = readRun(String(params.rid));
+    return run ? HttpResponse.json(run) : notFound();
   }),
 ];

@@ -18,6 +18,10 @@ export function resetNavigation(url = "/", routeParams: Record<string, string> =
   emit();
 }
 
+export function currentPath(): string {
+  return path;
+}
+
 export function currentQuery(): string {
   return search.toString();
 }
