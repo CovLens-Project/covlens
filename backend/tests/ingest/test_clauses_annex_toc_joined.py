@@ -116,7 +116,7 @@ def _vl_pdf(contents: list[Item]) -> bytes:
         (72, 120, "1.", "tiro", 12),
         *_lines(72, 140, ["Made-up paragraph one."]),
         (72, 180, "2.", "tiro", 12),
-        *_lines(72, 200, ["Made-up paragraph two.", "Filler.", "Filler.", "Filler."]),
+        *_lines(72, 200, ["Made-up paragraph two.", *["Filler body line."] * 40]),
         _number(3),
     ]
     return _pdf([[(72, 120, "MOCK cover", "tibo", 16)], contents, sc1], 595, 842)
@@ -180,3 +180,26 @@ def test_paragraph_with_number_and_text_on_one_line_is_a_paragraph() -> None:
     assert "Made-up text 16." in drafts["SC3.16"].text
     assert "Nominal" not in drafts["SC3.16"].text
     assert "quotation" in drafts["SC3.19"].text  # 17 does not follow 19: stays in text
+
+
+def _annex_docx(paragraphs: list[str]) -> dict[str, ClauseDraft]:
+    document = docx.Document()
+    for text in paragraphs:
+        document.add_paragraph(text)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return _by_no(split_clauses(extract_text(buffer.getvalue(), DOCX_MIME), ES, "es"))
+
+
+def test_section_with_another_annex_numeral_makes_no_mixed_key() -> None:
+    drafts = _annex_docx(
+        ["Anexo I Descripción del proyecto", "III.1Términos definidos", "Texto inventado."]
+    )
+    assert not [no for no in drafts if "I.III" in no]
+    assert "Texto inventado." in drafts["Anexo I"].text
+
+
+def test_section_numeral_outside_an_annex_makes_no_key() -> None:
+    drafts = _annex_docx(["22.3 Cláusula inventada", "III.1Términos definidos", "Texto."])
+    assert set(drafts) == {"22.3"}
+    assert "III.1" in drafts["22.3"].text

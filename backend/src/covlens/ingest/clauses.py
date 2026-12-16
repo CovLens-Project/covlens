@@ -641,6 +641,8 @@ def _absolute_no(hit: _Hit, anchors: dict[str, tuple[int, str]]) -> str | None:
     own = base.removeprefix("Anexo ")
     if base != own and hit.number.startswith(f"{own}."):
         return f"Anexo {hit.number}"  # "III.1" already names its annex
+    if base != own and re.match(r"[IVXLC]+\.", hit.number):
+        return None  # another annex's numeral under this title: no mixed key, stays text
     return base + hit.number if hit.number.startswith("(") else f"{base}.{hit.number}"
 
 
