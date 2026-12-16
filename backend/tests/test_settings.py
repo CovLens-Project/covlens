@@ -9,6 +9,7 @@ PROD_OK = {
     "database_url": "postgresql+psycopg://u:p@db/covlens",
     "s3_bucket": "covlens-prod",
     "cors_allow_origins": "https://app.example.com",
+    "bge_m3_path": "/opt/covlens/models/bge-m3",
 }
 
 

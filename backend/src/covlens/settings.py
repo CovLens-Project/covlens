@@ -51,8 +51,10 @@ class Settings(BaseSettings):
                 problems.append("CORS_ALLOW_ORIGINS (must not contain '*')")
         if self.llm_backend == "anthropic" and not _has_value(self.anthropic_api_key):
             problems.append("ANTHROPIC_API_KEY (required when LLM_BACKEND=anthropic)")
-        if self.embedder == "bge-m3" and not self.bge_m3_path:
-            problems.append("BGE_M3_PATH (required when EMBEDDER=bge-m3)")
+        # Prod must never fall back to the fake embedder: its vectors make search wrong
+        # without any visible failure (B-04).
+        if not self.bge_m3_path and (self.app_env == "prod" or self.embedder == "bge-m3"):
+            problems.append("BGE_M3_PATH (required in prod or when EMBEDDER=bge-m3)")
         if problems:
             raise ValueError("Invalid settings: " + "; ".join(problems))
         return self
