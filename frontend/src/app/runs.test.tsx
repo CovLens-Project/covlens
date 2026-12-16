@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
 import { PID_AT, PID_VL } from "../mocks/data";
 import { currentPath, resetNavigation } from "../mocks/navigation";
+import { resetRuns } from "../mocks/runs";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { IntakeScreen } from "./(app)/runs/new/IntakeScreen";
@@ -22,6 +23,8 @@ function wrap(ui: React.ReactNode) {
 }
 
 beforeEach(() => {
+  // Mock runs advance one phase per read and are shared module state; start each test clean.
+  resetRuns();
   resetNavigation("/runs/new");
   setSession({ token: "mock-token-operator", user: MOCK_USERS.operator });
 });
