@@ -15,6 +15,7 @@ from covlens.domain.config import (
     load_project,
     load_project_from,
 )
+from covlens.domain.types import DocumentRole
 
 _DOMAIN = Path(config.__file__).parent
 _SECTION_KEYS = {
@@ -263,3 +264,46 @@ def test_generic_has_no_document_specific_words() -> None:
     # Named clause words (Clause, cláusula, Anexo, SC) belong to reviewed profiles only.
     for pattern in load_project("generic").clause_patterns:
         assert not re.search(r"[A-Za-z]{3,}", pattern.regex.replace("\\", ""))
+
+
+def test_patterns_for_uses_the_role_profile_and_falls_back_to_default() -> None:
+    for code in ("vl", "at"):
+        project = load_project(code)
+        assert project.patterns_for(DocumentRole.REFERENCE) is project.clause_profiles["outline"]
+        assert project.patterns_for("reference") is project.clause_profiles["outline"]
+        assert project.patterns_for(DocumentRole.CONTRACT) is project.clause_patterns
+        assert project.patterns_for(DocumentRole.LICENSE) is project.clause_patterns
+
+
+def test_project_without_profiles_uses_default_for_every_role() -> None:
+    project = load_project("vl").model_copy(update={"clause_profiles": {}, "role_profiles": {}})
+    assert project.patterns_for(DocumentRole.REFERENCE) is project.clause_patterns
+
+
+def test_unknown_profile_name_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["role_profiles"] = {"reference": "missing"}
+    with pytest.raises(ValidationError, match="unknown clause profile"):
+        _load_dict(tmp_path, data)
+
+
+def test_unknown_role_in_role_profiles_rejected(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["role_profiles"] = {"spreadsheet": "outline"}
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
+
+
+def test_profile_parent_must_exist_in_the_same_profile(tmp_path: Path) -> None:
+    data = _raw("vl")
+    # "special_condition" exists in the default set but not inside the outline profile
+    data["clause_profiles"]["outline"][-1]["parent"] = ["special_condition"]  # type: ignore[index]
+    with pytest.raises(ValidationError, match="unknown parent"):
+        _load_dict(tmp_path, data)
+
+
+def test_profile_regex_must_compile(tmp_path: Path) -> None:
+    data = _raw("at")
+    data["clause_profiles"]["outline"][0]["regex"] = "(unclosed"  # type: ignore[index]
+    with pytest.raises(ValidationError):
+        _load_dict(tmp_path, data)
