@@ -83,6 +83,9 @@ _TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
 # title-only parent. Its one-line text loses semantic queries to the paragraphs below it.
 HEADING_ONLY_MAX_EXTRA_CHARS = 0
 _KEY_BOUNDARY = ".(:"
+# A document without any heading is indexed in pieces of about this many characters when it
+# has no pages to cut on (DOCX). Matches the order of magnitude of one printed page.
+_PAGE_FALLBACK_CHARS = 3000
 
 
 def is_heading_only(heading: str | None, text: str) -> bool:
@@ -110,7 +113,7 @@ def parent_key(key: str, keys: set[str]) -> str | None:
 class ClauseDraft(BaseModel):
     clause_no: str  # normalized, e.g. "10.1(k)", "SC4"; unique within a document
     display_no: str  # as written in the source, e.g. "cláusula10.1(k)"
-    heading: str
+    heading: str | None  # None for the page-by-page fallback of heading-less documents
     text: str
     text_hash: str
     language: str
@@ -613,6 +616,9 @@ def split_clauses(
         elif groups:
             groups[-1][2].append(line)
 
+    if not groups:
+        return _fallback_clauses(lines, language, paginated)
+
     groups = [part for group in groups for part in _split_definitions(group, definitions)]
 
     drafts: list[ClauseDraft] = []
@@ -649,6 +655,50 @@ def split_clauses(
                 page_to=page_to if paginated else None,
                 bbox=_union(first_page_boxes) if first_page_boxes else None,
                 needs_source_check=any(n in unreadable for n in range(page_from, page_to + 1)),
+            )
+        )
+    return drafts
+
+
+def _fallback_clauses(lines: list[_Line], language: str, paginated: bool) -> list[ClauseDraft]:
+    """One clause per non-empty page ("p3"), or per ~3000 characters without pages (D-36).
+
+    Used when no heading pattern matches anywhere: dropping everything would leave the
+    document unsearchable, while a page still gives a citable place.
+    """
+    pieces: list[list[_Line]] = []
+    if paginated:
+        by_page: dict[int, list[_Line]] = {}
+        for line in lines:
+            by_page.setdefault(line.page, []).append(line)
+        pieces = [by_page[number] for number in sorted(by_page)]
+    else:
+        size = 0
+        for line in lines:
+            if not pieces or size + len(line.text) > _PAGE_FALLBACK_CHARS:
+                pieces.append([])
+                size = 0
+            pieces[-1].append(line)
+            size += len(line.text)
+
+    drafts: list[ClauseDraft] = []
+    for index, piece in enumerate(pieces, start=1):
+        page = piece[0].page
+        key = f"p{page}" if paginated else f"p{index}"
+        text = _join(piece)
+        boxes = [ln.bbox for ln in piece if ln.bbox]
+        drafts.append(
+            ClauseDraft(
+                clause_no=key,
+                display_no=key,
+                heading=None,
+                text=text,
+                text_hash=hash_clause_text(text),
+                language=language,
+                page_from=page if paginated else None,
+                page_to=page if paginated else None,
+                bbox=_union(boxes) if boxes else None,
+                needs_source_check=False,
             )
         )
     return drafts

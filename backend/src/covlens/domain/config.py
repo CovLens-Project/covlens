@@ -201,6 +201,14 @@ class DefinitionPattern(_Strict):
         return re.compile(rf"{term}{alias}\s*(?:{conn})\b", re.I)
 
 
+def _check_parents(patterns: list[ClausePattern]) -> None:
+    names = {(p.lang, p.name) for p in patterns}
+    for pattern in patterns:
+        for parent in pattern.parent:
+            if parent == pattern.name or (pattern.lang, parent) not in names:
+                raise ValueError(f"clause pattern {pattern.name!r}: unknown parent {parent!r}")
+
+
 class ProjectConfig(_Strict):
     code: str
     check_item: str
@@ -214,16 +222,30 @@ class ProjectConfig(_Strict):
     cause_dictionary: list[CauseEntry]
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None
     clause_patterns: list[ClausePattern]
+    # D-36 (2): documents of some roles are numbered differently (reference documents use bare
+    # dotted paragraph numbers), so a role can name another pattern set.
+    clause_profiles: dict[str, list[ClausePattern]] = {}
+    role_profiles: dict[DocumentRole, str] = {}
     definition_patterns: list[DefinitionPattern] = []
 
     @model_validator(mode="after")
     def _clause_parents_exist(self) -> Self:
-        names = {(p.lang, p.name) for p in self.clause_patterns}
-        for pattern in self.clause_patterns:
-            for parent in pattern.parent:
-                if parent == pattern.name or (pattern.lang, parent) not in names:
-                    raise ValueError(f"clause pattern {pattern.name!r}: unknown parent {parent!r}")
+        _check_parents(self.clause_patterns)
+        for patterns in self.clause_profiles.values():
+            _check_parents(patterns)
         return self
+
+    @model_validator(mode="after")
+    def _role_profiles_exist(self) -> Self:
+        for role, name in self.role_profiles.items():
+            if name not in self.clause_profiles:
+                raise ValueError(f"role {role.value!r}: unknown clause profile {name!r}")
+        return self
+
+    def patterns_for(self, role: DocumentRole | str) -> list[ClausePattern]:
+        """The clause patterns for a document of `role`; the default set unless a profile is set."""
+        name = self.role_profiles.get(DocumentRole(role))
+        return self.clause_patterns if name is None else self.clause_profiles[name]
 
     @model_validator(mode="after")
     def _formula_prefix(self) -> Self:
