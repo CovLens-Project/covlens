@@ -7,14 +7,15 @@ from typing import Annotated
 from uuid import UUID
 
 import anyio.to_thread
-from fastapi import Path, Query, Request
+from fastapi import Path, Query
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.api.errors import ApiError, raise_not_implemented
+from covlens.api.errors import ApiError
 from covlens.api.routes.projects import PROJECT_NOT_FOUND, Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
 from covlens.api.routes.uploads import FILE_TOO_LARGE, OperatorUser, Storage
+from covlens.api.rules_view import clause_items, clauses_query, count_rows
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.documents import (
     MAX_UPLOAD_BYTES,
@@ -27,7 +28,7 @@ from covlens.api.schemas.documents import (
     PageImageResponse,
 )
 from covlens.db.models.accounts import Project
-from covlens.db.models.documents import Document, DocumentVersion, Upload
+from covlens.db.models.documents import Clause, Document, DocumentVersion, Upload
 from covlens.db.models.records import AuditEvent
 from covlens.db.models.runs import Job, Run, RunInput
 from covlens.domain.types import JobKind, RunStatus
@@ -356,17 +357,30 @@ async def _ingest_failures(db: AsyncSession, failed: list[DocumentVersion]) -> l
     "/document-versions/{vid}/clauses",
     response_model=ListResponse[ClauseOut],
     tags=["documents"],
-    responses={501: ERR},
+    responses={404: ERR},
 )
 async def list_clauses(
     vid: UUID,
-    request: Request,
+    db: Db,
     q: str | None = None,
     page: Annotated[int | None, Query(ge=1)] = None,
     limit: Limit = 100,
     offset: Offset = 0,
 ) -> ListResponse[ClauseOut]:
-    raise_not_implemented(request)
+    if await db.scalar(select(DocumentVersion.id).where(DocumentVersion.id == vid)) is None:
+        raise ApiError(404, VERSION_NOT_FOUND, "Document version not found")
+    query = clauses_query(vid, q, page)
+    total = await count_rows(db, query)
+    clauses = (
+        await db.scalars(
+            query.order_by(
+                Clause.page_from.asc().nulls_last(), Clause.created_at, Clause.clause_no, Clause.id
+            )
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return ListResponse[ClauseOut](items=await clause_items(db, vid, list(clauses)), total=total)
 
 
 @router.get(

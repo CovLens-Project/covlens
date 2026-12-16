@@ -1219,6 +1219,7 @@
     "RUN_NOT_WAITING_PUBLISH": "이 실행은 발행 대기 상태가 아닙니다.",
     "DRAFT_HAS_ISSUES": "초안에 문제가 남아 있어 발행할 수 없습니다.",
     "REPORT_DRAFT_NOT_FOUND": "보고서 초안이 아직 없습니다.",
+    "RULE_VERSION_NOT_FOUND": "찾을 수 없는 규칙 버전입니다.",
     "RUN_NOT_WAITING_SUPPLEMENT": "이 실행은 보완 대기 상태가 아닙니다.",
     "SUPPLEMENT_NOT_RECORDED": "재개할 보완 결정 기록이 없습니다.",
     "FORBIDDEN": "이 작업을 할 권한이 없습니다."

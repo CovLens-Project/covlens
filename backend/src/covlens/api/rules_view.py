@@ -1,0 +1,291 @@
+"""Read side of rules, mappings and clauses (05 §2.3, §2.2; F-06)."""
+
+from collections import defaultdict
+from typing import Any
+from uuid import UUID
+
+from pydantic import TypeAdapter
+from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from covlens.api.schemas.common import Evidence
+from covlens.api.schemas.documents import ClauseOut, ClauseRefOut, Translation
+from covlens.api.schemas.rules import (
+    ApprovalRecord,
+    MappingOut,
+    RuleInterpretation,
+    RuleVersionDetail,
+    RuleVersionOut,
+)
+from covlens.db.models.documents import (
+    CellMapping,
+    Clause,
+    ClauseLabel,
+    ClauseRef,
+    ClauseTranslation,
+    DocumentVersion,
+    ModelCell,
+)
+from covlens.db.models.rules import Approval, RuleVersion
+from covlens.domain.types import RuleStatus, TranslationStatus
+from covlens.graph.nodes.compare import _clause_evidence
+from covlens.tools.search import InvalidEvidenceIdError, parse_evidence_id
+
+_EVIDENCE: TypeAdapter[list[Evidence]] = TypeAdapter(list[Evidence])
+TRANSLATION_LANG = "ko"
+
+
+def escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+# --- rules -------------------------------------------------------------------------------------
+
+
+def latest_rules_query(project_id: UUID, status: RuleStatus | None) -> Select[RuleVersion]:
+    """Newest version per slot (05 §2.3), then the status filter on that newest version."""
+    newest = (
+        select(RuleVersion.id)
+        .where(RuleVersion.project_id == project_id)
+        .ext(distinct_on(RuleVersion.slot_key))
+        .order_by(RuleVersion.slot_key, RuleVersion.created_at.desc(), RuleVersion.id.desc())
+        .subquery()
+    )
+    query = select(RuleVersion).where(RuleVersion.id.in_(select(newest.c.id)))
+    if status is not None:
+        query = query.where(RuleVersion.status == status.value)
+    return query
+
+
+async def count_rows(db: AsyncSession, query: Select[Any]) -> int:
+    return await db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
+
+
+async def _approvals(
+    db: AsyncSession, kind: str, ids: list[UUID]
+) -> dict[UUID, list[ApprovalRecord]]:
+    out: dict[UUID, list[ApprovalRecord]] = defaultdict(list)
+    if not ids:
+        return out
+    rows = await db.scalars(
+        select(Approval)
+        .where(Approval.target_kind == kind, Approval.target_id.in_(ids))
+        .order_by(Approval.approved_at, Approval.id)
+    )
+    for a in rows:
+        out[a.target_id].append(
+            ApprovalRecord(
+                approved_by=a.approved_by,
+                run_id=a.run_id,
+                approved_at=a.approved_at,
+                revoked_reason=a.revoked_reason,
+            )
+        )
+    return out
+
+
+async def _mock_rules(db: AsyncSession, rules: list[RuleVersion]) -> set[UUID]:
+    """A rule is mock when any document version it cites is (the flag is data, D-32)."""
+    version_of: dict[UUID, set[UUID]] = {}
+    for rule in rules:
+        found: set[UUID] = set()
+        for evidence_id in rule.evidence_ids:
+            try:
+                found.add(parse_evidence_id(evidence_id)[0])
+            except InvalidEvidenceIdError:
+                continue
+        version_of[rule.id] = found
+    wanted = set().union(*version_of.values()) if version_of else set()
+    if not wanted:
+        return set()
+    mock_versions = set(
+        (
+            await db.scalars(
+                select(DocumentVersion.id).where(
+                    DocumentVersion.id.in_(wanted), DocumentVersion.is_mock.is_(True)
+                )
+            )
+        ).all()
+    )
+    return {rid for rid, versions in version_of.items() if versions & mock_versions}
+
+
+def _as_dict(value: Any, key: str = "value") -> dict[str, object]:
+    return value if isinstance(value, dict) else {key: value}
+
+
+def _rule_fields(
+    rule: RuleVersion, approvals: list[ApprovalRecord], is_mock: bool
+) -> dict[str, Any]:
+    return {
+        "id": rule.id,
+        "project_id": rule.project_id,
+        "slot_key": rule.slot_key,
+        "metric": rule.metric,
+        "comparator": rule.comparator,
+        "threshold": _as_dict(rule.threshold),
+        "period": rule.period,
+        "deductions": [d for d in (rule.deductions or []) if isinstance(d, dict)],
+        "consequence": rule.consequence,
+        "formula_id": rule.formula_id,
+        "status": RuleStatus(rule.status),
+        "author": rule.author,
+        "quote": rule.quote,
+        "approvals": approvals,
+        "is_mock": is_mock,
+    }
+
+
+async def rule_list_items(db: AsyncSession, rules: list[RuleVersion]) -> list[RuleVersionOut]:
+    approvals = await _approvals(db, "rule", [r.id for r in rules])
+    mock = await _mock_rules(db, rules)
+    return [RuleVersionOut(**_rule_fields(r, approvals[r.id], r.id in mock)) for r in rules]
+
+
+async def rule_detail(db: AsyncSession, rule: RuleVersion) -> RuleVersionDetail:
+    approvals = await _approvals(db, "rule", [rule.id])
+    mock = await _mock_rules(db, [rule])
+    evidence = _EVIDENCE.validate_python(await _clause_evidence(db, list(rule.evidence_ids)))
+    interpretations = (
+        [RuleInterpretation.model_validate(i) for i in rule.interpretations]
+        if rule.interpretations
+        else None
+    )
+    return RuleVersionDetail(
+        **_rule_fields(rule, approvals[rule.id], rule.id in mock),
+        input_refs=[str(r) for r in (rule.input_refs or [])],
+        evidence=evidence,
+        interpretations=interpretations,
+        supersedes_id=rule.supersedes_id,
+    )
+
+
+# --- mappings ----------------------------------------------------------------------------------
+
+
+def latest_mappings_query(project_id: UUID) -> Select[CellMapping]:
+    """Newest mapping per metric, the same rule the asset card counts by (project_view)."""
+    newest = (
+        select(CellMapping.id)
+        .where(CellMapping.project_id == project_id)
+        .ext(distinct_on(CellMapping.metric))
+        .order_by(CellMapping.metric, CellMapping.created_at.desc(), CellMapping.id.desc())
+        .subquery()
+    )
+    return select(CellMapping).where(CellMapping.id.in_(select(newest.c.id)))
+
+
+async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[MappingOut]:
+    if not mappings:
+        return []
+    cells = {
+        c.id: (c, mock)
+        for c, mock in (
+            await db.execute(
+                select(ModelCell, DocumentVersion.is_mock)
+                .join(DocumentVersion, DocumentVersion.id == ModelCell.document_version_id)
+                .where(ModelCell.id.in_([m.model_cell_id for m in mappings]))
+            )
+        ).all()
+    }
+    return [
+        MappingOut(
+            id=m.id,
+            project_id=m.project_id,
+            metric=m.metric,
+            sheet=cells[m.model_cell_id][0].sheet,
+            cell=cells[m.model_cell_id][0].cell,
+            status=m.status,
+            definition_note=m.definition_note,
+            is_mock=cells[m.model_cell_id][1],
+        )
+        for m in mappings
+    ]
+
+
+# --- clauses -----------------------------------------------------------------------------------
+
+
+def clauses_query(version_id: UUID, q: str | None, page: int | None) -> Select[Clause]:
+    query = select(Clause).where(Clause.document_version_id == version_id)
+    if q:
+        pattern = f"%{escape_like(q)}%"
+        query = query.where(
+            Clause.clause_no.ilike(pattern, escape="\\")
+            | Clause.text.ilike(pattern, escape="\\")
+            | Clause.heading.ilike(pattern, escape="\\")
+        )
+    if page is not None:
+        # Clauses without page data cannot be placed on a page, so they never match.
+        query = query.where(
+            Clause.page_from.is_not(None),
+            Clause.page_from <= page,
+            func.coalesce(Clause.page_to, Clause.page_from) >= page,
+        )
+    return query
+
+
+def _translation(rows: list[ClauseTranslation]) -> Translation:
+    if not rows:
+        return Translation(status=TranslationStatus.PENDING)
+    # A finished translation wins over a newer failed one from another prompt version.
+    best = sorted(rows, key=lambda t: (t.status == TranslationStatus.DONE.value, t.created_at))[-1]
+    notes = [str(n) for n in (best.check_notes or [])]
+    return Translation(status=TranslationStatus(best.status), text_ko=best.text, check_notes=notes)
+
+
+async def clause_items(
+    db: AsyncSession, version_id: UUID, clauses: list[Clause]
+) -> list[ClauseOut]:
+    if not clauses:
+        return []
+    ids = [c.id for c in clauses]
+    labels: dict[UUID, list[str]] = defaultdict(list)
+    for cid, label in await db.execute(
+        select(ClauseLabel.clause_id, ClauseLabel.label)
+        .where(ClauseLabel.clause_id.in_(ids))
+        .order_by(ClauseLabel.label)
+    ):
+        labels[cid].append(label)
+    refs: dict[UUID, list[ClauseRefOut]] = defaultdict(list)
+    for r in await db.scalars(
+        select(ClauseRef)
+        .where(ClauseRef.from_clause_id.in_(ids))
+        .order_by(ClauseRef.to_clause_no, ClauseRef.id)
+    ):
+        refs[r.from_clause_id].append(
+            ClauseRefOut(
+                to_clause_no=r.to_clause_no,
+                kind=r.kind,
+                broken=r.broken,
+                mismatch=r.mismatch,
+                suggested_target=r.suggested_target,
+                check_note=r.check_note,
+            )
+        )
+    translations: dict[str, list[ClauseTranslation]] = defaultdict(list)
+    for t in await db.scalars(
+        select(ClauseTranslation).where(
+            ClauseTranslation.text_hash.in_({c.text_hash for c in clauses}),
+            ClauseTranslation.target_lang == TRANSLATION_LANG,
+        )
+    ):
+        translations[t.text_hash].append(t)
+    return [
+        ClauseOut(
+            id=c.id,
+            evidence_id=f"clause:{version_id}:{c.clause_no}",
+            clause_no=c.clause_no,
+            heading=c.heading,
+            excerpt=c.text,
+            language=c.language,
+            page_from=c.page_from,
+            page_to=c.page_to,
+            labels=labels[c.id],
+            refs=refs[c.id],
+            needs_source_check=c.needs_source_check,
+            translation=_translation(translations[c.text_hash]),
+        )
+        for c in clauses
+    ]
