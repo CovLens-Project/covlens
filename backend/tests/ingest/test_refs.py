@@ -140,6 +140,18 @@ def test_sub_item_falls_back_to_enclosing_clause() -> None:
     ]
     ref = by_pair(link_references(clauses))[("1", "2.1(b)")]
     assert ref.broken is False and ref.resolved_no == "2.1"
+    assert ref.check_note == "resolved_to_enclosing"
+
+
+def test_missing_sub_item_is_broken_when_document_splits_the_parent() -> None:
+    clauses = [
+        draft("Clause 1", "1", "MOCK. See Clause 10.1(z).", "en"),
+        draft("Clause 10.1", "10.1", "MOCK. Parent.", "en"),
+        draft("Clause 10.1(a)", "10.1(a)", "MOCK. Item a.", "en"),
+    ]
+    ref = by_pair(link_references(clauses))[("1", "10.1(z)")]
+    assert ref.broken is True and ref.resolved_no is None
+    assert ref.check_note is None
 
 
 def test_reference_forms_are_normalized_like_clause_numbers() -> None:

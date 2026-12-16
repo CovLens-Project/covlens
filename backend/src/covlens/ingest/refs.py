@@ -278,16 +278,22 @@ def find_references(clause: ClauseDraft) -> list[RawRef]:
 _TRAILING_SUBITEM = re.compile(r"\([a-z]\)$")
 
 
-def _resolve_target(cited: str, known: set[str]) -> str | None:
+def _resolve_target(cited: str, known: set[str]) -> tuple[str | None, bool]:
     """Exact clause, else the enclosing clause: "10.1(k)" inside a clause "10.1" that was
-    not split further, because sub-items are only headings when the document formats them so."""
+    not split further, because sub-items are only headings when the document formats them so.
+
+    Returns (resolved clause, resolved_to_enclosing). Once the document splits a parent into
+    sub-items, a missing sub-item is a broken reference, not a reason to fall back.
+    """
     candidate = cited
     while True:
         if candidate in known:
-            return candidate
+            return candidate, candidate != cited
         shorter = _TRAILING_SUBITEM.sub("", candidate)
         if shorter == candidate:
-            return None
+            return None, False
+        if shorter in known and any(k.startswith(shorter + "(") for k in known):
+            return None, False
         candidate = shorter
 
 
@@ -301,7 +307,7 @@ def link_references(clauses: Sequence[ClauseDraft]) -> list[ResolvedRef]:
     resolved: list[ResolvedRef] = []
     for clause in clauses:
         for raw in find_references(clause):
-            target = _resolve_target(raw.to_clause_no, known)
+            target, enclosing = _resolve_target(raw.to_clause_no, known)
             resolved.append(
                 ResolvedRef(
                     from_clause_no=clause.clause_no,
@@ -310,6 +316,7 @@ def link_references(clauses: Sequence[ClauseDraft]) -> list[ResolvedRef]:
                     kind="cross_ref",
                     broken=target is None,
                     sentence=raw.sentence,
+                    check_note="resolved_to_enclosing" if enclosing else None,
                 )
             )
 
@@ -387,6 +394,8 @@ def check_reference_consistency(
             f"cites_other_clause_than_peers; content_overlap {own_overlap} vs {overlap}; "
             f"peers_for_suggested {count}"
         )
+        if ref.check_note:
+            note = f"{ref.check_note}; {note}"
         checked.append(
             ref.model_copy(update={"mismatch": True, "suggested_target": alt, "check_note": note})
         )
