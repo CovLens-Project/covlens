@@ -785,5 +785,31 @@
   "actual_nature": {
     "actual": "실적",
     "public_data": "공개 데이터"
+  },
+  "quarterly": {
+    "title": "분기별 점검",
+    "subtitle": "자산 · 기간마다 점검을 접수하고, 접수한 점검을 열어 결과를 봅니다",
+    "new": "신규 점검 접수",
+    "f_asset": "자산",
+    "f_period": "기간",
+    "f_status": "점검 상태",
+    "f_test_year": "테스트일",
+    "f_latest": "최근 점검",
+    "all": "전체",
+    "latest_only": "자산별 최근 점검만",
+    "not_received": "미접수",
+    "due_title": "접수할 점검",
+    "received_title": "접수한 점검",
+    "col_asset": "자산",
+    "col_period": "대상 기간",
+    "col_test_date": "계약 테스트일",
+    "col_status": "점검 상태",
+    "col_latest_run": "최근 실행",
+    "receive": "접수",
+    "open": "열기",
+    "due_empty": "접수할 점검이 없습니다.",
+    "received_empty": "접수한 점검이 없습니다.",
+    "loading": "불러오는 중",
+    "none": "-"
   }
 }

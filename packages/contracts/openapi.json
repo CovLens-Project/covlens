@@ -1493,6 +1493,41 @@
         "title": "DocumentVersionOut",
         "type": "object"
       },
+      "DueCheck": {
+        "additionalProperties": false,
+        "description": "A contract test period of an asset that has no run yet (\"접수할 점검\").",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "test_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Date"
+          }
+        },
+        "required": [
+          "project",
+          "period_label",
+          "period"
+        ],
+        "title": "DueCheck",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -2222,6 +2257,28 @@
           "total"
         ],
         "title": "ListResponse[DocumentOut]",
+        "type": "object"
+      },
+      "ListResponse_DueCheck_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DueCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ListResponse[DueCheck]",
         "type": "object"
       },
       "ListResponse_FindingRow_": {
@@ -4852,6 +4909,91 @@
         "summary": "Login",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/v1/checks/due": {
+      "get": {
+        "operationId": "list_due_checks_v1_checks_due_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse_DueCheck_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Due Checks",
+        "tags": [
+          "dashboard"
         ]
       }
     },

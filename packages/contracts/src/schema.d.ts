@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/checks/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Due Checks */
+        get: operations["list_due_checks_v1_checks_due_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dashboard": {
         parameters: {
             query?: never;
@@ -1050,6 +1067,18 @@ export interface components {
             /** Version Label */
             version_label: string;
         };
+        /**
+         * DueCheck
+         * @description A contract test period of an asset that has no run yet ("접수할 점검").
+         */
+        DueCheck: {
+            period: components["schemas"]["Period"];
+            /** Period Label */
+            period_label: string;
+            project: components["schemas"]["ProjectRef"];
+            /** Test Date */
+            test_date?: string | null;
+        };
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -1303,6 +1332,13 @@ export interface components {
         ListResponse_DocumentOut_: {
             /** Items */
             items: components["schemas"]["DocumentOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[DueCheck] */
+        ListResponse_DueCheck_: {
+            /** Items */
+            items: components["schemas"]["DueCheck"][];
             /** Total */
             total: number;
         };
@@ -2268,6 +2304,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_due_checks_v1_checks_due_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_DueCheck_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
