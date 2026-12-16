@@ -306,7 +306,9 @@
 - **이슈.** `automerge.yml`의 `pull_request_target: labeled` 실행이 모든 PR에서 `startup_failure`로 끝난다(로그 없음). 병합은 `ci` 완료 뒤의 `workflow_run` 경로로만 일어난다. 그래서 CI가 `verified` 라벨보다 먼저 끝난 PR(#34)은 병합되지 않고 멈췄다.
 - **검토.** 지금까지는 PR을 연 직후 라벨을 달아 CI가 늦게 끝났기 때문에 드러나지 않았다. 같은 파일의 `workflow_run` 실행은 정상이라 워크플로 문법 문제는 아닌 것으로 보인다. 저장소·조직 Actions 설정(포크·`pull_request_target` 허용) 쪽일 가능성이 있으나 세션은 설정을 볼 수 없다.
 - **해결·개선.** 임시: 멈춘 PR은 CI를 다시 돌려 `workflow_run` 경로로 병합한다(#34). 근본 원인은 상훈이 Actions 설정을 확인하거나 `.github` 변경(needs-human)으로 고친다.
-- **상태.** 열림
+- **원인 확인.** 실패 메시지: "GitHub restricts `pull_request_target` on public repositories by default". GitHub가 2026-12-02부터 공개 저장소의 `pull_request_target`을 기본 정책으로 막는다. 저장소를 공개로 바꾼 04:44Z 뒤부터 모든 라벨 실행이 실패했다.
+- **판단 근거.** Actions 정책을 풀어 `pull_request_target`을 허용하는 대신, 라벨 경로를 `pull_request: [labeled]`로 바꾼다(PR #43). 라벨 경로는 PR 쪽 워크플로 파일을 쓰게 되지만 병합 판정에 쓰는 `workflow_run` 경로는 main 워크플로를 쓰고, 라벨을 달 수 있는 사람은 이미 쓰기 권한이 있어 새 위험이 거의 없다. 포크 PR에서는 토큰이 읽기 전용이라 병합하지 못하며, 그 경우는 `workflow_run` 경로가 맡는다.
+- **상태.** 해결 대기(PR #43, needs-human, 상훈 병합)
 
 ## I-37. Vercel 배포본(목 모드)에서 로그인 실패
 
@@ -316,3 +318,11 @@
 - **추가 원인(크롬).** 크롬에서는 워커가 정상 등록되지만 목 API 주소가 `http://api.test`라 https 페이지의 요청이 워커에 닿기 전에 Mixed Content로 차단됐다. 목 API·S3 주소를 https로 바꿨다(PR #40).
 - **관련.** `runs.test.tsx`의 "groups nodes into three stages…"가 간헐 실패한다(main f6bd0a0, PR #40 CI). 목 `readRun`이 읽을 때마다 단계를 올려 첫 조회 전 추가 읽기가 있으면 깨지는 것으로 보임. G-05 쪽에 넘김.
 - **상태.** 해결(PR #39·#40 병합, 배포본에서 https 목 API 200 응답 확인)
+
+## I-38. 묶음 2-e(B-09·E-06·G-06) 검토 기록
+
+- **B-09 번역.** 원어 병기 검사(`check_original_term_annotation`)는 03 §4.2보다 엄격하다: 용어집 용어가 원문에 나오면 번역문에 원어 병기가 있어야 통과한다. 도메인 번역(D-22) 의도에 맞춰 그대로 두고, 실제 문서로 오탐이 많으면 완화한다. 번역 행의 `llm_call_id`는 `covlens.llm.call()`이 호출 ID를 돌려주지 않아 비어 있다(호출 기록은 `llm_calls`에 남음). 같은 조항을 두 작업이 동시에 번역하면 유일 제약으로 하나가 실패한다. 지금은 문서 단위 순차 처리라 문제없고, 병렬화할 때 다시 본다.
+- **E-06 평가 데이터셋.** 모든 항목이 `verified: false`다(원문 확인 전). 목표 규모(07)보다 적다: retrieval 23, labels 5, rules 8, xref 5, explain 4, drafts 7, e2e 6. `at.yaml` 지표 목록에 `termination_right_date`, `cod_change_limit`이 빠져 있다. 로더의 지표 검사를 슬롯별 `expected_metric` 기준으로 엄격히 바꾸는 일은 E-05(평가 실행기)에서 한다. 정답 원문 확인은 상훈 몫.
+- **G-06 계약 빈칸.** 화면에 필요하지만 OpenAPI에 없는 것: 적용 제외와 미도래 구분, 판정표 행의 3방향 값, 이전 회차 목록, 판정 유형·상태 값 목록. 목 데이터로 채웠고 백엔드 F 트랙에서 계약을 정할 때 반영한다. 행별 상세 조회는 N+1이라 50건 상한을 뒀다(목록 응답에 필요한 값이 들어오면 없앤다).
+- **간헐 실패.** `runs.test.tsx` "groups nodes into three stages…"가 main과 여러 PR CI에서 간헐 실패했다. 목 `readRun`이 읽을 때마다 단계를 올려 폴링 횟수에 따라 결과가 달라졌다. 테스트에서 첫 단계 응답을 고정해 해결했다(PR #44).
+- **상태.** 기록(빈칸 해소는 E-05·F 트랙)
