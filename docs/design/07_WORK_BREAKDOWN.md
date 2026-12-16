@@ -105,7 +105,7 @@ S 골격 ───┼─ A 백엔드 기반 ─┬─ B 자료 처리 ─┐    
 | D-05 | `compare`: 입력 조회(`get_model_cell`, `query_actuals`), `calc`, `judge`, 판정 행·계산 기록(회차별) | D-04, C-05 | M | `agent/graph/nodes/compare.py` | 골든 테스트가 그래프 경유로도 통과 | `make golden && pytest tests/graph/test_compare.py` |
 | D-06 | `explain`: 요인 분해·잔차, `원인 미확정` 두 조건, 가설 생성·도구 검증·감사 기록, 해석별 미리 계산, 질문 | D-05, E-04 | M | `agent/graph/nodes/explain.py` | 잔차 10% 초과 표지. 셋 밖 도구 거부. 가설 검증 호출이 `audit_events`에 남음 | `pytest tests/graph/test_explain.py` |
 | D-07 | `review_gate`·`human_review`: 검토 필요 네 조건, 결정 요청 생성, 결정별 처리(03 2.3 표), 승인 기록 | D-06 | M | `agent/graph/nodes/review.py` | 다섯 경로, 모의 승인은 `scope=run`, 규칙 반려 시 해당 항목 `판단 불가` | `pytest tests/graph/test_review.py` |
-| D-08 | `draft`·`publish_gate`·`publish`: 문단 생성, 코드 검증 4종, 재생성 1회, 발행·버전·감사 묶음, 자동 발행 | D-07, E-04 | M | `agent/graph/nodes/draft.py`, `publish.py`, `agent/domain/draft_checks.py` | 숫자 불일치·근거 없음·금지 표현·모의 누락을 각각 막음. 재개로 다시 돌아도 발행 1건. "모두 정상" 고정값은 자동 발행 | `pytest tests/graph/test_publish.py` |
+| D-08 | `draft`·`publish_gate`·`publish`: 문단 생성, 코드 검증 3종(D-32로 모의 표기 검사 없음), 재생성 1회, 발행·버전·감사 묶음, 자동 발행 | D-07, E-04 | M | `agent/graph/nodes/draft.py`, `publish.py`, `agent/domain/draft_checks.py` | 숫자 불일치·근거 없음·금지 표현을 각각 막음. 재개로 다시 돌아도 발행 1건. "모두 정상" 고정값은 자동 발행 | `pytest tests/graph/test_publish.py` |
 
 ### F. API
 

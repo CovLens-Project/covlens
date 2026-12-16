@@ -282,3 +282,10 @@
 - **근거.** 03 §2.2·§2.3, D-32(승인 범위 `long_term` 하나, 자동 승인 없음). 규칙 상태에 `rejected`를 넣으려면 DB 제약 변경(마이그레이션)이 필요해 이번에는 요청 상태로 표현했다.
 - **후속.** `RuleStatus.REJECTED`(마이그레이션)와 사유 코드 `RULE_REJECTED`(라벨 포함) 도입. 매핑 승인 뒤 compare 재계산 여부(지금은 `approve` 경로라 재계산 없음).
 - **관련.** 03 §2.2·§2.3, 05 §2.5, 07 D-07·F-04, D-32.
+
+## D-40. 초안 검증 재사용, 초안 재진입과 발행 방어
+
+- **결정.** (1) 초안 검증 실행은 E-04의 `llm/explain.validate_draft`를 재사용하고(`graph/draft_core.issues_of`), `domain/draft_checks.py`에는 저장 모양(문제 코드 6종: `missing_evidence`, `unknown_evidence`, `number_mismatch`, `date_mismatch`, `forbidden_phrase`, `paragraph_empty`)만 둔다. domain이 llm을 import할 수 없기 때문이다. (2) 검사는 근거 없음·숫자 불일치·금지 표현 셋이다. 03 §4.8의 네 번째 검사(모의 표기)는 D-32로 없앴다. (3) 문단은 판정 하나당 생성 한 번, 문제를 피드백으로 한 번만 다시 만들고 남은 문제는 초안에 표시한다(숫자를 고치지 않는다). 허용 숫자·날짜는 그 판정의 계산 결과·기준값·다음 시험일과 실행 기준일·기간이다. (4) 사람이 편집한 초안은 재진입에서 덮지 않는다. 편집 안 된 초안은 근거 지문이 바뀌면 새 버전으로 만든다. (5) `publish_gate`는 재개 때마다 저장된 초안을 다시 검증해 문제가 있으면 다시 멈춘다(자동 발행 경로도 같다). `publish`도 같은 검증으로 막는다. 발행은 `(run_id, report_draft_id)` 기준 1건, 묶음은 S3 `publications/{run_id}/v{version}.json`. (6) Watchlist 제안은 코드 규칙으로 만든다(판정이 주의·위반 의심·판단 불가면 사유 코드와 다음 시험일). 질의서 초안은 explain의 질문을 그대로 담는다.
+- **근거.** 03 §4.8·§2.4, 05 §2.6, 절대 규칙 1(Watchlist 날짜·숫자를 LLM에 맡기지 않음). 04_AGENT_WORKFLOW의 "Watchlist·질의서: Haiku"와 다르다.
+- **남은 것.** 게이트에서 두 번 이상 재개되면 `published_by`가 처음 재개한 검토자로 남을 수 있다(API가 409로 먼저 막으므로 방어 경로에서만). 문제 코드의 한국어 라벨은 F-05에서 `labels.ko.json`에 추가.
+- **관련.** 03 §4.8, 05 §2.6, 07 D-08·F-05, D-32.

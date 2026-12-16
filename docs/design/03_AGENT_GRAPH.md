@@ -213,7 +213,6 @@ def judge(rule: RuleVersion, inputs: ResolvedInputs, policy: AlertPolicy, ctx: R
 - `evidence_ids`가 비었거나 이번 실행에 없는 근거. 근거는 종류(조항, 문서, 모델 칸, 실적 행, 계산 기록)를 가진다(05 1절).
 - 문장 본문에서 코드가 직접 뽑은 숫자·날짜가 `calc_records` 결과나 규칙 기준값과 다름(허용 오차는 표시 자리수).
 - 금지 표현 사전(`위반 확정`, `계약 위반이다` 등)
-- 모의 실행인데 문단·표에 `모의` 표기가 빠짐
 
 한 번 다시 생성하고, 남은 문제는 `publish_gate`의 초안 편집(화면 36)에서 사람이 고친다. `publish`는 검증 통과를 확인하고 `publications(run_id, version)`을 쓴다. 유일 키라서 재개로 다시 돌아도 중복 발행되지 않는다. 발행본 묶음(판정표, 보고서, Watchlist 제안, 질의서 초안, 감사 이력 요약)은 S3에 버전으로 저장한다.
 
