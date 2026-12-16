@@ -4,12 +4,11 @@ from uuid import UUID
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel, Evidence
-from covlens.domain.types import ApprovalScope, MappingStatus, RuleStatus
+from covlens.domain.types import MappingStatus, RuleStatus
 
 
 class ApprovalRecord(ApiModel):
     approved_by: UUID
-    scope: ApprovalScope
     run_id: UUID | None = None
     approved_at: datetime
     revoked_reason: str | None = None

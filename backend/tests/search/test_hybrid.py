@@ -119,12 +119,12 @@ async def test_numbers_match_body(
 
 
 async def test_filter_project(sessions: async_sessionmaker[AsyncSession], corpus: Corpus) -> None:
-    f = ClauseFilter(project_id=corpus.at, include_mock=True)
+    f = ClauseFilter(project_id=corpus.at)
     hits = await search(sessions, "payment tariff", f)
     assert corpus.at_v in versions(hits)
     assert not versions(hits) & set(corpus.vl_versions)
     # the other project's version id is not reachable through this project
-    f2 = ClauseFilter(project_id=corpus.at, document_version_ids=[corpus.v1], include_mock=True)
+    f2 = ClauseFilter(project_id=corpus.at, document_version_ids=[corpus.v1])
     assert await search(sessions, "capacity charge", f2) == []
 
 
@@ -169,16 +169,15 @@ async def test_filter_language_and_role(
     assert versions(lic) == {corpus.es}
 
 
-async def test_mock_versions_are_explicit(
+async def test_mock_versions_are_searched_like_any_other(
     sessions: async_sessionmaker[AsyncSession], corpus: Corpus
 ) -> None:
-    default = await search(sessions, "mock-flagged capacity charge", flt(corpus))
-    assert corpus.mock not in versions(default)
-    assert ClauseFilter(project_id=corpus.vl).include_mock is False
-    with_mock = await search(
-        sessions, "mock-flagged capacity charge", flt(corpus, include_mock=True)
+    # D-32: the source of a version (is_mock) is a record, not a search filter.
+    hits = await search(
+        sessions, "mock-flagged capacity charge", ClauseFilter(project_id=corpus.vl)
     )
-    assert corpus.mock in versions(with_mock)
+    assert corpus.mock in versions(hits)
+    assert "include_mock" not in ClauseFilter.model_fields
 
 
 async def test_filter_rejects_unknown_fields(corpus: Corpus) -> None:
@@ -187,7 +186,7 @@ async def test_filter_rejects_unknown_fields(corpus: Corpus) -> None:
 
 
 async def test_modes(sessions: async_sessionmaker[AsyncSession], corpus: Corpus) -> None:
-    f = flt(corpus, include_mock=True)
+    f = flt(corpus)
     query = "capacity charge availability"
     vec = await search(sessions, query, f, mode="vector")
     kw = await search(sessions, query, f, mode="keyword")

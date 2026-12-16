@@ -84,8 +84,8 @@ def setup_run(
              "VALUES ('u@x.test','h','operator','u') RETURNING id")
     ).scalar_one()  # fmt: skip
     run = session.execute(
-        text("INSERT INTO runs (project_id, run_no, mode, period_start, period_end, tz, "
-             "reference_date, status, missing, requested_by) VALUES (:p,'R1','mock',"
+        text("INSERT INTO runs (project_id, run_no, period_start, period_end, tz, "
+             "reference_date, status, missing, requested_by) VALUES (:p,'R1',"
              "'2026-01-01','2026-03-31','UTC','2026-03-31','queued','{}',:u) RETURNING id"),
         {"p": pid, "u": uid},
     ).scalar_one()  # fmt: skip

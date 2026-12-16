@@ -32,5 +32,5 @@ rules:
     threshold: "0.95"             # inputs.fin_model.value (Assumptions!C8), a mock default
     formula_id: vl.model_deviation
     formula_version: 1
-    status: run_approved          # mock defaults are approved for the run only (rule 3)
+    status: human_revised          # approved by a human reviewer (D-32: no default-value approval)
     mock: true

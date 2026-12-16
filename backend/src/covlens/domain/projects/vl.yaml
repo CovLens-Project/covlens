@@ -42,14 +42,6 @@ cause_dictionary: []            # no documented cause entries yet
 
 market_indicators: [MID, SYSTEM_PRICE]   # 04 §4, 03_DATA_PLAN (Elexon only)
 
-mock_defaults:                  # run-scoped only, never long-term memory (03 §4.5, rule 3)
-  - key: model_availability_assumption
-    slot_key: availability_target
-    mock: true
-    cell: Assumptions!C8        # CASE-2 inputs.fin_model, mock
-    value: "0.95"
-    source: CASE-2 inputs.fin_model
-
 clause_patterns:                # 03 §4.2; B-02 splits clauses with these
   - name: special_condition
     lang: en

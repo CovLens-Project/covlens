@@ -175,9 +175,8 @@ def test_flags_attach_to_normal_and_caution() -> None:
     kw: dict[str, Any] = {
         "rule_status": RuleStatus.PENDING_APPROVAL,
         "period_end": date(2026, 3, 31),
-        "uses_mock": True,
     }
-    expected = sorted([Flag.PENDING_APPROVAL, Flag.PROVISIONAL, Flag.MOCK])
+    expected = sorted([Flag.PENDING_APPROVAL, Flag.PROVISIONAL])
     normal = judge(make(**kw))
     assert normal.verdict == Verdict.NORMAL
     assert normal.flags == expected
@@ -192,9 +191,10 @@ def test_provisional_only_before_period_end() -> None:
     assert Flag.PROVISIONAL in judge(make(period_end=date(2026, 1, 1))).flags
 
 
-def test_flags_on_breach_and_undeterminable() -> None:
-    assert Flag.MOCK in judge(make(compliance="not_met", uses_mock=True)).flags
-    assert Flag.MOCK in judge(make(evidence_ids=[], uses_mock=True)).flags
+def test_no_mock_flag_exists() -> None:
+    # D-32: the source of the input does not change the flags.
+    assert "mock" not in {f.value for f in Flag}
+    assert "uses_mock" not in JudgeInput.model_fields
 
 
 # --- CASE-2 ---
@@ -213,7 +213,6 @@ def case2_input(headroom: int) -> JudgeInput:
         < c["licence_parameters"]["availability_target_mwh"],
         as_of=date.fromisoformat(c["as_of"]),
         period_end=date.fromisoformat(c["relevant_year"]["end"]),
-        uses_mock=True,
     )
 
 
