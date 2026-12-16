@@ -6,9 +6,13 @@ type FindingRow = components["schemas"]["FindingRow"];
 type Evidence = components["schemas"]["FindingDetail"]["evidence"][number];
 
 export const VERDICT_ORDER: readonly Verdict[] = ["normal", "caution", "suspected_breach", "undeterminable"];
-// Flags are marks, not states (02 doc); they are counted apart from the four verdicts.
-export const COUNTED_FLAGS = ["human_check", "pending_approval"] as const satisfies readonly Flag[];
 export const FINDING_TYPES = ["consistency", "compliance", "deviation"] as const;
+// "비교 상태" filter (wireframe v3): contract-model mismatch, material actual deviation, changed since the previous run.
+export const CMP_FILTERS = ["mismatch", "deviation", "changed"] as const;
+
+export function parseCmp(raw: string | null): (typeof CMP_FILTERS)[number] | "" {
+  return CMP_FILTERS.find((v) => v === raw) ?? "";
+}
 
 // Cap on per-row detail requests from the table (see FindingsScreen).
 export const DETAIL_ROW_LIMIT = 50;

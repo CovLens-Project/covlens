@@ -1102,6 +1102,16 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** ExcludedItem */
+        ExcludedItem: {
+            /** Due Date */
+            due_date?: string | null;
+            reason: components["schemas"]["ItemExclusionReason"];
+            /** Rule Titles */
+            rule_titles?: string[];
+            /** Title */
+            title: string;
+        };
         /**
          * ExclusionReason
          * @enum {string}
@@ -1157,6 +1167,8 @@ export interface components {
             overridden_by_review: boolean;
             /** Reason Codes */
             reason_codes: string[];
+            /** Rule Titles */
+            rule_titles?: string[];
             /**
              * Run Id
              * Format: uuid
@@ -1184,6 +1196,8 @@ export interface components {
             input_set_id: string;
             /** Item Key */
             item_key: string;
+            /** Next Test Date */
+            next_test_date?: string | null;
             /**
              * Overridden By Review
              * @default false
@@ -1191,6 +1205,8 @@ export interface components {
             overridden_by_review: boolean;
             /** Reason Codes */
             reason_codes: string[];
+            /** Rule Titles */
+            rule_titles?: string[];
             /**
              * Run Id
              * Format: uuid
@@ -1293,6 +1309,12 @@ export interface components {
             label: string;
             verdict: components["schemas"]["Verdict"];
         };
+        /**
+         * ItemExclusionReason
+         * @description Why a rule produced no verdict in this run (wireframe v3 "적용 제외 · 미도래").
+         * @enum {string}
+         */
+        ItemExclusionReason: "not_yet_due" | "out_of_period";
         /** LatestRunBrief */
         LatestRunBrief: {
             counts?: components["schemas"]["RunCounts"] | null;
@@ -1972,6 +1994,11 @@ export interface components {
              */
             caution: number;
             /**
+             * Excluded
+             * @default 0
+             */
+            excluded: number;
+            /**
              * Human Check
              * @default 0
              */
@@ -1996,6 +2023,11 @@ export interface components {
              * @default 0
              */
             undeterminable: number;
+            /**
+             * Unevaluated
+             * @default 0
+             */
+            unevaluated: number;
         };
         /** RunCreateResponse */
         RunCreateResponse: {
@@ -2013,6 +2045,8 @@ export interface components {
             created_at: string;
             /** Current Node */
             current_node?: string | null;
+            /** Excluded Items */
+            excluded_items?: components["schemas"]["ExcludedItem"][];
             /** Exclusions */
             exclusions: components["schemas"]["RunExclusion"][];
             /**
@@ -2026,17 +2060,22 @@ export interface components {
             inputs: components["schemas"]["RunInput"][];
             /** Missing */
             missing: string[];
+            /** Next Test Date */
+            next_test_date?: string | null;
             /** Parent Run Id */
             parent_run_id?: string | null;
             period: components["schemas"]["Period"];
             /** Period Label */
             period_label?: string | null;
             project: components["schemas"]["ProjectRef"];
+            reason?: components["schemas"]["CheckReason"] | null;
             /**
              * Reference Date
              * Format: date
              */
             reference_date: string;
+            /** Revision */
+            revision?: number | null;
             /** Run No */
             run_no: string;
             status: components["schemas"]["RunStatus"];
@@ -2152,15 +2191,20 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Next Test Date */
+            next_test_date?: string | null;
             period: components["schemas"]["Period"];
             /** Period Label */
             period_label?: string | null;
             project: components["schemas"]["ProjectRef"];
+            reason?: components["schemas"]["CheckReason"] | null;
             /**
              * Reference Date
              * Format: date
              */
             reference_date: string;
+            /** Revision */
+            revision?: number | null;
             /** Run No */
             run_no: string;
             status: components["schemas"]["RunStatus"];

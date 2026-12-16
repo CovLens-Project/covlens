@@ -2,149 +2,102 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import type { components } from "@covlens/contracts";
+import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill } from "../../../../../lib/format";
-import { RunFrame } from "../../RunFrame";
+import { fill, formatDateTime } from "../../../../../lib/format";
+import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
-import { PARALLEL_NODES, runRefetchInterval } from "./format";
+import { STAGES, runRefetchInterval, stageState, stageEndedAt, type StageState } from "./format";
 
 type RunDetail = components["schemas"]["RunDetail"];
-type RunStep = components["schemas"]["RunStep"];
+type FindingRow = components["schemas"]["FindingRow"];
 
 const t = (key: string) => labelFor("run_progress", key);
-const STAGES = [1, 2, 3] as const;
+const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait" };
+const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○" };
 
-function nodeLabel(step: RunStep): string {
-  if (step.label !== "") return step.label;
-  try {
-    return labelFor("run_node", step.node);
-  } catch {
-    return step.node;
-  }
-}
-
-function NodeCard({ step }: { step: RunStep }) {
-  const cls = [styles.node, step.status === "running" ? styles.nodeRunning : "", step.status === "failed" ? styles.nodeFailed : ""].join(" ");
-  const { work, reuse } = step.summary ?? {};
+// Six stage tiles and their log (wireframe v3 SC-08): only stages the run has really reached, no fake percentage.
+function Stages({ run }: { run: RunDetail }) {
+  const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes) }));
   return (
-    <li className={cls} data-node={step.node} data-status={step.status}>
-      <div className={styles.nodeName}>{nodeLabel(step)}</div>
-      <div className={styles.muted}>{labelFor("step_status", step.status)}</div>
-      {work !== undefined && reuse !== undefined ? <div>{fill(t("work_reuse"), { work, reuse })}</div> : null}
-    </li>
-  );
-}
-
-function StageGroup({ stage, steps }: { stage: 1 | 2 | 3; steps: readonly RunStep[] }) {
-  const parallel = steps.filter((s) => PARALLEL_NODES.includes(s.node));
-  const serial = steps.filter((s) => !PARALLEL_NODES.includes(s.node));
-  // The prep branches are shown between intake and resolve_rules, side by side.
-  const before = serial.filter((s) => s.node === "intake");
-  const after = serial.filter((s) => s.node !== "intake");
-  return (
-    <section className={styles.stage} aria-label={t(`stage_${stage}`)} data-stage={stage}>
-      <h3>{t(`stage_${stage}`)}</h3>
-      <ul className={styles.nodes}>
-        {before.map((s) => (
-          <NodeCard key={s.node} step={s} />
+    <section className={styles.panel} aria-label={t("steps_title")}>
+      <div className={styles.panelHead}>
+        <h1>{t("steps_title")}</h1>
+        <Link className={styles.ghost} href={`/projects/${run.project.id}/history`}>
+          {t("go_history")}
+        </Link>
+      </div>
+      <ol className={styles.run6}>
+        {rows.map((s) => (
+          <li key={s.key} data-stage={s.key} data-state={s.state}>
+            {MARK[s.state]} {t(s.key)}
+            <small>{t(STATE_LABEL[s.state])}</small>
+          </li>
         ))}
-      </ul>
-      {parallel.length > 0 ? (
-        <div className={styles.parallel} role="group" aria-label={t("parallel_note")} data-parallel="true">
-          <p className={styles.muted}>{t("parallel_note")}</p>
-          <ul className={styles.nodes}>
-            {parallel.map((s) => (
-              <NodeCard key={s.node} step={s} />
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      <ul className={styles.nodes}>
-        {after.map((s) => (
-          <NodeCard key={s.node} step={s} />
-        ))}
+      </ol>
+      <h2 className={styles.asub}>{t("log_title")}</h2>
+      <ul className={styles.ikman} aria-label={t("log_title")}>
+        {rows.map((s) =>
+          s.state === "done" && s.at ? (
+            <li key={s.key}>{fill(t("log_done"), { stage: t(s.key), at: formatDateTime(s.at) })}</li>
+          ) : s.state === "on" || s.state === "fail" ? (
+            <li key={s.key}>{fill(t("log_state"), { stage: t(s.key), state: t(STATE_LABEL[s.state]) })}</li>
+          ) : null,
+        )}
       </ul>
     </section>
   );
 }
 
-// Routes owned by later tasks stay as disabled links (G-06 and on), as the work order says.
-function Disabled({ children }: { children: ReactNode }) {
+// What the agent did, built from the run and its findings; nothing here is made up on the screen.
+function Activity({ run, findings }: { run: RunDetail; findings: readonly FindingRow[] }) {
+  const done = (node: string) => run.steps.some((s) => s.node === node && s.status === "done");
+  const skipped = (node: string) => run.steps.some((s) => s.node === node && s.status === "skipped");
+  const c = run.counts;
+  const flagged = c.caution + c.suspected_breach + c.undeterminable;
+  const head = [fill(t("act_intake"), { run_no: run.run_no }), run.period_label, run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
   return (
-    <span className={styles.linkOff} aria-disabled="true" title={t("soon")}>
-      {children} ({t("soon")})
-    </span>
+    <section className={styles.panel} aria-label={t("activity_title")}>
+      <h2 className={styles.panelTitle}>{t("activity_title")}</h2>
+      <ul className={styles.ikman}>
+        <li>{head}</li>
+        {done("intake") ? <li>{fill(t("act_inputs"), { count: run.inputs.length })}</li> : null}
+        {done("resolve_rules") ? <li>{t("act_rules")}</li> : null}
+        {done("compare")
+          ? findings.map((f) => (
+              <li key={f.id} data-finding={f.item_key}>
+                {f.title} → <Badge verdict={f.verdict} />
+                <FlagBadges flags={f.flags} />
+              </li>
+            ))
+          : null}
+        {done("compare") ? <li>{fill(t("act_flagged"), { count: flagged })}</li> : null}
+        {done("explain") && flagged > 0 ? <li>{t("act_cause")}</li> : null}
+        {skipped("explain") || (done("compare") && flagged === 0 && !done("explain")) ? <li>{t("act_no_cause")}</li> : null}
+        {done("draft") ? <li>{t("act_draft")}</li> : null}
+      </ul>
+    </section>
   );
 }
 
-function NextAction({ run }: { run: RunDetail }) {
-  switch (run.status) {
-    case "waiting_review":
-      return (
-        <Link className={styles.link} href={`/runs/${run.id}/review`}>
-          {t("next_review")}
-        </Link>
-      );
-    case "waiting_publish":
-      return <Disabled>{t("next_publish")}</Disabled>;
-    case "waiting_supplement":
-      return (
-        <Link className={styles.link} href={`/projects/${run.project.id}/documents`}>
-          {t("next_supplement")}
-        </Link>
-      );
-    default:
-      return null;
-  }
+function Next({ run }: { run: RunDetail }) {
+  if (run.status === "queued" || run.status === "running" || run.status === "failed") return null;
+  if (run.status === "waiting_supplement")
+    return <StepNext note={t("supplement_note")} href={`/projects/${run.project.id}/documents`} action={t("next_supplement")} />;
+  return <StepNext note={t("done_note")} href={`/runs/${run.id}/findings`} action={t("go_findings")} />;
 }
 
 function Body({ run }: { run: RunDetail }) {
-  const stopped = run.status.startsWith("waiting_");
+  const compared = run.steps.some((s) => s.node === "compare" && s.status === "done");
+  const findings = useQuery({
+    queryKey: ["findings", run.id, "", "", ""],
+    enabled: compared,
+    queryFn: () => api.get("/v1/runs/{rid}/findings", { params: { rid: run.id } }),
+  });
   return (
     <RunFrame run={run} current="progress">
-      {run.exclusions.length > 0 ? (
-        <section className={styles.panel}>
-            <h2>{t("exclusions_title")}</h2>
-            <ul className={styles.list}>
-              {run.exclusions.map((x) => (
-                <li key={`${x.title}-${x.version_label ?? ""}-${x.reason}`}>
-                  {x.title} {x.version_label ?? ""} · {labelFor("exclusion_reason", x.reason)}
-                </li>
-              ))}
-            </ul>
-        </section>
-      ) : null}
-      <section className={styles.panel}>
-        <div className={styles.head}>
-          <h1 className={styles.panelTitle}>{t("steps_title")}</h1>
-          <span className={styles.muted}>
-            {t("run_id")} {run.id}
-          </span>
-        </div>
-        {STAGES.map((stage) => (
-          <StageGroup key={stage} stage={stage} steps={run.steps.filter((s) => s.stage === stage)} />
-        ))}
-      </section>
-      {stopped ? (
-        <section className={styles.panel} aria-label={t("stopped_title")}>
-          <h2>{t("stopped_title")}</h2>
-          <p>
-            {labelFor("run_status", run.status)}
-            {run.current_node ? ` · ${run.current_node}` : ""}
-          </p>
-          <p>
-            {t("next_action")}: <NextAction run={run} />
-          </p>
-          <p>
-            <Link className={styles.link} href={`/runs/${run.id}/findings`}>
-              {t("findings_link")}
-            </Link>
-          </p>
-        </section>
-      ) : null}
       {run.status === "failed" ? (
         <section className={styles.bad} role="alert" aria-label={t("failed_title")}>
           <h2>{t("failed_title")}</h2>
@@ -159,6 +112,20 @@ function Body({ run }: { run: RunDetail }) {
           )}
         </section>
       ) : null}
+      <Stages run={run} />
+      <Activity run={run} findings={findings.data?.items ?? []} />
+      {run.exclusions.length > 0 ? (
+        <section className={styles.panel} aria-label={t("exclusions_title")}>
+          <h2 className={styles.panelTitle}>{t("exclusions_title")}</h2>
+          <ul className={styles.ikman}>
+            {run.exclusions.map((x) => (
+              <li key={`${x.title}-${x.version_label ?? ""}-${x.reason}`}>
+                {x.title} {x.version_label ?? ""} · {labelFor("exclusion_reason", x.reason)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {run.warnings.length > 0 && run.status !== "failed" ? (
         <section className={styles.notice}>
           <h2>{t("warnings_title")}</h2>
@@ -169,6 +136,7 @@ function Body({ run }: { run: RunDetail }) {
           </ul>
         </section>
       ) : null}
+      <Next run={run} />
     </RunFrame>
   );
 }

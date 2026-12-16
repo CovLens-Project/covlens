@@ -102,7 +102,8 @@ function stepsAt(reads: number): { steps: RunStep[]; status: RunStatus; current:
     } else if (phase?.done.includes(n.node)) status = "done";
     else if (phase?.running.includes(n.node)) status = "running";
     const summary: Record<string, number> = n.node === "index_clauses" && status === "done" ? { work: 3, reuse: 8, clauses: 214 } : n.node === "map_model" && status === "done" ? { work: 1, reuse: 4 } : {};
-    return { node: n.node, label: n.label, stage: n.stage, status, summary };
+    const ended_at = status === "done" ? `2030-07-01T00:${String(NODES.indexOf(n) + 10).padStart(2, "0")}:00Z` : null;
+    return { node: n.node, label: n.label, stage: n.stage, status, summary, ended_at };
   });
   if (finished) return { steps, status: "waiting_review", current: "review_gate" };
   return { steps, status: "running", current: phase?.running[0] ?? null };
@@ -127,7 +128,7 @@ export function createRun(req: RunRequest): { run: RunDetail; existing: boolean 
     reference_date: req.reference_date,
     status: "queued",
     current_node: null,
-    counts: { caution: 0, human_check: 0, normal: 0, pending_approval: 0, suspected_breach: 0, undeterminable: 0 },
+    counts: { caution: 0, human_check: 0, normal: 0, pending_approval: 0, suspected_breach: 0, undeterminable: 0, excluded: 0, unevaluated: 0 },
     created_at: now,
     updated_at: now,
     parent_run_id: null,

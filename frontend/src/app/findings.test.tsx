@@ -43,18 +43,17 @@ async function rowFor(title: string) {
 }
 
 describe("findings table", () => {
-  it("shows verdict counts and flag counts apart", async () => {
+  it("shows verdict counts with the excluded and unevaluated counts", async () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     const verdicts = await screen.findByRole("group", { name: L.findings.summary_label });
     for (const v of ["normal", "caution", "suspected_breach", "undeterminable"] as const) {
       expect(within(verdicts).getByText(L.verdict[v])).toBeTruthy();
     }
     expect(verdicts.querySelector('[data-verdict-count="suspected_breach"]')?.textContent).toContain("1");
-    const flags = screen.getByRole("group", { name: L.findings.flags_summary_label });
-    expect(flags.querySelector('[data-flag-count="human_check"]')?.textContent).toContain("1");
-    expect(flags.querySelector('[data-flag-count="pending_approval"]')?.textContent).toContain("2");
-    // Flags are not verdict tiles.
-    expect(verdicts.querySelector("[data-flag-count]")).toBeNull();
+    expect(verdicts.querySelector('[data-count="excluded"]')?.textContent).toContain("2");
+    expect(verdicts.querySelector('[data-count="unevaluated"]')?.textContent).toContain("1");
+    // Flags stay on the rows; they are not count tiles.
+    expect(verdicts.querySelector("[data-flag]")).toBeNull();
   });
 
   it("shows the three directions of a row from server values", async () => {
@@ -87,11 +86,13 @@ describe("findings table", () => {
   it("filters on the server and keeps the filter in the URL", async () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     await screen.findByText("가용률");
-    fireEvent.change(screen.getByLabelText(L.findings.filter_state), { target: { value: "suspected_breach" } });
+    const breach = screen.getByRole("button", { name: new RegExp(L.verdict.suspected_breach) });
+    fireEvent.click(breach);
     await waitFor(() => expect(screen.queryByText("가용률")).toBeNull());
     expect(await screen.findByText("상업운전개시일")).toBeTruthy();
     expect(currentQuery()).toContain("state=suspected_breach");
-    fireEvent.change(screen.getByLabelText(L.findings.filter_state), { target: { value: "" } });
+    expect(breach.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(breach);
     fireEvent.change(screen.getByLabelText(L.findings.filter_type), { target: { value: "deviation" } });
     await screen.findByText("원인 분석: 원인 미확정");
     expect(screen.queryByText("상업운전개시일")).toBeNull();
@@ -103,7 +104,7 @@ describe("findings table", () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     await screen.findByText("원인 분석: 원인 미확정");
     expect(screen.queryByText("가용률")).toBeNull();
-    expect((screen.getByLabelText(L.findings.filter_state) as HTMLSelectElement).value).toBe("caution");
+    expect(screen.getByRole("button", { name: new RegExp(L.verdict.caution) }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("switches to the previous round and shows the before and after change", async () => {
@@ -123,7 +124,8 @@ describe("findings table", () => {
     render(wrap(<FindingsScreen rid={RID_R1} />));
     await screen.findByText("가용률");
     expect(screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"))).toHaveLength(2);
-    expect(screen.queryByRole("link", { name: /VL-001-R1/ })).toBeNull();
+    // The step bar names the run itself; only the previous-round switch must be absent.
+    expect(screen.queryByRole("link", { name: new RegExp(L.findings.view_prev.split(" · ")[0] ?? "") })).toBeNull();
   });
 });
 
@@ -246,7 +248,7 @@ describe("finding detail", () => {
 describe("progress link", () => {
   it("links the stopped run to its findings table", async () => {
     render(wrap(<ProgressScreen rid={RID_R2} />));
-    const link = await screen.findByRole("link", { name: L.run_progress.findings_link });
+    const link = await screen.findByRole("link", { name: L.run_progress.go_findings });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/findings`);
   });
 });

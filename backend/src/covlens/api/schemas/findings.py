@@ -17,6 +17,9 @@ class FindingRow(ApiModel):
     reason_codes: list[str]
     flags: list[Flag]
     overridden_by_review: bool = False
+    # Names of the rules behind this item, shown under its title in the table.
+    rule_titles: list[str] = Field(default_factory=list)
+    next_test_date: str | None = None
 
 
 class Consistency(ApiModel):
@@ -81,4 +84,3 @@ class FindingDetail(FindingRow):
     explanation: Explanation | None = None
     interpretation_results: list[InterpretationResult] = Field(default_factory=list)
     alert_policy_version: str | None = None
-    next_test_date: str | None = None

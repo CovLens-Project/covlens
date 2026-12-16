@@ -2,6 +2,7 @@ import type { components } from "@covlens/contracts";
 import { POLL_INTERVAL_MS } from "../../../../../lib/polling";
 
 type RunStatus = components["schemas"]["RunStatus"];
+type RunStep = components["schemas"]["RunStep"];
 
 // Only these states can still change by themselves; waiting_* needs a person and the rest are final (05 §2.4).
 const ACTIVE: readonly RunStatus[] = ["queued", "running"];
@@ -10,5 +11,30 @@ export function runRefetchInterval(status: RunStatus | undefined): number | fals
   return status === undefined || ACTIVE.includes(status) ? POLL_INTERVAL_MS : false;
 }
 
-// 03 §2: the three prep branches run at the same time and join at resolve_rules.
-export const PARALLEL_NODES: readonly string[] = ["index_clauses", "map_model", "prep_actuals"];
+// The graph's nodes (03 §2) folded into the six stages the wireframe shows; the three prep branches are one stage.
+export const STAGES = [
+  { key: "st_intake", nodes: ["intake"] },
+  { key: "st_prep", nodes: ["index_clauses", "map_model", "prep_actuals"] },
+  { key: "st_rules", nodes: ["resolve_rules"] },
+  { key: "st_compare", nodes: ["compare"] },
+  { key: "st_explain", nodes: ["explain"] },
+  { key: "st_publish", nodes: ["review_gate", "human_review", "draft", "publish_gate", "publish"] },
+] as const satisfies readonly { key: string; nodes: readonly string[] }[];
+
+export type StageState = "done" | "on" | "fail" | "skip" | "wait";
+
+export function stageState(steps: readonly RunStep[], nodes: readonly string[]): StageState {
+  const own = steps.filter((s) => nodes.includes(s.node));
+  if (own.length === 0) return "wait";
+  if (own.some((s) => s.status === "failed")) return "fail";
+  if (own.every((s) => s.status === "skipped")) return "skip";
+  if (own.every((s) => s.status === "done" || s.status === "skipped")) return "done";
+  if (own.some((s) => s.status !== "pending")) return "on";
+  return "wait";
+}
+
+// A stage ends when its last node ends.
+export function stageEndedAt(steps: readonly RunStep[], nodes: readonly string[]): string | null {
+  const ends = steps.filter((s) => nodes.includes(s.node) && s.ended_at).map((s) => s.ended_at as string);
+  return ends.length === 0 ? null : ends.sort().at(-1) ?? null;
+}

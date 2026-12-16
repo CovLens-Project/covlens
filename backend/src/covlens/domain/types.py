@@ -189,6 +189,13 @@ class CheckReason(StrEnum):
     CORRECTION = "correction"
 
 
+class ItemExclusionReason(StrEnum):
+    """Why a rule produced no verdict in this run (wireframe v3 "적용 제외 · 미도래")."""
+
+    NOT_YET_DUE = "not_yet_due"
+    OUT_OF_PERIOD = "out_of_period"
+
+
 class TodoKind(StrEnum):
     DECISION = "decision"
     PREP = "prep"

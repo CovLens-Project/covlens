@@ -60,6 +60,13 @@ const availabilityCalc = {
 
 type Tagged = { type: "consistency" | "compliance" | "deviation"; detail: FindingDetail };
 
+const RULE_TITLES: Record<string, string[]> = {
+  availability: ["가용률 목표 조항", "최소 가용률 조항"],
+  excused_outage: ["제외 정전 조항"],
+  commercial_operation_date: ["상업운전 개시 조항"],
+  cause_analysis: ["실적 괴리 기준"],
+};
+
 function detail(n: number, iset: string, rid: string, over: Partial<FindingDetail> & Pick<FindingDetail, "item_key" | "title" | "verdict">): FindingDetail {
   return {
     id: fid(n),
@@ -71,6 +78,7 @@ function detail(n: number, iset: string, rid: string, over: Partial<FindingDetai
     overridden_by_review: false,
     evidence: [],
     interpretation_results: [],
+    rule_titles: RULE_TITLES[over.item_key] ?? [],
     ...over,
   };
 }
@@ -194,6 +202,8 @@ const toRow = (d: FindingDetail): FindingRow => ({
   reason_codes: d.reason_codes,
   flags: d.flags,
   overridden_by_review: d.overridden_by_review,
+  rule_titles: d.rule_titles ?? [],
+  next_test_date: d.next_test_date ?? null,
 });
 
 // A run's own set: seeded R1 shows the first round, every other run shows the supplemented round.
@@ -218,7 +228,7 @@ const VERDICTS: readonly Verdict[] = ["normal", "caution", "suspected_breach", "
 
 export function countsOf(iset: string): RunDetail["counts"] {
   const rows = SETS[iset as keyof typeof SETS] ?? [];
-  const counts = { normal: 0, caution: 0, suspected_breach: 0, undeterminable: 0, human_check: 0, pending_approval: 0 };
+  const counts = { normal: 0, caution: 0, suspected_breach: 0, undeterminable: 0, human_check: 0, pending_approval: 0, excluded: iset === ISET_R2 ? 2 : 0, unevaluated: iset === ISET_R2 ? 1 : 0 };
   for (const { detail: d } of rows) {
     counts[d.verdict] += 1;
     if (d.flags.includes("human_check")) counts.human_check += 1;
@@ -243,9 +253,16 @@ export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<strin
     exclusions: [],
     missing: [],
     warnings: [],
+    period_label: "2030/31 1분기",
+    reason: "quarter_close" as const,
+    next_test_date: "2030-06-30",
   };
-  const first: RunDetail = { ...common, id: RID_R1, run_no: "VL-001-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1 };
-  const second: RunDetail = { ...common, id: RID_R2, run_no: "VL-001-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2 };
+  const first: RunDetail = { ...common, id: RID_R1, run_no: "VL-001-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1, revision: 1 };
+  const second: RunDetail = { ...common, id: RID_R2, run_no: "VL-001-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2, revision: 2,
+    excluded_items: [
+      { title: "상·하한 정산", rule_titles: ["가용률 배율 조항", "정산 시점 조항"], reason: "not_yet_due", due_date: "2033-03-31" },
+      { title: "규제 시작일", rule_titles: ["규제 시작일 연기 결정"], reason: "out_of_period", due_date: "2028-01-01" },
+    ] };
   return new Map([
     [RID_R1, first],
     [RID_R2, second],

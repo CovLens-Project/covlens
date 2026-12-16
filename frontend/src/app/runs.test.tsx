@@ -154,34 +154,42 @@ describe("run progress", () => {
     return ((await res.json()) as { run: { id: string } }).run.id;
   }
 
-  it("groups nodes into three stages and shows the prep branches side by side", async () => {
+  it("folds the nodes into the six stage tiles and logs only the stages it reached", async () => {
     const rid = await createdRun();
     // Pin the first phase: the mock advances on every read and polling runs every 20 ms here,
     // so under a loaded test run a second poll could land before these assertions.
     const firstPhase = readRun(rid);
     server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json(firstPhase)));
     render(wrap(<ProgressScreen rid={rid} />));
-    for (const k of ["stage_1", "stage_2", "stage_3"] as const) await screen.findByRole("region", { name: L.run_progress[k] });
-    const group = screen.getByRole("group", { name: L.run_progress.parallel_note });
-    const nodes = Array.from(group.querySelectorAll("[data-node]")).map((n) => n.getAttribute("data-node"));
-    expect(nodes).toEqual(["index_clauses", "map_model", "prep_actuals"]);
-    // The first poll has all three branches running at once.
-    expect(Array.from(group.querySelectorAll("[data-status]")).every((n) => n.getAttribute("data-status") === "running")).toBe(true);
-    expect(screen.getByText(L.run_node.compare)).toBeTruthy();
+    const panel = await screen.findByRole("region", { name: L.run_progress.steps_title });
+    const tiles = Array.from(panel.querySelectorAll("[data-stage]")).map((n) => [n.getAttribute("data-stage"), n.getAttribute("data-state")]);
+    // Intake done, the three prep branches running together count as one stage in progress.
+    expect(tiles).toEqual([
+      ["st_intake", "done"],
+      ["st_prep", "on"],
+      ["st_rules", "wait"],
+      ["st_compare", "wait"],
+      ["st_explain", "wait"],
+      ["st_publish", "wait"],
+    ]);
+    const log = within(panel).getByRole("list", { name: L.run_progress.log_title });
+    expect(within(log).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(log).getByText(`${L.run_progress.st_prep} · ${L.run_progress.s_on}`)).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
-  it("polls until waiting_review, shows work/reuse and the next-action, then stops polling", async () => {
+  it("polls until waiting_review, lists what it did with verdicts, then stops polling", async () => {
     const rid = await createdRun();
     let calls = 0;
     server.events.on("request:start", ({ request }) => {
       if (request.method === "GET" && request.url.endsWith(`/v1/runs/${rid}`)) calls += 1;
     });
     render(wrap(<ProgressScreen rid={rid} />));
-    const stopped = await screen.findByRole("region", { name: L.run_progress.stopped_title }, { timeout: 3000 });
-    expect(within(stopped).getByText(new RegExp(L.run_progress.next_review))).toBeTruthy();
-    expect(screen.getByText("새로 3 · 재사용 8")).toBeTruthy();
-    expect(screen.getByText(new RegExp(rid))).toBeTruthy();
+    const next = await screen.findByRole("link", { name: L.run_progress.go_findings }, { timeout: 3000 });
+    expect(next.getAttribute("href")).toBe(`/runs/${rid}/findings`);
+    const activity = screen.getByRole("region", { name: L.run_progress.activity_title });
+    await waitFor(() => expect(activity.querySelectorAll("[data-finding]").length).toBeGreaterThan(0));
+    expect(activity.querySelector("[data-finding] [data-verdict]")).not.toBeNull();
     const seen = calls;
     await new Promise((r) => setTimeout(r, 150));
     expect(calls).toBe(seen);
