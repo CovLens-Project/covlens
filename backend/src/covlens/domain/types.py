@@ -209,6 +209,15 @@ class TodoTask(StrEnum):
     RULE_APPROVAL = "rule_approval"
 
 
+class HistoryKind(StrEnum):
+    """Audit feed groups on the 분석 이력 screen (wireframe v3 KIND)."""
+
+    DECISION = "decision"
+    RULE = "rule"
+    RUN = "run"
+    DATA = "data"
+
+
 class FollowUpStatus(StrEnum):
     """A follow-up action set at publish time (04 §2.6 follow_ups)."""
 

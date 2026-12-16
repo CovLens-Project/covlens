@@ -15,6 +15,7 @@ LABELS = json.loads(
 # UI-only sections: not backed by an enum, so they are excluded from the sync checks.
 NON_ENUM_SECTIONS = {
     "nav",
+    "history",
     "inbox",
     "report_list",
     "quarterly",
@@ -73,6 +74,7 @@ API_ENUMS: dict[str, type[StrEnum]] = {
     "item_exclusion_reason": types.ItemExclusionReason,
     "follow_up_status": types.FollowUpStatus,
     "follow_up_source": types.FollowUpSource,
+    "history_kind": types.HistoryKind,
 }
 
 

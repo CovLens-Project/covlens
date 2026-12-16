@@ -2440,14 +2440,24 @@
             "title": "Actor",
             "type": "string"
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Name"
+          },
           "at": {
             "format": "date-time",
             "title": "At",
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/HistoryKind"
           },
           "project_id": {
             "anyOf": [
@@ -2460,6 +2470,17 @@
               }
             ],
             "title": "Project Id"
+          },
+          "rule_version_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Version Label"
           },
           "run_id": {
             "anyOf": [
@@ -2497,6 +2518,17 @@
         ],
         "title": "HistoryItem",
         "type": "object"
+      },
+      "HistoryKind": {
+        "description": "Audit feed groups on the 분석 이력 screen (wireframe v3 KIND).",
+        "enum": [
+          "decision",
+          "rule",
+          "run",
+          "data"
+        ],
+        "title": "HistoryKind",
+        "type": "string"
       },
       "Hypothesis": {
         "additionalProperties": false,
@@ -5060,6 +5092,17 @@
             ],
             "title": "Period Label"
           },
+          "previous_run_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run No"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
           },
@@ -5088,6 +5131,17 @@
               }
             ],
             "title": "Revision"
+          },
+          "rules_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Label"
           },
           "run_no": {
             "title": "Run No",
@@ -5424,6 +5478,17 @@
             ],
             "title": "Period Label"
           },
+          "previous_run_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run No"
+          },
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
           },
@@ -5452,6 +5517,17 @@
               }
             ],
             "title": "Revision"
+          },
+          "rules_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Label"
           },
           "run_no": {
             "title": "Run No",

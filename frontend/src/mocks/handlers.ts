@@ -1,6 +1,7 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { dashboard } from "./dashboard";
+import { historyFor } from "./history";
 import { addPublishedFollowUps, followUpOf, listFollowUps, patchFollowUp, resetFollowUps } from "./follow-ups";
 import { actualsFor, dueChecksFor, runsFor } from "./assets";
 import { addPublication, publicationOf, reportsFor, resetReports } from "./reports";
@@ -123,6 +124,10 @@ export const handlers = [
     if (body.status === "done" && !body.note?.trim()) return invalid("closing a follow-up needs a note");
     const f = patchFollowUp(String(params.fuid), body, reviewer.display_name);
     return f ? HttpResponse.json(f) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/history`, ({ request }) => {
+    const items = historyFor(new URL(request.url).searchParams.get("project_id"));
+    return HttpResponse.json({ items, total: items.length });
   }),
   http.get(`${MOCK_API_BASE}/v1/dashboard`, ({ request }) => HttpResponse.json(dashboard(new URL(request.url).searchParams.get("period")))),
   http.get(`${MOCK_API_BASE}/v1/projects`, () => {

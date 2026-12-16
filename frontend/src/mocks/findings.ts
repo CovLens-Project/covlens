@@ -256,9 +256,10 @@ export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<strin
     period_label: "2030/31 1분기",
     reason: "quarter_close" as const,
     next_test_date: "2030-06-30",
+    rules_label: "규칙 v1 (승인 6개)",
   };
   const first: RunDetail = { ...common, id: RID_R1, run_no: "VL-001-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1, revision: 1 };
-  const second: RunDetail = { ...common, id: RID_R2, run_no: "VL-001-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2, revision: 2,
+  const second: RunDetail = { ...common, id: RID_R2, run_no: "VL-001-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, previous_run_no: "VL-001-R1", input_set_id: ISET_R2, revision: 2,
     excluded_items: [
       { title: "상·하한 정산", rule_titles: ["가용률 배율 조항", "정산 시점 조항"], reason: "not_yet_due", due_date: "2033-03-31" },
       { title: "규제 시작일", rule_titles: ["규제 시작일 연기 결정"], reason: "out_of_period", due_date: "2028-01-01" },
