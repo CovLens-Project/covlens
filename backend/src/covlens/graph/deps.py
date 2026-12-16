@@ -6,6 +6,7 @@ nodes with nothing to do (no inputs of their role) still run.
 """
 
 import datetime as dt
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -18,9 +19,9 @@ from covlens.ingest.pipeline import PipelineDeps
 SESSION_FACTORY_KEY = "session_factory"
 DEPS_KEY = "node_deps"
 
-# (indicator, period start, period end) -> anything JSON-like that summarizes the snapshot.
-# B-08 provides the Elexon adapter; until then the worker passes None (I-27).
-MarketFetcher = Callable[[str, dt.datetime, dt.datetime], Awaitable[Any]]
+# (run_id, indicator, first day, last day) -> anything that identifies the snapshot. Both days
+# are included, UTC (B-08). None in `NodeDeps` means no price source is configured.
+MarketFetcher = Callable[[uuid.UUID, str, dt.date, dt.date], Awaitable[Any]]
 
 
 @dataclass

@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     embedder: Literal["fake", "bge-m3"] = "fake"
     bge_m3_path: str | None = None
     worker_concurrency: int = 2
+    market_fetch_enabled: bool = True
+    elexon_base_url: str = "https://data.elexon.co.uk/bmrs/api/v1"
+    elexon_timeout_seconds: float = 30.0
+    elexon_retry_backoff_seconds: float = 0.5
     worker_poll_interval_seconds: float = 1.0
     worker_stale_lock_seconds: int = 900
     worker_reclaim_interval_seconds: float = 60.0

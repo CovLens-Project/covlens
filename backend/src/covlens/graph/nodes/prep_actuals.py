@@ -20,17 +20,21 @@ PREP_KEY = "actuals"
 
 
 async def _market(
-    tally: PrepTally, deps: NodeDeps, indicators: list[str], period: dict[str, Any]
+    tally: PrepTally,
+    deps: NodeDeps,
+    run_id: uuid.UUID,
+    indicators: list[str],
+    period: dict[str, Any],
 ) -> None:
     """Reference prices only: never a verdict input, so any problem is a warning (SR-16)."""
     if deps.market_fetcher is None:
         tally.warn("market_unavailable", "no market price source is configured")
         return
-    start = dt.datetime.combine(dt.date.fromisoformat(period["start"]), dt.time(), dt.UTC)
-    end = dt.datetime.combine(dt.date.fromisoformat(period["end"]), dt.time(), dt.UTC)
+    # Both period days are included; the adapter owns the window arithmetic (B-08).
+    start, end = dt.date.fromisoformat(period["start"]), dt.date.fromisoformat(period["end"])
     for indicator in indicators:
         try:
-            await deps.market_fetcher(indicator, start, end)
+            await deps.market_fetcher(run_id, indicator, start, end)
         except Exception as exc:
             logger.warning(
                 "market fetch failed", extra={"indicator": indicator, "error": type(exc).__name__}
@@ -73,5 +77,5 @@ async def run(state: RunState) -> dict[str, Any]:
 
     indicators = load_project(config_key).market_indicators
     if indicators:
-        await _market(tally, deps, list(indicators), state["period"])
+        await _market(tally, deps, run_id, list(indicators), state["period"])
     return tally.update(PREP_KEY)
