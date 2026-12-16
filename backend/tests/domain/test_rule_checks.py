@@ -56,6 +56,21 @@ def test_threshold_number_must_be_in_the_quote() -> None:
     assert codes(Draft(threshold=Th(value="85"))) == ["threshold_not_in_quote"]
 
 
+@pytest.mark.parametrize(
+    ("value", "clause"),
+    [
+        ("5", "MOCK. Availability of 95% in each Relevant Year."),
+        ("0.5", "MOCK. A fee of 10.5% applies."),
+        ("12", "MOCK. Notice within 112 days."),
+    ],
+)
+def test_threshold_number_matches_whole_numbers_only(value: str, clause: str) -> None:
+    # A wrong threshold must not pass because its digits sit inside another number.
+    quote = clause.removeprefix("MOCK. ")
+    draft = Draft(threshold=Th(value=value), quote=quote)
+    assert codes(draft, {"clause:v1:7.1": clause}) == ["threshold_not_in_quote"]
+
+
 def test_threshold_with_unit_text_is_checked_by_its_number() -> None:
     assert codes(Draft(threshold=Th(value="80%"))) == []
 

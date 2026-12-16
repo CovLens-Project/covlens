@@ -72,11 +72,10 @@ def _numbers(value: str) -> list[str]:
 def _value_in_quote(value: str, quote: str) -> bool:
     if not normalize_space(value):
         return False
-    if normalize_space(value).casefold() in quote.casefold():
-        return True
     wanted = _numbers(value)
     if not wanted:  # a spelled-out value ("twelve") must appear as written
-        return False
+        return normalize_space(value).casefold() in normalize_space(quote).casefold()
+    # Numbers compare as whole tokens: "5" must not pass because the quote says "95%".
     present = set(_numbers(quote))
     return all(n in present for n in wanted)
 
