@@ -167,7 +167,8 @@ export interface paths {
         /** List Projects */
         get: operations["list_projects_v1_projects_get"];
         put?: never;
-        post?: never;
+        /** Create Project */
+        post: operations["create_project_v1_projects_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -188,7 +189,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Project */
+        patch: operations["update_project_v1_projects__pid__patch"];
         trace?: never;
     };
     "/v1/projects/{pid}/actuals": {
@@ -685,6 +687,12 @@ export interface components {
             /** Result */
             result: number;
         };
+        /**
+         * CheckCycle
+         * @description How often an asset is checked; annual follows the contract year.
+         * @enum {string}
+         */
+        CheckCycle: "quarterly" | "semiannual" | "annual";
         /**
          * CheckReason
          * @enum {string}
@@ -1471,6 +1479,34 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * ProjectCreate
+         * @description New asset from the "신규 투자 자산 등록" form.
+         */
+        ProjectCreate: {
+            /**
+             * Auto Publish
+             * @default false
+             */
+            auto_publish: boolean;
+            /** @default quarterly */
+            check_cycle: components["schemas"]["CheckCycle"];
+            /** Code */
+            code: string;
+            /** Description */
+            description?: string | null;
+            /** Language */
+            language: string;
+            /** Name */
+            name: string;
+            /** Owner */
+            owner: string;
+            profile: components["schemas"]["AssetProfile"];
+            /** Reviewer */
+            reviewer?: string | null;
+            /** Timezone */
+            timezone: string;
+        };
         /** ProjectDetail */
         ProjectDetail: {
             /** Actuals Count */
@@ -1479,8 +1515,11 @@ export interface components {
             archived?: boolean | null;
             /** Auto Publish */
             auto_publish: boolean;
+            check_cycle?: components["schemas"]["CheckCycle"] | null;
             /** Code */
             code: string;
+            /** Description */
+            description?: string | null;
             /** Document Count */
             document_count: number;
             /** Documents Ready */
@@ -1499,13 +1538,19 @@ export interface components {
             name: string;
             /** Next Test Date */
             next_test_date?: string | null;
+            /** Owner */
+            owner?: string | null;
             profile?: components["schemas"]["AssetProfile"] | null;
             readiness?: components["schemas"]["Readiness"] | null;
             /** Review Pending */
             review_pending?: number | null;
+            /** Reviewer */
+            reviewer?: string | null;
             rules_summary?: components["schemas"]["RulesSummary"] | null;
             /** Run Count */
             run_count?: number | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** ProjectRef */
         ProjectRef: {
@@ -1540,6 +1585,30 @@ export interface components {
             readiness?: components["schemas"]["Readiness"] | null;
             /** Review Pending */
             review_pending?: number | null;
+        };
+        /**
+         * ProjectUpdate
+         * @description Partial change from "자산 설정"; approved rules and run history stay as they are.
+         */
+        ProjectUpdate: {
+            /** Archived */
+            archived?: boolean | null;
+            /** Auto Publish */
+            auto_publish?: boolean | null;
+            check_cycle?: components["schemas"]["CheckCycle"] | null;
+            /** Description */
+            description?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Owner */
+            owner?: string | null;
+            profile?: components["schemas"]["AssetProfile"] | null;
+            /** Reviewer */
+            reviewer?: string | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** Publication */
         Publication: {
@@ -2738,6 +2807,75 @@ export interface operations {
             };
         };
     };
+    create_project_v1_projects_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_project_v1_projects__pid__get: {
         parameters: {
             query?: never;
@@ -2792,6 +2930,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_project_v1_projects__pid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -8,6 +8,7 @@ from covlens.api.schemas.runs import RunCounts
 from covlens.domain.types import (
     ActualNature,
     AssetType,
+    CheckCycle,
     Country,
     Readiness,
     RunStatus,
@@ -67,6 +68,42 @@ class ProjectDetail(ProjectSummary):
     rules_summary: RulesSummary | None = None
     actuals_count: int | None = None
     run_count: int | None = None
+    # Asset settings of wireframe v3 ("자산 설정"); None until stored.
+    timezone: str | None = None
+    description: str | None = None
+    owner: str | None = None
+    reviewer: str | None = None
+    check_cycle: CheckCycle | None = None
+
+
+class ProjectCreate(ApiModel):
+    """New asset from the "신규 투자 자산 등록" form."""
+
+    name: str = Field(min_length=1)
+    code: str = Field(min_length=1)
+    language: str = Field(min_length=2)
+    profile: AssetProfile
+    timezone: str = Field(min_length=1)
+    description: str | None = None
+    owner: str = Field(min_length=1)
+    reviewer: str | None = None
+    check_cycle: CheckCycle = CheckCycle.QUARTERLY
+    auto_publish: bool = False
+
+
+class ProjectUpdate(ApiModel):
+    """Partial change from "자산 설정"; approved rules and run history stay as they are."""
+
+    name: str | None = Field(default=None, min_length=1)
+    language: str | None = Field(default=None, min_length=2)
+    profile: AssetProfile | None = None
+    timezone: str | None = None
+    description: str | None = None
+    owner: str | None = None
+    reviewer: str | None = None
+    check_cycle: CheckCycle | None = None
+    auto_publish: bool | None = None
+    archived: bool | None = None
 
 
 class ActualSnapshot(ApiModel):

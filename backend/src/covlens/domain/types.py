@@ -207,3 +207,11 @@ class ActualNature(StrEnum):
 
     ACTUAL = "actual"
     PUBLIC_DATA = "public_data"
+
+
+class CheckCycle(StrEnum):
+    """How often an asset is checked; annual follows the contract year."""
+
+    QUARTERLY = "quarterly"
+    SEMIANNUAL = "semiannual"
+    ANNUAL = "annual"

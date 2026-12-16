@@ -13,17 +13,22 @@ from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.projects import (
     ActualSnapshot,
     LatestRunBrief,
+    ProjectCreate,
     ProjectDetail,
     ProjectSummary,
+    ProjectUpdate,
 )
-from covlens.db.models.accounts import Project
+from covlens.api.security import require_role
+from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import Document
 from covlens.db.models.runs import Run, RunStep
+from covlens.domain.types import Role
 
 router = protected_router
 Limit = Annotated[int, Query(ge=1, le=500)]
 Offset = Annotated[int, Query(ge=0)]
 Db = Annotated[AsyncSession, Depends(get_db)]
+OperatorUser = Annotated[User, Depends(require_role(Role.OPERATOR))]
 
 PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND"
 
@@ -117,4 +122,29 @@ async def get_project(pid: UUID, db: Db) -> ProjectDetail:
     responses={404: ERR, 501: ERR},
 )
 async def list_actuals(pid: UUID, request: Request) -> ListResponse[ActualSnapshot]:
+    raise_not_implemented(request)
+
+
+@router.post(
+    "/projects",
+    response_model=ProjectDetail,
+    status_code=201,
+    tags=["projects"],
+    responses={409: ERR, 501: ERR},
+)
+async def create_project(
+    body: ProjectCreate, request: Request, user: OperatorUser
+) -> ProjectDetail:
+    raise_not_implemented(request)
+
+
+@router.patch(
+    "/projects/{pid}",
+    response_model=ProjectDetail,
+    tags=["projects"],
+    responses={404: ERR, 501: ERR},
+)
+async def update_project(
+    pid: UUID, body: ProjectUpdate, request: Request, user: OperatorUser
+) -> ProjectDetail:
     raise_not_implemented(request)
