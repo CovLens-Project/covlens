@@ -169,7 +169,7 @@ export function Dashboard() {
               <h2 id="dash-status">
                 {t("status_title")} <small>{fill(t("status_done"), { done, total })}</small>
               </h2>
-              <Link className={styles.btn} href="/runs/new">
+              <Link className={styles.btn} href="/runs">
                 {t("go_runs")} <span aria-hidden="true">→</span>
               </Link>
             </div>

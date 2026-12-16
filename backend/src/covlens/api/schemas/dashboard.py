@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from pydantic import Field
 
-from covlens.api.schemas.common import ApiModel, ProjectRef
+from covlens.api.schemas.common import ApiModel, Period, ProjectRef
 from covlens.api.schemas.projects import ProjectSummary
 from covlens.api.schemas.runs import RunSummary
 from covlens.domain.types import CheckReason, RunStatus, TodoKind, TodoTask
@@ -52,3 +52,12 @@ class DashboardResponse(ApiModel):
     risky_assets: list[ProjectSummary]
     recent_runs: list[RecentRun]
     refreshed_at: datetime
+
+
+class DueCheck(ApiModel):
+    """A contract test period of an asset that has no run yet ("접수할 점검")."""
+
+    project: ProjectRef
+    period_label: str
+    period: Period
+    test_date: date | None = None
