@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.api.errors import ApiError
 from covlens.api.schemas.review import DecisionIn
-from covlens.db.models import ReviewRequest, RuleVersion
+from covlens.db.models import CellMapping, Document, ReviewRequest, RuleVersion, Run
 from covlens.db.models.review import REQUEST_PENDING
 from covlens.domain.types import DecisionAction, ReviewRequestKind
 from covlens.graph.review_apply import ALLOWED_DECISIONS
@@ -63,6 +63,40 @@ def _check_payload(
             raise _invalid(index, "requested_items_invalid")
 
 
+async def _existing_targets(
+    db: AsyncSession, run_id: uuid.UUID, requests: dict[uuid.UUID, ReviewRequest]
+) -> dict[ReviewRequestKind, set[uuid.UUID]]:
+    """Ids of the request targets that exist in the run's project, by request kind (05 §2.5)."""
+    project_id = await db.scalar(select(Run.project_id).where(Run.id == run_id))
+    by_kind: dict[str, set[uuid.UUID]] = {}
+    for r in requests.values():
+        if r.target_id is not None:
+            by_kind.setdefault(r.kind, set()).add(r.target_id)
+
+    async def found(model: Any, ids: set[uuid.UUID]) -> set[uuid.UUID]:
+        if not ids:
+            return set()
+        rows = await db.scalars(
+            select(model.id).where(model.id.in_(ids), model.project_id == project_id)
+        )
+        return set(rows)
+
+    rule_ids = by_kind.get(ReviewRequestKind.RULE.value, set()) | by_kind.get(
+        ReviewRequestKind.INTERPRETATION.value, set()
+    )
+    rules = await found(RuleVersion, rule_ids)
+    return {
+        ReviewRequestKind.RULE: rules,
+        ReviewRequestKind.INTERPRETATION: rules,
+        ReviewRequestKind.MAPPING: await found(
+            CellMapping, by_kind.get(ReviewRequestKind.MAPPING.value, set())
+        ),
+        ReviewRequestKind.VERSION_CONFLICT: await found(
+            Document, by_kind.get(ReviewRequestKind.VERSION_CONFLICT.value, set())
+        ),
+    }
+
+
 async def validate_decisions(
     db: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID | None, decisions: list[DecisionIn]
 ) -> list[ReviewRequestKind | None]:
@@ -75,6 +109,7 @@ async def validate_decisions(
     rules = {
         r.id: r for r in await db.scalars(select(RuleVersion).where(RuleVersion.id.in_(rule_ids)))
     }
+    existing = await _existing_targets(db, run_id, requests)
     seen: set[uuid.UUID] = set()
     kinds: list[ReviewRequestKind | None] = []
     for index, decision in enumerate(decisions):
@@ -97,6 +132,10 @@ async def validate_decisions(
         kind = ReviewRequestKind(request.kind) if request is not None else None
         if decision.action in _NEEDS_REQUEST and (decision.action, kind) not in ALLOWED_DECISIONS:
             raise _invalid(index, "action_not_allowed_for_kind")
+        # No entry for missing_type: it has no target row.
+        targets = existing.get(kind) if kind is not None else None
+        if request is not None and targets is not None and request.target_id not in targets:
+            raise _invalid(index, "target_not_found")
         rule = rules.get(request.target_id) if request and request.target_id else None
         _check_payload(index, decision, kind, request, rule)
         kinds.append(kind)

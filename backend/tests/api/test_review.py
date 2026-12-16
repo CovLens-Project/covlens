@@ -10,7 +10,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from covlens.db.models.accounts import Project, User
-from covlens.db.models.documents import Clause, Document, DocumentVersion
+from covlens.db.models.documents import (
+    CellMapping,
+    Clause,
+    Document,
+    DocumentVersion,
+    ModelCell,
+)
 from covlens.db.models.findings import CalcRecord, Finding, InterpretationResult
 from covlens.db.models.records import AuditEvent
 from covlens.db.models.review import ChecklistItem, ReviewDecision, ReviewRequest
@@ -68,6 +74,33 @@ class World:
             metric="availability_pct", comparator=">=", threshold={"value": 0.9},
             formula_id="f", input_refs=[], evidence_ids=[], basis_clause_hashes=[],
             status="pending_approval", author="user:test", interpretations=readings,
+        )  # fmt: skip
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    def document(self) -> Document:
+        row = Document(project_id=self.project.id, role="license", title="MOCK License")
+        self.db.add(row)
+        self.db.commit()
+        return row
+
+    def mapping(self) -> CellMapping:
+        doc = Document(project_id=self.project.id, role="model", title="MOCK Model")
+        self.db.add(doc)
+        self.db.commit()
+        version = DocumentVersion(
+            document_id=doc.id, version_label="v1", language="en", s3_key="k",
+            sha256="m" * 8, size=1, mime="application/octet-stream",
+        )  # fmt: skip
+        self.db.add(version)
+        self.db.commit()
+        cell = ModelCell(document_version_id=version.id, sheet="S", cell="A1")
+        self.db.add(cell)
+        self.db.commit()
+        row = CellMapping(
+            project_id=self.project.id, metric="availability_pct", model_cell_id=cell.id,
+            status="proposed",
         )  # fmt: skip
         self.db.add(row)
         self.db.commit()
@@ -409,7 +442,12 @@ def test_decision_on_decided_or_old_round_request_is_422(
 def test_decision_combination_not_allowed_is_422(
     client: TestClient, reviewer_auth: dict[str, str], world: World, kind: str, action: str
 ) -> None:
-    req = world.request(kind, uuid.uuid4() if kind != "missing_type" else None)
+    targets = {
+        "mapping": world.mapping,
+        "version_conflict": world.document,
+        "interpretation": world.rule,
+    }
+    req = world.request(kind, targets[kind]().id if kind in targets else None)
     if action == "approve_missing_payload":
         # approving a reading without choosing one is refused (payload check)
         decision = _ok(req)
@@ -433,7 +471,7 @@ def test_decision_payload_checks_are_422(
     plain = world.request("rule", rule.id)
     v = uuid.uuid4()
     conflict = world.request(
-        "version_conflict", uuid.uuid4(), options=[{"value": str(v), "label": "v1"}]
+        "version_conflict", world.document().id, options=[{"value": str(v), "label": "v1"}]
     )
     cases = [
         (_ok(interp, interpretation="C"), "interpretation_out_of_range"),
@@ -470,6 +508,36 @@ def test_two_decisions_on_one_request_is_422(
     assert world.db.scalar(select(ReviewDecision.id)) is None
 
 
+def test_decision_target_missing_or_foreign_is_422(
+    client: TestClient, reviewer_auth: dict[str, str], db: Session, world: World
+) -> None:
+    other_project = Project(code="OT", name="MOCK Other", language="en", config_key="ot")
+    db.add(other_project)
+    db.commit()
+    foreign_rule = RuleVersion(
+        project_id=other_project.id, slot_key="s", run_id=world.run.id, input_set_id=ISET,
+        metric="m", comparator=">=", threshold={"value": 1}, formula_id="f", input_refs=[],
+        evidence_ids=[], basis_clause_hashes=[], status="pending_approval", author="user:t",
+    )  # fmt: skip
+    db.add(foreign_rule)
+    db.commit()
+    missing = uuid.uuid4()
+    requests = [
+        world.request("rule", missing),
+        world.request("rule", foreign_rule.id),
+        world.request("interpretation", missing),
+        world.request("mapping", missing),
+        world.request("version_conflict", missing),
+        world.request("rule", None),
+    ]
+    for req in requests:
+        details = _error(
+            _decide(client, reviewer_auth, world.run, _ok(req)), 422, "INVALID_DECISION"
+        )
+        assert details == {"index": 0, "reason": "target_not_found"}
+    assert _jobs(world.db) == []
+
+
 # --- decisions: routes ------------------------------------------------------------------------
 
 
@@ -484,7 +552,7 @@ def test_approve_all_queues_one_resume_job(
 ) -> None:
     rule = world.rule()
     r1 = world.request("rule", rule.id)
-    r2 = world.request("mapping", uuid.uuid4())
+    r2 = world.request("mapping", world.mapping().id)
     r3 = world.request("rule", world.rule("other").id)
     resp = _decide(client, reviewer_auth, world.run, _ok(r1), _ok(r2), _ok(r3, "reject"))
     assert resp.status_code == 202, resp.text
@@ -530,7 +598,7 @@ def test_mapping_reject_routes_to_revise_rules(
     client: TestClient, reviewer_auth: dict[str, str], world: World
 ) -> None:
     """Items that used the proposed value must be recalculated without it (D-43 (1))."""
-    req = world.request("mapping", uuid.uuid4())
+    req = world.request("mapping", world.mapping().id)
     resp = _decide(client, reviewer_auth, world.run, _ok(req, "reject"))
     assert resp.status_code == 202, resp.text
     assert resp.json()["route"] == "revise_rules"
@@ -553,7 +621,7 @@ def test_version_choice_resumes_with_supplement_route(
 ) -> None:
     v = uuid.uuid4()
     req = world.request(
-        "version_conflict", uuid.uuid4(), options=[{"value": str(v), "label": "v1"}]
+        "version_conflict", world.document().id, options=[{"value": str(v), "label": "v1"}]
     )
     resp = _decide(client, reviewer_auth, world.run, _ok(req, document_version_id=str(v)))
     assert resp.json() == {"route": "supplement", "status": "queued"}
@@ -565,7 +633,7 @@ def test_general_supplement_waits_without_a_job(
 ) -> None:
     v = uuid.uuid4()
     conflict = world.request(
-        "version_conflict", uuid.uuid4(), options=[{"value": str(v), "label": "v1"}]
+        "version_conflict", world.document().id, options=[{"value": str(v), "label": "v1"}]
     )
     resp = _decide(
         client, reviewer_auth, world.run,

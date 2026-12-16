@@ -28,8 +28,9 @@ from covlens.api.schemas.documents import (
 )
 from covlens.db.models.accounts import Project
 from covlens.db.models.documents import Document, DocumentVersion, Upload
-from covlens.db.models.runs import Job
-from covlens.domain.types import JobKind
+from covlens.db.models.records import AuditEvent
+from covlens.db.models.runs import Job, Run, RunInput
+from covlens.domain.types import JobKind, RunStatus
 from covlens.storage.s3 import DEFAULT_GET_EXPIRES_S, ObjectNotFound, S3Storage
 
 logger = logging.getLogger(__name__)
@@ -152,6 +153,42 @@ def _hash_object(storage: S3Storage, key: str) -> str:
     return digest.hexdigest()
 
 
+async def _invalidate_waiting_review_runs(
+    db: AsyncSession, document_id: UUID, version_id: UUID, actor: str
+) -> None:
+    """A new version of a document a run is waiting on makes that run's review stale (03 §2.3).
+
+    `waiting_supplement` is left alone: a supplement is registered exactly to resume that run.
+    The LangGraph checkpoint stays; resume and decisions already refuse a non-waiting run.
+    """
+    runs = await db.scalars(
+        select(Run)
+        .where(
+            Run.status == RunStatus.WAITING_REVIEW.value,
+            Run.id.in_(
+                select(RunInput.run_id)
+                .join(DocumentVersion, DocumentVersion.id == RunInput.document_version_id)
+                .where(
+                    DocumentVersion.document_id == document_id,
+                    RunInput.input_set_id == Run.current_input_set_id,
+                )
+            ),
+        )
+        .with_for_update()
+    )
+    for run in runs:
+        run.status = RunStatus.INVALIDATED.value
+        db.add(
+            AuditEvent(
+                run_id=run.id,
+                actor=actor,
+                event="run_invalidated",
+                target=str(run.id),
+                data={"document_id": str(document_id), "document_version_id": str(version_id)},
+            )
+        )
+
+
 @router.post(
     "/projects/{pid}/documents",
     response_model=DocumentVersionOut,
@@ -248,6 +285,7 @@ async def register_document(
     db.add(version)
     await db.flush()
     upload.used = True
+    await _invalidate_waiting_review_runs(db, document.id, version.id, f"user:{user.id}")
     db.add(
         Job(
             kind=JobKind.DOCUMENT_INGEST.value,
