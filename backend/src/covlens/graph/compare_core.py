@@ -44,6 +44,7 @@ _ONE_HUNDRED = Decimal(100)
 
 # Weakest status first: the item takes the most blocking status among the rules it relies on.
 _STATUS_ORDER = (
+    RuleStatus.REJECTED,
     RuleStatus.NEEDS_HUMAN,
     RuleStatus.PENDING_APPROVAL,
     RuleStatus.RUN_APPROVED,

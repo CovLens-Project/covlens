@@ -49,6 +49,7 @@ class RuleStatus(StrEnum):
     NEEDS_HUMAN = "needs_human"
     RUN_APPROVED = "run_approved"
     HUMAN_REVISED = "human_revised"
+    REJECTED = "rejected"
 
 
 class ApprovalScope(StrEnum):

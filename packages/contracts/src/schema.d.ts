@@ -2119,7 +2119,7 @@ export interface components {
          * RuleStatus
          * @enum {string}
          */
-        RuleStatus: "reused" | "pending_approval" | "needs_human" | "run_approved" | "human_revised";
+        RuleStatus: "reused" | "pending_approval" | "needs_human" | "run_approved" | "human_revised" | "rejected";
         /** RuleVersionDetail */
         RuleVersionDetail: {
             /** Approvals */

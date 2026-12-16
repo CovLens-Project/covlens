@@ -4637,7 +4637,8 @@
           "pending_approval",
           "needs_human",
           "run_approved",
-          "human_revised"
+          "human_revised",
+          "rejected"
         ],
         "title": "RuleStatus",
         "type": "string"

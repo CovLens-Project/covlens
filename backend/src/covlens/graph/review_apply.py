@@ -46,9 +46,9 @@ from covlens.tools import missing_types, rules_memory
 from covlens.tools.search import parse_evidence_id
 
 HUMAN_AUTHOR_PREFIX = "user:"
-# 02 has no code for "the rule was rejected": until one is added a rejected rule leaves the
-# item without a usable criterion, and `overridden_by_review` tells the screen it was a person.
-REJECTED_RULE_REASON = ReasonCode.NO_CRITERION
+# D-39 (3): a rejected rule has its own reason code; `overridden_by_review` tells the screen
+# it was a person who decided.
+REJECTED_RULE_REASON = ReasonCode.RULE_REJECTED
 
 
 async def sync_outcomes(
@@ -453,6 +453,7 @@ async def _reject(ctx: _Ctx, decision: ReviewDecision, request: ReviewRequest) -
         await ctx.audit(decision, "mapping_rejected", str(request.target_id))
         return
     rule = await _rule_of(ctx, request)
+    rule.status = RuleStatus.REJECTED.value  # D-39 (3): the request row stays as the record
     await ctx.audit(decision, "rule_rejected", str(rule.id), slot_key=rule.slot_key)
 
 

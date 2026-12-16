@@ -608,12 +608,16 @@ async def test_rejected_rule_makes_its_item_undeterminable_and_leaves_the_rest(
 
     rows = await findings_by_key(sessions, case)
     assert rows["a"].verdict == "undeterminable" and rows["a"].overridden_by_review is True
-    assert rows["a"].reason_codes == ["NO_CRITERION"]
+    assert rows["a"].reason_codes == ["RULE_REJECTED"]
     assert rows["a"].flags == []
     assert rows["b"].verdict == "normal" and rows["b"].overridden_by_review is False
     assert rows["b"].flags == []  # approved, no longer new
     assert (await request_for_slot(sessions, case, "s1")).status == "rejected"
     assert len(await events(sessions, case, "rule_rejected")) == 1
+    async with sessions() as s:  # the rule row says it too (D-39 (3))
+        statuses = dict((await s.execute(select(RuleVersion.slot_key, RuleVersion.status).where(
+            RuleVersion.run_id == case.run_id))).all())  # fmt: skip
+    assert statuses["s1"] == "rejected" and statuses["s2"] != "rejected"
     async with sessions() as s:  # only the good rule reached long-term memory
         approved = list(await s.scalars(select(Approval.target_id)))
         good_rule = await s.scalar(

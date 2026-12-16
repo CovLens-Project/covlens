@@ -18,7 +18,7 @@ const m = (key: string) => labelFor("mappings", key);
 
 const SUBTABS = ["rules", "mappings", "alert_policy"] as const;
 type Subtab = (typeof SUBTABS)[number];
-const RULE_STATUSES: readonly RuleStatus[] = ["reused", "pending_approval", "needs_human", "run_approved", "human_revised"];
+const RULE_STATUSES: readonly RuleStatus[] = ["reused", "pending_approval", "needs_human", "run_approved", "human_revised", "rejected"];
 
 function parseSubtab(raw: string | null): Subtab {
   return SUBTABS.find((s) => s === raw) ?? "rules";
