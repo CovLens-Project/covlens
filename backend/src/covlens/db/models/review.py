@@ -14,6 +14,13 @@ from covlens.domain.types import DecisionAction, FollowUpSource, FollowUpStatus
 REVIEW_REQUEST_KINDS = ("rule", "mapping", "interpretation", "version_conflict", "missing_type")
 CHECKLIST_STATUSES = ("unchecked", "agreed", "disagreed")
 
+# `review_requests.status`, written by resolve_rules and human_review. Plain constants, not an
+# API enum: no endpoint returns them yet.
+REQUEST_PENDING = "pending"
+REQUEST_APPROVED = "approved"
+REQUEST_REVISED = "revised"
+REQUEST_REJECTED = "rejected"
+
 
 class ReviewRequest(IdMixin, Base):
     __tablename__ = "review_requests"

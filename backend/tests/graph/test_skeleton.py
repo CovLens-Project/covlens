@@ -23,7 +23,7 @@ def no_review(state: RunState) -> bool:
 def payload(route: str) -> ResumePayload:
     return ResumePayload(
         route=route,  # type: ignore[arg-type]
-        decision_ids=[uuid.uuid4()],
+        decision_ids=[],
         reviewer_id=uuid.uuid4(),
     )
 

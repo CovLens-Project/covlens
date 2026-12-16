@@ -97,7 +97,7 @@ async def run(state: RunState) -> dict[str, Any]:
         # The pass before this one (a supplement re-entry) is whatever the run points at;
         # the state's own input_set_id is a placeholder on the first pass.
         previous = run_row.current_input_set_id
-        plan = await plan_intake(session, run_row.project_id, run_row.reference_date)
+        plan = await plan_intake(session, run_row.project_id, run_row.reference_date, run_id=run_id)
         await record_input_set(
             session,
             run_id=run_id,

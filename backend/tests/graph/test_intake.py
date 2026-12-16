@@ -275,9 +275,7 @@ async def test_supplement_reentry_links_previous_input_set_and_reads_new_materia
         await runner.mark_waiting_supplement(run_id)
         await runner.resume_run(
             run_id,
-            ResumePayload(
-                route="supplement", decision_ids=[uuid.uuid4()], reviewer_id=uuid.uuid4()
-            ),
+            ResumePayload(route="supplement", decision_ids=[], reviewer_id=uuid.uuid4()),
         )
         state = await runner.state_values(run_id)
     second = state["input_set_id"]

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from covlens.db.models import Run
 from covlens.domain.types import RunStatus
-from covlens.graph.build import NeedsReview, always_review, build_graph
+from covlens.graph.build import NeedsReview, build_graph, review_required
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import NodeFn
 from covlens.graph.state import ResumePayload, RunState
@@ -55,7 +55,7 @@ class GraphRunner:
         sessions: async_sessionmaker[AsyncSession],
         checkpointer: AsyncPostgresSaver,
         *,
-        needs_review: NeedsReview = always_review,
+        needs_review: NeedsReview = review_required,
         node_overrides: dict[str, NodeFn] | None = None,
         prep_retry_interval: float = 0.5,
         deps: NodeDeps | None = None,
@@ -157,7 +157,7 @@ async def open_runner(
     sessions: async_sessionmaker[AsyncSession],
     *,
     database_url: str | None = None,
-    needs_review: NeedsReview = always_review,
+    needs_review: NeedsReview = review_required,
     node_overrides: dict[str, NodeFn] | None = None,
     prep_retry_interval: float = 0.5,
     deps: NodeDeps | None = None,
