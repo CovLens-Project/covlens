@@ -51,6 +51,12 @@ _DOC_ROLES = {
 }
 
 
+def _normalize_key(clause: str) -> str:
+    """A definition key `<parent>:<term>` (D-30) keeps its term; the parent is normalized."""
+    parent, sep, term = clause.partition(":")
+    return normalize_clause_no(parent) + sep + term
+
+
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -75,7 +81,7 @@ class EvidenceRef(_Strict):
     def _one_locator(self) -> Self:
         if (self.clause is None) == (self.cell is None):
             raise ValueError("exactly one of clause and cell is required")
-        if self.clause is not None and normalize_clause_no(self.clause) != self.clause:
+        if self.clause is not None and _normalize_key(self.clause) != self.clause:
             raise ValueError(f"clause {self.clause!r} is not normalized")
         return self
 

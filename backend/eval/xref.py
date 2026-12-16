@@ -58,10 +58,21 @@ async def _drafts(session: AsyncSession, version_id: uuid.UUID) -> list[ClauseDr
     ]
 
 
+def _in_source_scope(from_clause_no: str, source: str) -> bool:
+    """The source clause itself, its sub-paragraphs (`SC4` -> `SC4.18`, `7.1` -> `7.1(d)`) and its
+    definition keys (`SC1` -> `SC1.5:Term`). A heading-only parent holds no references itself
+    (D-29, D-30), so the answer sits in the children. Other documents stay out of scope."""
+    if from_clause_no == source:
+        return True
+    return any(from_clause_no.startswith(source + sep) for sep in (".", "(", ":"))
+
+
 def _predict(
     refs: list[ResolvedRef], source: str, target: str
 ) -> tuple[Predicted, ResolvedRef | None]:
-    cites = [r for r in refs if r.kind == "cross_ref" and r.from_clause_no == source]
+    cites = [
+        r for r in refs if r.kind == "cross_ref" and _in_source_scope(r.from_clause_no, source)
+    ]
     match = [r for r in cites if r.to_clause_no == target]
     if not match:
         return "not_found", None
@@ -125,7 +136,12 @@ def compute_metrics(outcomes: list[XrefOutcome]) -> list[Metric]:
     mism = by["mismatch"]
     mv, mm = counts(mism)
     oks = by["ok"]
-    ov, om = counts(oks)
+    # D-33: a reference that was not found says nothing about false alarms, so it leaves the
+    # denominator and is counted on its own.
+    oks_found = [o for o in oks if o.predicted != "not_found"]
+    fv_, fm_ = counts(oks_found)
+    not_found = [o for o in scored if o.predicted == "not_found"]
+    nv, nm = counts(scored)
     brk = by["broken"]
     bv, bm = counts(brk)
     sug = [o for o in mism if o.expected_suggestion is not None]
@@ -171,13 +187,16 @@ def compute_metrics(outcomes: list[XrefOutcome]) -> list[Metric]:
         make_metric(
             "xref_false_positive_rate",
             "정상 참조 오탐률(불일치로 낸 비율)",
-            ratio(sum(1 for o in oks if o.predicted == "mismatch"), len(oks)),
-            n=len(oks),
-            verified_n=ov,
-            mock_n=om,
+            ratio(sum(1 for o in oks_found if o.predicted == "mismatch"), len(oks_found)),
+            n=len(oks_found),
+            verified_n=fv_,
+            mock_n=fm_,
             higher_is_better=False,
             comparator="<=",
             target=0.0,
+            note="D-33: 참조를 못 찾은 항목은 분모에서 제외"
+            if oks_found
+            else "n=0, 판정 없음 (찾은 정상 참조가 없음)",
         ),
         make_metric(
             "xref_broken_recall",
@@ -186,6 +205,17 @@ def compute_metrics(outcomes: list[XrefOutcome]) -> list[Metric]:
             n=len(brk),
             verified_n=bv,
             mock_n=bm,
+        ),
+        make_metric(
+            "ref_xref_not_found_rate",
+            "참고: 출발 조항에서 참조를 못 찾은 비율",
+            ratio(len(not_found), len(scored)),
+            n=len(scored),
+            verified_n=nv,
+            mock_n=nm,
+            higher_is_better=False,
+            reference=True,
+            note="D-33. 10 문서에 기준이 없어 참고 지표",
         ),
         make_metric(
             "xref_not_found",

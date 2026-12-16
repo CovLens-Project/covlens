@@ -89,7 +89,10 @@ async def test_retrieval_metrics_follow_the_mapped_answers(config: EvalConfig) -
     assert m["exact_top1"].value == 1.0
     assert m["filter_accuracy"].value == 1.0
     assert m["items_no_source"].value == 1.0
-    assert m["recall_cross_ko_en"].n == 1
+    # RET-T03 runs on a mock file, so D-33 moves it from the target metric to the reference
+    assert m["recall_cross_ko_en"].n == 0
+    assert m["recall_cross_ko_en"].status == "no_data"
+    assert m["ref_recall_cross_ko_en_with_mock"].n == 1
 
 
 async def test_three_modes_are_compared(config: EvalConfig) -> None:
@@ -143,7 +146,8 @@ async def test_unverified_scores_are_provisional_and_mock_scores_marked(
 ) -> None:
     outcome, _ = await go(config, ["retrieval"], yes=True)
     m = metrics_of(outcome, "retrieval")
-    assert m["recall_cross_ko_en"].provisional is True  # only RET-T03, unverified
+    assert m["ref_recall_cross_ko_en_with_mock"].provisional is True  # only RET-T03, unverified
+    assert m["ref_recall_cross_ko_en_with_mock"].mock is True
     assert m["recall_at_8_demo"].provisional is False  # RET-T01 is verified
     assert m["recall_at_8"].mock is True  # VL-10 is a mock file
     assert m["recall_lang_es"].mock is False
