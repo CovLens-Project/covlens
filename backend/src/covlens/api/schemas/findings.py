@@ -1,0 +1,85 @@
+from uuid import UUID
+
+from pydantic import Field
+
+from covlens.api.schemas.common import ApiModel, Evidence, Quantity
+from covlens.domain.types import Flag, HypothesisOutcome, Verdict
+
+
+class FindingRow(ApiModel):
+    id: UUID
+    run_id: UUID
+    input_set_id: UUID
+    item_key: str
+    title: str
+    stage: int
+    verdict: Verdict
+    reason_codes: list[str]
+    flags: list[Flag]
+    is_mock: bool
+    overridden_by_review: bool = False
+
+
+class Consistency(ApiModel):
+    result: str
+    model_value: float | None = None
+    contract_value: float | None = None
+
+
+class CalcInput(ApiModel):
+    name: str
+    value: float
+    unit: str | None = None
+    evidence_id: str | None = None
+
+
+class CalcRecord(ApiModel):
+    formula_id: str
+    formula_version: str | None = None
+    inputs: list[CalcInput]
+    result: float
+
+
+class Compliance(ApiModel):
+    value: float | None = None
+    threshold: float | None = None
+    margin: Quantity | None = None
+    calc: CalcRecord | None = None
+
+
+class Deviation(ApiModel):
+    value: float
+    unit: str
+    material: bool
+
+
+class Hypothesis(ApiModel):
+    text: str
+    outcome: HypothesisOutcome
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class Explanation(ApiModel):
+    factors: list[dict[str, object]] = Field(default_factory=list)
+    residual_ratio: float | None = None
+    unexplained: bool
+    hypotheses: list[Hypothesis] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)
+
+
+class InterpretationResult(ApiModel):
+    label: str
+    description: str
+    verdict: Verdict
+    calc: CalcRecord | None = None
+
+
+class FindingDetail(FindingRow):
+    consistency: Consistency | None = None
+    compliance: Compliance | None = None
+    deviation: Deviation | None = None
+    evidence: list[Evidence]
+    explanation: Explanation | None = None
+    interpretation_results: list[InterpretationResult] = Field(default_factory=list)
+    alert_policy_version: str | None = None
+    next_test_date: str | None = None

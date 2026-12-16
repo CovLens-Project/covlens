@@ -1,24 +1,15 @@
-"""FastAPI application. Only /v1/health exists in the skeleton; routes arrive with F-01..F-06."""
+"""FastAPI application. P1 routes are contract-only stubs (501) until F-02..F-05."""
 
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
 from covlens import __version__
+from covlens.api.errors import register_error_handlers
+from covlens.api.routes import audit, documents, projects, reports, review, rules, runs, system
 from covlens.settings import get_settings
 
-
-class HealthResponse(BaseModel):
-    status: str
-    version: str
-
-
-router = APIRouter(prefix="/v1")
-
-
-@router.get("/health", response_model=HealthResponse, tags=["system"])
-async def health() -> HealthResponse:
-    return HealthResponse(status="ok", version=__version__)
+# Imported for their route registrations on the shared protected router.
+_ROUTE_MODULES = (audit, documents, projects, reports, review, rules, runs)
 
 
 def create_app() -> FastAPI:
@@ -30,7 +21,11 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    app.include_router(router)
+    register_error_handlers(app)
+    v1 = APIRouter(prefix="/v1")
+    v1.include_router(system.public_router)
+    v1.include_router(system.protected_router)
+    app.include_router(v1)
     return app
 
 

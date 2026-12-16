@@ -1,22 +1,55 @@
 """The Python enums and the Korean label dictionary must list the same codes (05 §4)."""
 
 import json
+from enum import StrEnum
 from pathlib import Path
 
 import pytest
 
-from covlens.domain.types import Flag, RunStatus, Verdict
+from covlens.domain import types
 
 LABELS = json.loads(
     (Path(__file__).parents[3] / "packages/contracts/labels.ko.json").read_text(encoding="utf-8")
 )
 
+# Enums that appear in API payloads, and the labels.ko.json section for each.
+# JobKind is queue-internal and never reaches the API.
+API_ENUMS: dict[str, type[StrEnum]] = {
+    "verdict": types.Verdict,
+    "flag": types.Flag,
+    "run_mode": types.RunMode,
+    "run_status": types.RunStatus,
+    "step_status": types.StepStatus,
+    "rule_status": types.RuleStatus,
+    "approval_scope": types.ApprovalScope,
+    "decision_action": types.DecisionAction,
+    "resume_route": types.ResumeRoute,
+    "document_role": types.DocumentRole,
+    "evidence_kind": types.EvidenceKind,
+    "role": types.Role,
+    "translation_status": types.TranslationStatus,
+    "ingest_status": types.IngestStatus,
+    "checklist_status": types.ChecklistStatus,
+    "review_request_kind": types.ReviewRequestKind,
+    "mapping_status": types.MappingStatus,
+    "exclusion_reason": types.ExclusionReason,
+    "clause_ref_kind": types.ClauseRefKind,
+    "hypothesis_outcome": types.HypothesisOutcome,
+}
 
-@pytest.mark.parametrize(
-    ("section", "enum_cls"),
-    [("verdict", Verdict), ("flag", Flag), ("run_status", RunStatus)],
-)
-def test_every_code_has_a_korean_label(section: str, enum_cls: type) -> None:
+
+@pytest.mark.parametrize(("section", "enum_cls"), list(API_ENUMS.items()))
+def test_every_code_has_a_korean_label(section: str, enum_cls: type[StrEnum]) -> None:
     codes = {member.value for member in enum_cls}
     assert set(LABELS[section]) == codes
     assert all(label.strip() for label in LABELS[section].values())
+
+
+def test_every_api_enum_is_registered() -> None:
+    all_enums = {
+        obj
+        for obj in vars(types).values()
+        if isinstance(obj, type) and issubclass(obj, StrEnum) and obj is not StrEnum
+    }
+    assert all_enums - set(API_ENUMS.values()) == {types.JobKind}
+    assert set(LABELS) == set(API_ENUMS)

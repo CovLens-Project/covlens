@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-versions/{vid}/clauses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Clauses */
+        get: operations["list_clauses_v1_document_versions__vid__clauses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/document-versions/{vid}/pages/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Page Image */
+        get: operations["get_page_image_v1_document_versions__vid__pages__n__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/documents/{did}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Document */
+        get: operations["get_document_v1_documents__did__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/findings/{fid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Finding */
+        get: operations["get_finding_v1_findings__fid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -21,16 +106,1917 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List History */
+        get: operations["list_history_v1_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Projects */
+        get: operations["list_projects_v1_projects_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project */
+        get: operations["get_project_v1_projects__pid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{pid}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Documents */
+        get: operations["list_documents_v1_projects__pid__documents_get"];
+        put?: never;
+        /** Register Document */
+        post: operations["register_document_v1_projects__pid__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{pid}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mappings */
+        get: operations["list_mappings_v1_projects__pid__mappings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{pid}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rules */
+        get: operations["list_rules_v1_projects__pid__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/publications/{pubid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Publication */
+        get: operations["get_publication_v1_publications__pubid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_v1_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rule-versions/{rvid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rule Version */
+        get: operations["get_rule_version_v1_rule_versions__rvid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_v1_runs_get"];
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_v1_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_v1_runs__rid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audit */
+        get: operations["get_audit_v1_runs__rid__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Checklist */
+        get: operations["get_checklist_v1_runs__rid__checklist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/checklist/{fid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Checklist Item */
+        put: operations["put_checklist_item_v1_runs__rid__checklist__fid__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Decisions */
+        post: operations["submit_decisions_v1_runs__rid__decisions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Findings */
+        get: operations["list_findings_v1_runs__rid__findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/report-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report Draft */
+        get: operations["get_report_draft_v1_runs__rid__report_draft_get"];
+        /** Put Report Draft */
+        put: operations["put_report_draft_v1_runs__rid__report_draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review */
+        get: operations["get_review_v1_runs__rid__review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Run */
+        post: operations["publish_run_v1_runs__rid__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{rid}:resume-after-supplement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume After Supplement */
+        post: operations["resume_after_supplement_v1_runs__rid__resume_after_supplement_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Run */
+        post: operations["preview_run_v1_runs_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Upload */
+        post: operations["create_upload_v1_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActualRowEvidence */
+        ActualRowEvidence: {
+            /** Document Title */
+            document_title: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "actual_row";
+            /** Row */
+            row: number;
+        };
+        /** ApprovalRecord */
+        ApprovalRecord: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /**
+             * Approved By
+             * Format: uuid
+             */
+            approved_by: string;
+            /** Revoked Reason */
+            revoked_reason?: string | null;
+            /** Run Id */
+            run_id?: string | null;
+            scope: components["schemas"]["ApprovalScope"];
+        };
+        /**
+         * ApprovalScope
+         * @enum {string}
+         */
+        ApprovalScope: "long_term" | "run";
+        /** AuditEvent */
+        AuditEvent: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** Event */
+            event: string;
+            /** Target */
+            target?: string | null;
+        };
+        /** AuditResponse */
+        AuditResponse: {
+            /** Events */
+            events: components["schemas"]["AuditEvent"][];
+            /** Input Sets */
+            input_sets: components["schemas"]["InputSetAudit"][];
+            /** Is Mock */
+            is_mock: boolean;
+            /** Llm Calls */
+            llm_calls: components["schemas"]["LlmCallSummary"][];
+            next_run?: components["schemas"]["RunLink"] | null;
+            previous_run?: components["schemas"]["RunLink"] | null;
+            /** Rule Version Ids */
+            rule_version_ids: string[];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /** CalcEvidence */
+        CalcEvidence: {
+            /** Evidence Id */
+            evidence_id: string;
+            /** Formula Id */
+            formula_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "calc";
+            /** Result */
+            result: number;
+        };
+        /** CalcInput */
+        CalcInput: {
+            /** Evidence Id */
+            evidence_id?: string | null;
+            /** Name */
+            name: string;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** CalcRecord */
+        CalcRecord: {
+            /** Formula Id */
+            formula_id: string;
+            /** Formula Version */
+            formula_version?: string | null;
+            /** Inputs */
+            inputs: components["schemas"]["CalcInput"][];
+            /** Result */
+            result: number;
+        };
+        /** ChecklistItem */
+        ChecklistItem: {
+            /** Checked At */
+            checked_at?: string | null;
+            /** Checked By */
+            checked_by?: string | null;
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /** Item Key */
+            item_key: string;
+            /** Note */
+            note?: string | null;
+            status: components["schemas"]["ChecklistStatus"];
+            /** Title */
+            title: string;
+        };
+        /** ChecklistPutRequest */
+        ChecklistPutRequest: {
+            /** Note */
+            note: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "agreed" | "disagreed";
+        };
+        /** ChecklistResponse */
+        ChecklistResponse: {
+            /** All Checked */
+            all_checked: boolean;
+            /** Items */
+            items: components["schemas"]["ChecklistItem"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * ChecklistStatus
+         * @enum {string}
+         */
+        ChecklistStatus: "unchecked" | "agreed" | "disagreed";
+        /** ClauseEvidence */
+        ClauseEvidence: {
+            /** Bbox */
+            bbox?: number[] | null;
+            /** Clause No */
+            clause_no: string;
+            /** Document Title */
+            document_title: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Excerpt */
+            excerpt: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "clause";
+            /** Page */
+            page?: number | null;
+            /** Page Image Url */
+            page_image_url?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Translation Ko */
+            translation_ko?: string | null;
+            translation_status: components["schemas"]["TranslationStatus"];
+            /** Version Label */
+            version_label: string;
+        };
+        /** ClauseOut */
+        ClauseOut: {
+            /** Clause No */
+            clause_no: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Heading */
+            heading?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Labels */
+            labels?: string[];
+            /** Language */
+            language: string;
+            /** Needs Source Check */
+            needs_source_check: boolean;
+            /** Page From */
+            page_from?: number | null;
+            /** Page To */
+            page_to?: number | null;
+            /** Refs */
+            refs?: components["schemas"]["ClauseRefOut"][];
+            translation: components["schemas"]["Translation"];
+        };
+        /**
+         * ClauseRefKind
+         * @enum {string}
+         */
+        ClauseRefKind: "definition" | "cross_ref";
+        /** ClauseRefOut */
+        ClauseRefOut: {
+            /** Broken */
+            broken: boolean;
+            /** Check Note */
+            check_note?: string | null;
+            kind: components["schemas"]["ClauseRefKind"];
+            /** Mismatch */
+            mismatch: boolean;
+            /** Suggested Target */
+            suggested_target?: string | null;
+            /** To Clause No */
+            to_clause_no: string;
+        };
+        /** Compliance */
+        Compliance: {
+            calc?: components["schemas"]["CalcRecord"] | null;
+            margin?: components["schemas"]["Quantity"] | null;
+            /** Threshold */
+            threshold?: number | null;
+            /** Value */
+            value?: number | null;
+        };
+        /** Consistency */
+        Consistency: {
+            /** Contract Value */
+            contract_value?: number | null;
+            /** Model Value */
+            model_value?: number | null;
+            /** Result */
+            result: string;
+        };
+        /**
+         * DecisionAction
+         * @enum {string}
+         */
+        DecisionAction: "approve" | "revise" | "reject" | "supplement" | "reject_run";
+        /** DecisionIn */
+        DecisionIn: {
+            action: components["schemas"]["DecisionAction"];
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Reason */
+            reason: string;
+            /** Request Id */
+            request_id?: string | null;
+        };
+        /** DecisionsRequest */
+        DecisionsRequest: {
+            /** Decisions */
+            decisions: components["schemas"]["DecisionIn"][];
+        };
+        /** DecisionsResponse */
+        DecisionsResponse: {
+            route: components["schemas"]["ResumeRoute"];
+            status: components["schemas"]["RunStatus"];
+        };
+        /** Deviation */
+        Deviation: {
+            /** Material */
+            material: boolean;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** DocumentDetail */
+        DocumentDetail: {
+            /** Folder */
+            folder: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ingest Failures */
+            ingest_failures?: components["schemas"]["IngestFailure"][];
+            /** Is Mock */
+            is_mock: boolean;
+            latest_version?: components["schemas"]["DocumentVersionOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            role: components["schemas"]["DocumentRole"];
+            /** Source Url */
+            source_url?: string | null;
+            /** Title */
+            title: string;
+            /** Versions */
+            versions: components["schemas"]["DocumentVersionOut"][];
+        };
+        /** DocumentEvidence */
+        DocumentEvidence: {
+            /** Document Title */
+            document_title: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "document";
+            role: components["schemas"]["DocumentRole"];
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            /** Folder */
+            folder: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            latest_version?: components["schemas"]["DocumentVersionOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            role: components["schemas"]["DocumentRole"];
+            /** Source Url */
+            source_url?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** DocumentRegisterRequest */
+        DocumentRegisterRequest: {
+            /** Document Id */
+            document_id?: string | null;
+            /** Folder */
+            folder: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Language */
+            language: string;
+            /** Note */
+            note?: string | null;
+            /** Redistributable */
+            redistributable: boolean;
+            role: components["schemas"]["DocumentRole"];
+            /** Title */
+            title: string;
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid To */
+            valid_to?: string | null;
+            /** Version Label */
+            version_label: string;
+        };
+        /**
+         * DocumentRole
+         * @enum {string}
+         */
+        DocumentRole: "contract" | "license" | "model" | "regulatory_model" | "actuals" | "approval" | "notice" | "signed_terms" | "reference";
+        /** DocumentVersionOut */
+        DocumentVersionOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            ingest_status: components["schemas"]["IngestStatus"];
+            /** Is Mock */
+            is_mock: boolean;
+            /** Language */
+            language: string;
+            /** Mime */
+            mime: string;
+            /** Note */
+            note?: string | null;
+            /** Redistributable */
+            redistributable: boolean;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+            /** Text Extractable */
+            text_extractable: boolean;
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid To */
+            valid_to: string | null;
+            /** Version Label */
+            version_label: string;
+        };
+        /** ErrorBody */
+        ErrorBody: {
+            /** Code */
+            code: string;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+            /** Message */
+            message: string;
+        };
+        /** ErrorResponse */
+        ErrorResponse: {
+            error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * ExclusionReason
+         * @enum {string}
+         */
+        ExclusionReason: "not_valid_on_reference_date" | "mock_in_public_run" | "superseded";
+        /** Explanation */
+        Explanation: {
+            /** Factors */
+            factors?: {
+                [key: string]: unknown;
+            }[];
+            /** Hypotheses */
+            hypotheses?: components["schemas"]["Hypothesis"][];
+            /** Questions */
+            questions?: string[];
+            /** Residual Ratio */
+            residual_ratio?: number | null;
+            /** Unexplained */
+            unexplained: boolean;
+        };
+        /** FindingDetail */
+        FindingDetail: {
+            /** Alert Policy Version */
+            alert_policy_version?: string | null;
+            compliance?: components["schemas"]["Compliance"] | null;
+            consistency?: components["schemas"]["Consistency"] | null;
+            deviation?: components["schemas"]["Deviation"] | null;
+            /** Evidence */
+            evidence: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            explanation?: components["schemas"]["Explanation"] | null;
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Input Set Id
+             * Format: uuid
+             */
+            input_set_id: string;
+            /** Interpretation Results */
+            interpretation_results?: components["schemas"]["InterpretationResult"][];
+            /** Is Mock */
+            is_mock: boolean;
+            /** Item Key */
+            item_key: string;
+            /** Next Test Date */
+            next_test_date?: string | null;
+            /**
+             * Overridden By Review
+             * @default false
+             */
+            overridden_by_review: boolean;
+            /** Reason Codes */
+            reason_codes: string[];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Stage */
+            stage: number;
+            /** Title */
+            title: string;
+            verdict: components["schemas"]["Verdict"];
+        };
+        /** FindingRow */
+        FindingRow: {
+            /** Flags */
+            flags: components["schemas"]["Flag"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Input Set Id
+             * Format: uuid
+             */
+            input_set_id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Item Key */
+            item_key: string;
+            /**
+             * Overridden By Review
+             * @default false
+             */
+            overridden_by_review: boolean;
+            /** Reason Codes */
+            reason_codes: string[];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Stage */
+            stage: number;
+            /** Title */
+            title: string;
+            verdict: components["schemas"]["Verdict"];
+        };
+        /**
+         * Flag
+         * @enum {string}
+         */
+        Flag: "human_check" | "pending_approval" | "provisional" | "mock" | "unexplained";
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Status */
             status: string;
             /** Version */
             version: string;
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Kind */
+            kind: string;
+            /** Project Id */
+            project_id?: string | null;
+            /** Run Id */
+            run_id?: string | null;
+            /** Run No */
+            run_no?: string | null;
+            /** Summary */
+            summary: string;
+        };
+        /** Hypothesis */
+        Hypothesis: {
+            /** Evidence */
+            evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            outcome: components["schemas"]["HypothesisOutcome"];
+            /** Text */
+            text: string;
+        };
+        /**
+         * HypothesisOutcome
+         * @enum {string}
+         */
+        HypothesisOutcome: "supported" | "refuted" | "no_evidence" | "uncertain";
+        /** IngestFailure */
+        IngestFailure: {
+            /** Attempts */
+            attempts: number;
+            /** Message */
+            message: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+        };
+        /**
+         * IngestStatus
+         * @description document_versions.ingest_status. 04 names the column only; 05 §3 shows queued/done/failed.
+         * @enum {string}
+         */
+        IngestStatus: "queued" | "running" | "done" | "failed";
+        /** InputSetAudit */
+        InputSetAudit: {
+            /**
+             * Input Set Id
+             * Format: uuid
+             */
+            input_set_id: string;
+            /** Inputs */
+            inputs: {
+                [key: string]: unknown;
+            }[];
+            /** Previous Input Set Id */
+            previous_input_set_id?: string | null;
+        };
+        /** InterpretationResult */
+        InterpretationResult: {
+            calc?: components["schemas"]["CalcRecord"] | null;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            verdict: components["schemas"]["Verdict"];
+        };
+        /** LatestRunBrief */
+        LatestRunBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            mode: components["schemas"]["RunMode"];
+            /**
+             * Period End
+             * Format: date
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date
+             */
+            period_start: string;
+            /** Run No */
+            run_no: string;
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ListResponse[ClauseOut] */
+        ListResponse_ClauseOut_: {
+            /** Items */
+            items: components["schemas"]["ClauseOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[DocumentOut] */
+        ListResponse_DocumentOut_: {
+            /** Items */
+            items: components["schemas"]["DocumentOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[FindingRow] */
+        ListResponse_FindingRow_: {
+            /** Items */
+            items: components["schemas"]["FindingRow"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[HistoryItem] */
+        ListResponse_HistoryItem_: {
+            /** Items */
+            items: components["schemas"]["HistoryItem"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[MappingOut] */
+        ListResponse_MappingOut_: {
+            /** Items */
+            items: components["schemas"]["MappingOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[ProjectSummary] */
+        ListResponse_ProjectSummary_: {
+            /** Items */
+            items: components["schemas"]["ProjectSummary"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[ReportListItem] */
+        ListResponse_ReportListItem_: {
+            /** Items */
+            items: components["schemas"]["ReportListItem"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[RuleVersionOut] */
+        ListResponse_RuleVersionOut_: {
+            /** Items */
+            items: components["schemas"]["RuleVersionOut"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[RunSummary] */
+        ListResponse_RunSummary_: {
+            /** Items */
+            items: components["schemas"]["RunSummary"][];
+            /** Total */
+            total: number;
+        };
+        /** LlmCallSummary */
+        LlmCallSummary: {
+            /** Calls */
+            calls: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Model */
+            model: string;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Task */
+            task: string;
+        };
+        /** LoginRequest */
+        LoginRequest: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** LoginResponse */
+        LoginResponse: {
+            /** Token */
+            token: string;
+            user: components["schemas"]["UserOut"];
+        };
+        /** MappingOut */
+        MappingOut: {
+            /** Cell */
+            cell: string;
+            /** Definition Note */
+            definition_note?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Metric */
+            metric: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Sheet */
+            sheet: string;
+            status: components["schemas"]["MappingStatus"];
+        };
+        /**
+         * MappingStatus
+         * @enum {string}
+         */
+        MappingStatus: "proposed" | "approved" | "run_approved";
+        /** ModelCellEvidence */
+        ModelCellEvidence: {
+            /** Cell */
+            cell: string;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "model_cell";
+            /** Model Version */
+            model_version?: string | null;
+            /** Sheet */
+            sheet: string;
+            /** Value */
+            value: number | string | null;
+        };
+        /** PageImageResponse */
+        PageImageResponse: {
+            /** Bboxes */
+            bboxes?: number[][];
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Page */
+            page: number;
+            /** Page Image Url */
+            page_image_url: string;
+        };
+        /** Period */
+        Period: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Tz
+             * @default UTC
+             */
+            tz: string;
+        };
+        /** ProjectDetail */
+        ProjectDetail: {
+            /** Auto Publish */
+            auto_publish: boolean;
+            /** Code */
+            code: string;
+            /** Document Count */
+            document_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string;
+            latest_run?: components["schemas"]["LatestRunBrief"] | null;
+            /** Name */
+            name: string;
+        };
+        /** ProjectRef */
+        ProjectRef: {
+            /** Code */
+            code: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** ProjectSummary */
+        ProjectSummary: {
+            /** Code */
+            code: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Language */
+            language: string;
+            latest_run?: components["schemas"]["LatestRunBrief"] | null;
+            /** Name */
+            name: string;
+        };
+        /** Publication */
+        Publication: {
+            /** Cause Report */
+            cause_report: components["schemas"]["ReportSection"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * Published At
+             * Format: date-time
+             */
+            published_at: string;
+            /** Published By */
+            published_by: string;
+            /** Questionnaire */
+            questionnaire: string[];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Verdict Table */
+            verdict_table: {
+                [key: string]: unknown;
+            }[];
+            /** Version */
+            version: number;
+            /** Watchlist */
+            watchlist: components["schemas"]["WatchlistProposal"][];
+        };
+        /** PublishResponse */
+        PublishResponse: {
+            status: components["schemas"]["RunStatus"];
+        };
+        /** Quantity */
+        Quantity: {
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** ReportDraft */
+        ReportDraft: {
+            /** Edited By */
+            edited_by?: string | null;
+            /**
+             * Input Set Id
+             * Format: uuid
+             */
+            input_set_id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Sections */
+            sections: components["schemas"]["ReportSection"][];
+            validation: components["schemas"]["ReportValidation"];
+            /** Version */
+            version: number;
+        };
+        /** ReportDraftPutRequest */
+        ReportDraftPutRequest: {
+            /** Sections */
+            sections: components["schemas"]["ReportSection"][];
+        };
+        /** ReportListItem */
+        ReportListItem: {
+            /** Is Mock */
+            is_mock: boolean;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Publication Id */
+            publication_id?: string | null;
+            /** Published */
+            published: boolean;
+            /** Published At */
+            published_at?: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Run No */
+            run_no: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version?: number | null;
+        };
+        /** ReportSection */
+        ReportSection: {
+            /** Key */
+            key: string;
+            /** Sentences */
+            sentences: components["schemas"]["ReportSentence"][];
+            /** Title */
+            title: string;
+        };
+        /** ReportSentence */
+        ReportSentence: {
+            /** Evidence */
+            evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            /** Text */
+            text: string;
+        };
+        /** ReportValidation */
+        ReportValidation: {
+            /** Issues */
+            issues?: components["schemas"]["ValidationIssue"][];
+            /** Passed */
+            passed: boolean;
+        };
+        /** ResumeResponse */
+        ResumeResponse: {
+            status: components["schemas"]["RunStatus"];
+        };
+        /**
+         * ResumeRoute
+         * @enum {string}
+         */
+        ResumeRoute: "approve" | "revise_rules" | "supplement" | "reject_run" | "publish";
+        /** ReviewOption */
+        ReviewOption: {
+            /** Label */
+            label: string;
+            /** Preview */
+            preview?: {
+                [key: string]: unknown;
+            } | null;
+            /** Value */
+            value: string;
+        };
+        /**
+         * ReviewRequestKind
+         * @enum {string}
+         */
+        ReviewRequestKind: "rule" | "mapping" | "interpretation" | "version_conflict" | "missing_type";
+        /** ReviewRequestOut */
+        ReviewRequestOut: {
+            /** Evidence */
+            evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Impact */
+            impact?: {
+                [key: string]: unknown;
+            };
+            kind: components["schemas"]["ReviewRequestKind"];
+            /** Options */
+            options: components["schemas"]["ReviewOption"][];
+            /** Status */
+            status: string;
+            /** Target Id */
+            target_id: string;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string;
+        };
+        /** ReviewResponse */
+        ReviewResponse: {
+            /** Locked */
+            locked: boolean;
+            /** Requests */
+            requests: components["schemas"]["ReviewRequestOut"][];
+        };
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "operator" | "reviewer";
+        /** RuleInterpretation */
+        RuleInterpretation: {
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * RuleStatus
+         * @enum {string}
+         */
+        RuleStatus: "reused" | "pending_approval" | "needs_human" | "run_approved" | "human_revised";
+        /** RuleVersionDetail */
+        RuleVersionDetail: {
+            /** Approvals */
+            approvals?: components["schemas"]["ApprovalRecord"][];
+            /** Author */
+            author: string;
+            /** Comparator */
+            comparator: string;
+            /** Consequence */
+            consequence?: string | null;
+            /** Deductions */
+            deductions?: {
+                [key: string]: unknown;
+            }[];
+            /** Evidence */
+            evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            /** Formula Id */
+            formula_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Refs */
+            input_refs?: {
+                [key: string]: unknown;
+            };
+            /** Interpretations */
+            interpretations?: components["schemas"]["RuleInterpretation"][] | null;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Metric */
+            metric: string;
+            /** Period */
+            period?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Quote */
+            quote?: string | null;
+            /** Slot Key */
+            slot_key: string;
+            status: components["schemas"]["RuleStatus"];
+            /** Supersedes Id */
+            supersedes_id?: string | null;
+            /** Threshold */
+            threshold: {
+                [key: string]: unknown;
+            };
+        };
+        /** RuleVersionOut */
+        RuleVersionOut: {
+            /** Approvals */
+            approvals?: components["schemas"]["ApprovalRecord"][];
+            /** Author */
+            author: string;
+            /** Comparator */
+            comparator: string;
+            /** Consequence */
+            consequence?: string | null;
+            /** Deductions */
+            deductions?: {
+                [key: string]: unknown;
+            }[];
+            /** Formula Id */
+            formula_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            /** Metric */
+            metric: string;
+            /** Period */
+            period?: string | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Quote */
+            quote?: string | null;
+            /** Slot Key */
+            slot_key: string;
+            status: components["schemas"]["RuleStatus"];
+            /** Threshold */
+            threshold: {
+                [key: string]: unknown;
+            };
+        };
+        /** RunCounts */
+        RunCounts: {
+            /**
+             * Caution
+             * @default 0
+             */
+            caution: number;
+            /**
+             * Human Check
+             * @default 0
+             */
+            human_check: number;
+            /**
+             * Normal
+             * @default 0
+             */
+            normal: number;
+            /**
+             * Pending Approval
+             * @default 0
+             */
+            pending_approval: number;
+            /**
+             * Suspected Breach
+             * @default 0
+             */
+            suspected_breach: number;
+            /**
+             * Undeterminable
+             * @default 0
+             */
+            undeterminable: number;
+        };
+        /** RunCreateResponse */
+        RunCreateResponse: {
+            /** Existing */
+            existing: boolean;
+            run: components["schemas"]["RunDetail"];
+        };
+        /** RunDetail */
+        RunDetail: {
+            /** Apply Mock Defaults */
+            apply_mock_defaults: boolean;
+            counts: components["schemas"]["RunCounts"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Node */
+            current_node?: string | null;
+            /** Exclusions */
+            exclusions: components["schemas"]["RunExclusion"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Input Set Id */
+            input_set_id?: string | null;
+            /** Inputs */
+            inputs: components["schemas"]["RunInput"][];
+            /** Is Mock */
+            is_mock: boolean;
+            /** Missing */
+            missing: string[];
+            mode: components["schemas"]["RunMode"];
+            /** Parent Run Id */
+            parent_run_id?: string | null;
+            period: components["schemas"]["Period"];
+            project: components["schemas"]["ProjectRef"];
+            /**
+             * Reference Date
+             * Format: date
+             */
+            reference_date: string;
+            /** Run No */
+            run_no: string;
+            status: components["schemas"]["RunStatus"];
+            /** Steps */
+            steps: components["schemas"]["RunStep"][];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Warnings */
+            warnings: components["schemas"]["RunWarning"][];
+        };
+        /** RunExclusion */
+        RunExclusion: {
+            reason: components["schemas"]["ExclusionReason"];
+            /** Title */
+            title: string;
+            /** Version Label */
+            version_label?: string | null;
+        };
+        /** RunInput */
+        RunInput: {
+            /** Is Mock */
+            is_mock: boolean;
+            role: components["schemas"]["DocumentRole"];
+            /** Sha256 */
+            sha256: string;
+            /** Title */
+            title: string;
+            /** Version Label */
+            version_label: string;
+        };
+        /** RunLink */
+        RunLink: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Run No */
+            run_no: string;
+            status: components["schemas"]["RunStatus"];
+        };
+        /**
+         * RunMode
+         * @enum {string}
+         */
+        RunMode: "public" | "mock";
+        /** RunPreviewResponse */
+        RunPreviewResponse: {
+            /** Exclusions */
+            exclusions: components["schemas"]["RunExclusion"][];
+            /** Inputs */
+            inputs: components["schemas"]["RunInput"][];
+            /** Missing */
+            missing: string[];
+            /** Version Conflicts */
+            version_conflicts: components["schemas"]["VersionConflict"][];
+            /** Warnings */
+            warnings: components["schemas"]["RunWarning"][];
+        };
+        /**
+         * RunRequest
+         * @description Body of both `POST /runs:preview` and `POST /runs` (05 §2.4).
+         */
+        RunRequest: {
+            /**
+             * Apply Mock Defaults
+             * @default false
+             */
+            apply_mock_defaults: boolean;
+            mode: components["schemas"]["RunMode"];
+            period: components["schemas"]["Period"];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Reference Date
+             * Format: date
+             */
+            reference_date: string;
+        };
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "queued" | "running" | "waiting_review" | "waiting_supplement" | "waiting_publish" | "published" | "rejected" | "failed" | "invalidated";
+        /** RunStep */
+        RunStep: {
+            /** Ended At */
+            ended_at?: string | null;
+            /** Label */
+            label: string;
+            /** Node */
+            node: string;
+            /** Stage */
+            stage: number;
+            /** Started At */
+            started_at?: string | null;
+            status: components["schemas"]["StepStatus"];
+            /** Summary */
+            summary?: {
+                [key: string]: number;
+            };
+        };
+        /** RunSummary */
+        RunSummary: {
+            counts: components["schemas"]["RunCounts"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Node */
+            current_node?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mock */
+            is_mock: boolean;
+            mode: components["schemas"]["RunMode"];
+            period: components["schemas"]["Period"];
+            project: components["schemas"]["ProjectRef"];
+            /**
+             * Reference Date
+             * Format: date
+             */
+            reference_date: string;
+            /** Run No */
+            run_no: string;
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RunWarning */
+        RunWarning: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * StepStatus
+         * @enum {string}
+         */
+        StepStatus: "pending" | "running" | "done" | "failed" | "skipped" | "waiting";
+        /** Translation */
+        Translation: {
+            /** Check Notes */
+            check_notes?: string[];
+            status: components["schemas"]["TranslationStatus"];
+            /** Text Ko */
+            text_ko?: string | null;
+        };
+        /**
+         * TranslationStatus
+         * @description clause_translations.status (04 §2.2, D-22).
+         * @enum {string}
+         */
+        TranslationStatus: "pending" | "done" | "check_failed" | "failed";
+        /** UploadRequest */
+        UploadRequest: {
+            /** Filename */
+            filename: string;
+            /** Mime */
+            mime: string;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Size */
+            size: number;
+        };
+        /** UploadResponse */
+        UploadResponse: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Headers */
+            headers: {
+                [key: string]: string;
+            };
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /** Url */
+            url: string;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            role: components["schemas"]["Role"];
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Section Key */
+            section_key: string;
+            /** Sentence Index */
+            sentence_index?: number | null;
+        };
+        /**
+         * Verdict
+         * @description 4-level verdict (docs/planning/02_DOMAIN_SPEC.md). `human_check` is a flag, not a verdict.
+         * @enum {string}
+         */
+        Verdict: "normal" | "caution" | "suspected_breach" | "undeterminable";
+        /** VersionConflict */
+        VersionConflict: {
+            /** Candidate Version Ids */
+            candidate_version_ids: string[];
+            role: components["schemas"]["DocumentRole"];
+        };
+        /** WatchlistProposal */
+        WatchlistProposal: {
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /** Reason */
+            reason: string;
+            /** Recheck Date */
+            recheck_date?: string | null;
         };
     };
     responses: never;
@@ -41,6 +2027,295 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    login_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_clauses_v1_document_versions__vid__clauses_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                page?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                vid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_ClauseOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_page_image_v1_document_versions__vid__pages__n__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vid: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageImageResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_document_v1_documents__did__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                did: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_finding_v1_findings__fid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health_v1_health_get: {
         parameters: {
             query?: never;
@@ -57,6 +2332,1609 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_history_v1_history_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_HistoryItem_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    me_v1_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_projects_v1_projects_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_ProjectSummary_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_project_v1_projects__pid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_documents_v1_projects__pid__documents_get: {
+        parameters: {
+            query?: {
+                folder?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_DocumentOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_document_v1_projects__pid__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_mappings_v1_projects__pid__mappings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_MappingOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_rules_v1_projects__pid__rules_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["RuleStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_RuleVersionOut_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_publication_v1_publications__pubid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pubid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Publication"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_reports_v1_reports_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                published?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_ReportListItem_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_rule_version_v1_rule_versions__rvid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rvid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleVersionDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_runs_v1_runs_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                status?: components["schemas"]["RunStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_RunSummary_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_run_v1_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Active run exists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCreateResponse"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCreateResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_run_v1_runs__rid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_audit_v1_runs__rid__audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_checklist_v1_runs__rid__checklist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_checklist_item_v1_runs__rid__checklist__fid__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+                fid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistPutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistItem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    submit_decisions_v1_runs__rid__decisions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_findings_v1_runs__rid__findings_get: {
+        parameters: {
+            query?: {
+                input_set_id?: string | null;
+                type?: string | null;
+                state?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_FindingRow_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_report_draft_v1_runs__rid__report_draft_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDraft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_report_draft_v1_runs__rid__report_draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDraftPutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDraft"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_review_v1_runs__rid__review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publish_run_v1_runs__rid__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    resume_after_supplement_v1_runs__rid__resume_after_supplement_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResumeResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    preview_run_v1_runs_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_upload_v1_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
