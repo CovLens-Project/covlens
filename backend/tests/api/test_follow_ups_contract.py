@@ -1,4 +1,4 @@
-"""Follow-up endpoints (05 §2, P2): contract stubs, role check and close-needs-note validation."""
+"""Follow-up endpoints (05 §2, P2): contract shape, role check and close-needs-note validation."""
 
 from fastapi.testclient import TestClient
 
@@ -11,20 +11,13 @@ def test_follow_up_paths_are_in_openapi(client: TestClient) -> None:
     assert {"get", "patch"} <= set(paths["/v1/follow-ups/{fuid}"])
 
 
-def test_list_and_detail_are_stubs_for_any_role(client: TestClient, auth: dict[str, str]) -> None:
-    for url in ("/v1/follow-ups?status=open&overdue=true", f"/v1/follow-ups/{FUID}"):
-        resp = client.get(url, headers=auth)
-        assert resp.status_code == 501
-        assert resp.json()["error"]["code"] == "NOT_IMPLEMENTED"
-
-
 def test_patch_is_reviewer_only(
     client: TestClient, auth: dict[str, str], reviewer_auth: dict[str, str]
 ) -> None:
     body = {"owner": "자산운용팀"}
     assert client.patch(f"/v1/follow-ups/{FUID}", json=body, headers=auth).status_code == 403
     resp = client.patch(f"/v1/follow-ups/{FUID}", json=body, headers=reviewer_auth)
-    assert resp.status_code == 501
+    assert resp.status_code == 404  # reviewer passes the role check
 
 
 def test_closing_without_note_is_rejected(

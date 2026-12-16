@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from covlens.api.schemas.common import ApiModel, Evidence, ProjectRef
 from covlens.api.schemas.findings import Hypothesis
@@ -55,8 +55,16 @@ class FollowUpDetail(FollowUpRow):
 class FollowUpPatch(ApiModel):
     owner: str | None = None
     due_date: date | None = None
-    note: str | None = Field(default=None, min_length=1)
+    note: str | None = None
     status: FollowUpStatus | None = None
+
+    @field_validator("note")
+    @classmethod
+    def _note_not_blank(cls, value: str | None) -> str | None:
+        # A note of spaces records nothing; strip before the emptiness check (screen 52).
+        if value is not None and not value.strip():
+            raise ValueError("note must not be blank")
+        return value.strip() if value is not None else None
 
     @model_validator(mode="after")
     def _closing_needs_note(self) -> "FollowUpPatch":
