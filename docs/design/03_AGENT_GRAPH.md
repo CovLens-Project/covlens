@@ -104,8 +104,6 @@ class PrepResult(TypedDict):
 class RunState(TypedDict):
     run_id: str
     project_id: str
-    mode: Literal["public", "mock"]
-    apply_mock_defaults: bool          # 모의 시연의 '모의 기본 조건 적용' 옵션
     reference_date: str                # ISO 날짜
     period: dict                       # start, end, tz
     input_set_id: str                  # 현재 회차의 고정본 묶음
@@ -128,7 +126,7 @@ class RunState(TypedDict):
 ### 4.1 `intake`
 
 - 승인 규칙 수 확인: `rules_memory.count(project)`로 장기 메모리의 승인 규칙 수를 실행 요약에 남긴다(흐름 상세판 01 단계 8).
-- 유효판 선택: `document_versions`에서 `valid_from ≤ 기준일 < valid_to`인 판을 고른다. 고르지 않은 판과 사유는 `run_input_exclusions`에 남긴다(SR-03, CASE-1의 VL-03 제외). 공개 원문 접수(`mode="public"`)는 `is_mock` 판을 고르지 않는다.
+- 유효판 선택: `document_versions`에서 `valid_from ≤ 기준일 < valid_to`인 판을 고른다. 고르지 않은 판과 사유는 `run_input_exclusions`에 남긴다(SR-03, CASE-1의 VL-03 제외). 자료 출처(`is_mock`)로 판을 거르지 않는다(D-32).
 - 판 충돌: 유효판이 둘 이상이면 `warnings`에 `version_conflict`를 넣고 그 문서를 쓰는 항목을 `판단 불가` + `사람 확인`으로 예정한다. `human_review`에서 판을 고르게 한다. 접수 화면(화면 29)이 실행 전에 같은 계산을 미리 보여 주므로 대부분은 실행 전에 정리된다.
 - 필수 자료 표는 사업 설정 `required_inputs[항목]`이다. 결측은 `missing`에 넣고 실행은 계속한다(SR-04).
 - 고정은 `run_inputs`에 문서 판 ID, 역할, SHA-256, S3 키를 쓰는 것으로 끝난다(02 4.3).
@@ -163,8 +161,6 @@ for slot in slots:
     if slot에 이번 실행의 사람 수정 규칙이 있음: use(it); continue
     approved = rules_memory.get(slot)                      # 근거 조항 본문 해시가 같으면 재사용
     if approved: use(approved, status="reused"); continue
-    if mode == "mock" and apply_mock_defaults and slot in mock_defaults:
-        use(mock_defaults[slot], status="run_approved"); continue
     bundle = search_clauses(slot.query, filters) + 정의·교차참조 문맥 + 같은 자리의 직전 반려·수정 사유
     if bundle 비었음: bundle = keyword_search(slot)          # 키워드만으로 재검색
     if bundle 비었음: missing_slot(slot, "근거 없음"); continue  # 판단 불가
@@ -184,7 +180,7 @@ for 누락 유형 in report.missing: 재검색 → 그래도 없으면 review_re
 - `conflict(bundle)`: 근거 묶음 안에 같은 지표의 기준값이 서로 다른 문서에서 둘 이상 나오면 참이다.
 - `validate`는 코드다. 인용 문구가 `get_clause(근거 ID)`의 원문에 그대로 있는지, 기준값 숫자가 인용 문구 안에 있는지, 산식 ID가 레지스트리에 있는지 확인한다.
 - 재사용·재승인은 문서 판이 아니라 근거 조항의 본문 해시로 판단한다. 판이 바뀌어도 조항 본문이 같으면 재사용한다(CASE-1 "가용률 조항(SC4)은 두 판이 동일"). 본문이 바뀌면 승인을 `revoked_reason="basis_changed"`로 바꾸고 다시 추출한다.
-- `mock_defaults`의 값은 `run_approved`로 저장하고 장기 메모리에 들어가지 않는다(SR-24, C-05).
+- 사람이 승인한 규칙·매핑은 모두 장기 메모리에 쌓인다. 자동 승인 경로는 없다(D-32).
 
 ### 4.6 `compare` (04)
 
@@ -196,7 +192,7 @@ def judge(rule: RuleVersion, inputs: ResolvedInputs, policy: AlertPolicy, ctx: R
 ```
 
 - 계산은 `calc(formula_id, inputs)`만 한다. 산식은 `domain/formulas/`의 Python 함수로, ID와 버전을 가진다(예: `vl.availability.v1`, `vl.margin_to_min.v1`, `at.cod_delay_days.v1`).
-- 판정 행(`findings`)에는 판정, 사유 코드 목록(`reason_codes`), 표지(`human_check`, `pending_approval`, `provisional`, `mock`), 정합성·준수·괴리 결과, 계산 기록 ID, 근거 목록, 경보 정책 버전이 들어간다.
+- 판정 행(`findings`)에는 판정, 사유 코드 목록(`reason_codes`), 표지(`human_check`, `pending_approval`, `provisional`), 정합성·준수·괴리 결과, 계산 기록 ID, 근거 목록, 경보 정책 버전이 들어간다.
 - `주의`의 사유는 여럿일 수 있다(CASE-2: 모델 반영 불일치 `MODEL_MISMATCH`, 목표 미달 `BELOW_TARGET`).
 - 기준일이 평가 기간 끝보다 앞이면 `provisional`(잠정) 표지를 붙인다(CASE-2 "주의(잠정)").
 - CASE-1~3 기대값(01 6절)은 `compare`와 `calc`만으로 재현돼야 한다. 골든 테스트는 규칙 고정값 + 모의 입력으로 이 노드만 돌린다.
