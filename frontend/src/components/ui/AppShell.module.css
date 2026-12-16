@@ -1,0 +1,55 @@
+.shell { min-height: 100vh; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: var(--s3); top: var(--s3); z-index: 200; background: var(--surface); padding: var(--s2); }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  height: var(--topbar-height);
+  padding: 0 var(--s6);
+  background: var(--black);
+  color: var(--on-black);
+}
+.brand { color: var(--on-black); font-size: 20px; font-weight: 800; text-decoration: none; } /* size: 캡처 02에서 측정 */
+.tagline {
+  margin-left: var(--s4);
+  padding-left: var(--s4);
+  border-left: 1px solid var(--bar2);
+  color: var(--on-black-2);
+  font-size: 14px; /* 캡처 02에서 측정 */
+}
+.menu { display: flex; gap: 32px; margin-left: 56px; } /* gap 32px and offset 56px: 캡처 02에서 측정 */
+.menuItem {
+  display: inline-flex;
+  align-items: center;
+  height: var(--nav-item-height);
+  padding: 0 16px; /* 캡처 02에서 측정 */
+  border-radius: var(--radius-control);
+  color: var(--on-black-2);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+.menuItem:hover, .active { background: var(--bar2); color: var(--on-black); }
+.menuItem:focus-visible { outline-color: var(--on-black); }
+
+.crumbs { background: var(--surface); border-bottom: 1px solid var(--line); }
+.crumbsInner {
+  display: flex;
+  align-items: center;
+  min-height: var(--crumb-min-height);
+  padding: var(--s4) var(--s6); /* vertical padding: 캡처 02 bar is ~54px tall, above the 49.28 minimum */
+  color: var(--muted);
+}
+.sep { margin: 0 var(--s2); }
+.crumbsInner a { color: var(--muted); text-decoration: none; }
+.crumbsInner a:hover { text-decoration: underline; }
+
+.main {
+  max-width: var(--body-max-width);
+  margin: 0 auto;
+  padding: var(--s6) var(--body-padding-x) 56px;
+}

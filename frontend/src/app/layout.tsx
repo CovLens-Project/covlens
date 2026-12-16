@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { AppShell } from "../components/ui";
+import "../styles/global.css";
 
 export const metadata = {
   title: "CovLens",
@@ -8,7 +10,9 @@ export const metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

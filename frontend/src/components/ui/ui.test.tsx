@@ -1,0 +1,131 @@
+import { LABELS_KO, type Flag, type Verdict } from "@covlens/contracts";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Badge, Button, Dialog, FlagBadges, Table } from "./index";
+import { isActive } from "./AppShell";
+
+afterEach(cleanup);
+
+describe("Badge", () => {
+  it.each(Object.entries(LABELS_KO.verdict))("verdict %s shows its label", (code, text) => {
+    render(<Badge verdict={code as Verdict} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it.each(Object.entries(LABELS_KO.flag))("flag %s shows its label", (code, text) => {
+    render(<Badge flag={code as Flag} />);
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("throws on an unknown code instead of rendering blank", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => render(<Badge verdict={"bogus" as Verdict} />)).toThrow(/Unknown label code/);
+    spy.mockRestore();
+  });
+
+  it("FlagBadges renders every flag it is given", () => {
+    const all = Object.keys(LABELS_KO.flag) as Flag[];
+    render(<FlagBadges flags={all} />);
+    for (const text of Object.values(LABELS_KO.flag)) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+  });
+});
+
+describe("Button", () => {
+  it("does not fire onClick when disabled", () => {
+    const onClick = vi.fn();
+    render(
+      <Button disabled onClick={onClick}>
+        x
+      </Button>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("defaults to type=button so it never submits a form by accident", () => {
+    render(<Button>x</Button>);
+    expect(screen.getByRole("button").getAttribute("type")).toBe("button");
+  });
+});
+
+describe("Table", () => {
+  const columns = [{ key: "a", header: "A", render: (r: { a: string }) => r.a }];
+
+  it("renders headers and rows", () => {
+    render(<Table columns={columns} rows={[{ a: "one" }]} rowKey={(r) => r.a} emptyText="none" />);
+    expect(screen.getByText("A")).toBeTruthy();
+    expect(screen.getByText("one")).toBeTruthy();
+  });
+
+  it("shows the empty state when there are no rows", () => {
+    render(<Table columns={columns} rows={[]} rowKey={(r) => r.a} emptyText="none" />);
+    expect(screen.getByText("none")).toBeTruthy();
+  });
+});
+
+describe("Dialog", () => {
+  function setup(open = true) {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <>
+        <button>outside</button>
+        <Dialog open={open} title="T" confirmLabel="ok" cancelLabel="no" onConfirm={onConfirm} onCancel={onCancel}>
+          body
+        </Dialog>
+      </>,
+    );
+    return { onConfirm, onCancel };
+  }
+
+  it("renders nothing when closed", () => {
+    setup(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is labelled by its title and modal", () => {
+    setup();
+    const d = screen.getByRole("dialog");
+    expect(d.getAttribute("aria-modal")).toBe("true");
+    expect(screen.getByRole("dialog", { name: "T" })).toBeTruthy();
+  });
+
+  it("cancels on Escape", () => {
+    const { onCancel } = setup();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus inside on open", () => {
+    setup();
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+  });
+
+  it("traps Tab and Shift+Tab inside", () => {
+    setup();
+    const cancel = screen.getByText("no");
+    const confirm = screen.getByText("ok");
+    confirm.focus();
+    fireEvent.keyDown(confirm, { key: "Tab" });
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.keyDown(cancel, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+  });
+
+  it("calls onConfirm", () => {
+    const { onConfirm } = setup();
+    fireEvent.click(screen.getByText("ok"));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+});
+
+describe("isActive", () => {
+  it("matches root only exactly and others by prefix", () => {
+    expect(isActive("/", "/")).toBe(true);
+    expect(isActive("/assets/1", "/")).toBe(false);
+    expect(isActive("/assets/1", "/assets")).toBe(true);
+    expect(isActive("/assetsx", "/assets")).toBe(false);
+  });
+});

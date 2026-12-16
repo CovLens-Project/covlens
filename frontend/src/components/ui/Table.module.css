@@ -1,0 +1,19 @@
+/* 10 doc: transparent head, no vertical rules, light row lines, full-width heavy line under the head
+   plus a 75% secondary line on the left; wide tables scroll inside their area. */
+.scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table th {
+  position: relative;
+  padding: var(--s3) var(--s4);
+  background: transparent;
+  border-bottom: 2px solid var(--ink);
+  font-size: var(--fs-table-head);
+  font-weight: var(--fw-table-head);
+  text-align: left;
+  color: var(--muted);
+}
+.table td { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); }
+.right { text-align: right !important; }
+.empty { text-align: center; color: var(--muted); padding: var(--s6) var(--s4); }
+.rule td { padding: 0; border: 0; padding-top: 3px; }
+.rule div { width: 75%; border-bottom: 1px solid var(--line2); }
