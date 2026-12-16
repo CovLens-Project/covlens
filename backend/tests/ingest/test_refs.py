@@ -118,6 +118,118 @@ def test_agreeing_references_are_not_flagged() -> None:
     assert not any(r.mismatch for r in refs)
 
 
+def test_title_only_target_with_matching_children_is_consistent() -> None:
+    # I-44 XREF-03: the cited clause is a bare title; its sub-items hold the content.
+    clauses = [
+        draft("7.1(f)", "7.1(f)", "MOCK. The security deposit is returned under clause 18."),
+        draft("Anexo III", "Anexo III", "MOCK. The security deposit follows clause 19.1(a)."),
+        draft("18", "18", ""),
+        draft("18.1", "18.1", "MOCK. The security deposit is returned after final acceptance."),
+        draft("19.1(a)", "19.1(a)", "MOCK. The security deposit amount is fixed in the annex."),
+    ]
+    refs = check_reference_consistency(link_references(clauses), clauses)
+    ref = by_pair(refs)[("7.1(f)", "18")]
+    assert ref.mismatch is False
+    assert ref.suggested_target is None
+
+
+def _without(clauses: list[ClauseDraft], *clause_nos: str) -> list[ClauseDraft]:
+    return [c for c in clauses if c.clause_no not in clause_nos]
+
+
+def _flag_for_7_1_d(
+    clauses: list[ClauseDraft], extra: list[ResolvedRef] | None = None
+) -> ResolvedRef:
+    refs = [*link_references(clauses), *(extra or [])]
+    return by_pair(check_reference_consistency(refs, clauses))[("7.1(d)", "10.1(k)")]
+
+
+def test_short_correct_sibling_beats_long_cited_clause() -> None:
+    # Both candidates are cited by a peer. The long clause shares more raw keywords with the
+    # sentence (4 vs 2) but only because it has many; length-normalized the short one wins.
+    clauses = case3_mock()
+    clauses.append(
+        draft(
+            "cláusula 10.1(d)",
+            "10.1(d)",
+            "MOCK. La penalidad por retraso en la fecha COD aplica; además el pago, la entrega, "
+            "la garantía, el mantenimiento, la operación, el proyecto, el contrato, la energía, "
+            "la capacidad, la disponibilidad, el despacho, la medición, la facturación, "
+            "la auditoría, el seguro, el financiamiento, la construcción, la interconexión, "
+            "la transmisión, la regulación, la propiedad, la jurisdicción y el arbitraje.",
+        )
+    )
+    clauses.append(
+        draft(
+            "Anexo V", "Anexo V", "MOCK. La penalidad por retraso se rige por la cláusula 10.1(d)."
+        )
+    )
+    flagged = _flag_for_7_1_d(clauses)
+    assert flagged.mismatch is True
+    assert flagged.suggested_target == "10.1(l)"
+
+
+def test_clause_of_another_article_is_not_suggested() -> None:
+    # The peer cites 19.1(a), whose body matches the sentence well, but it is another article.
+    clauses = _without(case3_mock(), "10.1(l)", "Anexo III")
+    clauses.append(
+        draft("19.1(a)", "19.1(a)", "MOCK. La penalidad por retraso en la fecha COD aplica.")
+    )
+    clauses.append(
+        draft(
+            "Anexo IV",
+            "Anexo IV",
+            "MOCK. La penalidad por retraso se rige por la cláusula 19.1(a).",
+        )
+    )
+    flagged = _flag_for_7_1_d(clauses)
+    assert flagged.mismatch is False
+    assert flagged.suggested_target is None
+
+
+def test_definition_key_is_not_suggested() -> None:
+    # A peer reference that resolved to a definition key of the same article is never a target.
+    clauses = _without(case3_mock(), "10.1(l)", "Anexo III")
+    clauses.append(
+        draft(
+            "10.1:Penalidad",
+            "10.1:Penalidad",
+            "MOCK. penalidad por retraso en la fecha COD aplica.",
+        )
+    )
+    clauses.append(draft("Anexo IV", "Anexo IV", "MOCK. Texto sin referencias."))
+    peer = ResolvedRef(
+        from_clause_no="Anexo IV",
+        to_clause_no="10.1:Penalidad",
+        resolved_no="10.1:Penalidad",
+        kind="cross_ref",
+        sentence="MOCK. La penalidad por retraso se rige por la definición.",
+    )
+    flagged = _flag_for_7_1_d(clauses, [peer])
+    assert flagged.mismatch is False
+    assert flagged.suggested_target is None
+
+
+def test_missing_parent_clause_keeps_search_inside_the_article() -> None:
+    # "10.1" is absent, so the parent of "10.1(k)" is the article "10"; siblings are its
+    # descendants. A better-matching clause of article 11 cited by a peer is still ignored.
+    clauses = case3_mock()
+    clauses.append(draft("10", "10", ""))
+    clauses.append(
+        draft("11.1(a)", "11.1(a)", "MOCK. La penalidad por retraso en la fecha COD aplica.")
+    )
+    clauses.append(
+        draft(
+            "Anexo IV",
+            "Anexo IV",
+            "MOCK. La penalidad por retraso se rige por la cláusula 11.1(a).",
+        )
+    )
+    flagged = _flag_for_7_1_d(clauses)
+    assert flagged.mismatch is True
+    assert flagged.suggested_target == "10.1(l)"
+
+
 # --- linking ------------------------------------------------------------------------------
 
 
