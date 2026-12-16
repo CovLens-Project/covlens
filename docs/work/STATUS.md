@@ -16,9 +16,9 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | A-04 | done | PR #18 (30e7d5a) | A-01 |
 | A-05 | done | PR #14 (db74455) | |
 | B-01 | done | PR #23 (fc7743d) | A-01, A-03 |
-| B-02 | done | PR #29 (39e0d55) | B-01, C-04 |
-| B-03 | done | #37 | B-02 |
-| B-04 | done | PR #24 (9921fb5) | A-01 |
+| B-02 | done | PR #29 (39e0d55); 후속 #54, #68, #85(역할별 프로필·쪽 단위, D-36) | B-01, C-04 |
+| B-03 | done | #37; 후속 #67, #82(제안 동료 우선) | B-02 |
+| B-04 | done | PR #24 (9921fb5); 후속 #64, #79, #83, #84, #87(D-33, D-36) | A-01 |
 | B-05 | done | #35 | B-04 |
 | B-06 | done | PR #22 (34569e0) | A-01, C-04 |
 | B-07 | done | PR #25 (c946453) | A-01, C-04 |
@@ -28,7 +28,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | E-02 | done | PR #27 (9802b1c) | E-01 |
 | E-03 | done | PR #30 (de886fc) | E-01 |
 | E-04 | done | #33 | E-01 |
-| E-05 | done | #46 | B-05, E-02, E-03 |
+| E-05 | done | #46; 후속 #65, #86(holdout 질의) | B-05, E-02, E-03 |
 | E-06 | done | #42 | 평가 데이터셋(10_EVALUATION) |
 | D-01 | done | #38 | A-02, E-01 |
 | D-02 | todo | | D-01, C-04 |
@@ -39,11 +39,11 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-07 | todo | | D-06 |
 | D-08 | todo | | D-07, E-04 |
 | F-01 | done | PR #5 (2112351) | |
-| F-02 | done | #47 | F-01, A-03, A-04 |
-| F-03 | todo | | F-01, D-02 |
+| F-02 | done | #47; 자산 메타데이터 #73(D-34) | F-01, A-03, A-04 |
+| F-03 | in_progress | 조회 #76, 이력·감사 #81 병합. 쓰기(접수·미리보기·재개)는 D-02 뒤 | F-01, D-02 |
 | F-04 | todo | | F-03, D-07 |
 | F-05 | todo | | F-04, D-08 |
-| F-06 | todo | | F-05 |
+| F-06 | in_progress | 대시보드·접수할 점검 #78, 후속 조치 #80(D-35). publish 연결은 F-05 뒤 | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
 | G-02 | done | PR #19 (4534889) | F-01, G-01 |
 | G-03 | done | PR #26 (a8ec22d) | G-02. 목 서버로 먼저 |
