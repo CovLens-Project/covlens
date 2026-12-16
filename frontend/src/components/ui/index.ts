@@ -7,3 +7,4 @@ export { Button } from "./Button";
 export { Dialog } from "./Dialog";
 export { Table, type Column } from "./Table";
 export { MockAccounts } from "./MockAccounts";
+export { Pager } from "./Pager";

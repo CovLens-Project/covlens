@@ -1,0 +1,67 @@
+import { LABELS_KO } from "@covlens/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
+import { PID_AT, PID_VL } from "../mocks/data";
+import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
+import { server } from "../mocks/server";
+import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
+import { Dashboard } from "./(app)/_dashboard/Dashboard";
+
+vi.mock("next/navigation", async () => await import("../mocks/navigation"));
+
+const L = LABELS_KO;
+
+function wrap(ui: React.ReactNode) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  resetNavigation("/");
+  setSession({ token: "mock-token-operator", user: MOCK_USERS.operator });
+});
+afterEach(() => {
+  cleanup();
+  clearSession();
+  resetAuthForTests();
+  window.sessionStorage.clear();
+});
+
+describe("dashboard", () => {
+  it("shows the five KPI cards, check status, to-dos, risky assets and recent runs", async () => {
+    render(wrap(<Dashboard />));
+    expect(await screen.findByRole("heading", { level: 1, name: L.dashboard.title })).toBeTruthy();
+    const kpi = (key: string) => document.querySelector(`[data-kpi="${key}"]`)?.textContent ?? "";
+    expect(await screen.findByText(L.dashboard.kpi_assets)).toBeTruthy();
+    expect(kpi("assets")).toContain("2");
+    expect(kpi("checks")).toContain("1 / 2");
+    expect(kpi("breach")).toContain(L.dashboard.kpi_breach);
+    expect(kpi("review")).toContain("5");
+    expect(document.querySelectorAll("[data-todo]")).toHaveLength(6);
+    const first = document.querySelector('[data-todo="follow_up"]') as HTMLElement;
+    expect(within(first).getByText(L.todo_kind.decision)).toBeTruthy();
+    expect(first.textContent).toContain(L.dashboard.overdue);
+    const mapping = document.querySelector('[data-todo="mapping_approval"]') as HTMLElement;
+    expect(within(mapping).getByText("재무모델 셀 매핑 8건 승인")).toBeTruthy();
+    expect(within(mapping).getByRole("link").getAttribute("href")).toBe(`/projects/${PID_AT}/rules?tab=mappings`);
+    expect(screen.getAllByRole("link", { name: "Viking Link" })[0]?.getAttribute("href")).toBe(`/projects/${PID_VL}`);
+    expect(screen.getByText("VL-001-R2")).toBeTruthy();
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
+  });
+
+  it("puts the chosen period in the URL", async () => {
+    render(wrap(<Dashboard />));
+    const select = await screen.findByLabelText(L.dashboard.period);
+    fireEvent.change(select, { target: { value: "2030q2" } });
+    expect(currentPath()).toBe("/");
+    expect(currentQuery()).toContain("period=2030q2");
+  });
+
+  it("shows the load error when the dashboard fails", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/dashboard`, () => HttpResponse.json(errorBody("BOOM", "x"), { status: 500 })));
+    render(wrap(<Dashboard />));
+    expect((await screen.findByRole("alert")).textContent).toBe(L.dashboard.load_error);
+  });
+});

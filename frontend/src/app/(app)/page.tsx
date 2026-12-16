@@ -1,11 +1,13 @@
-import { labelFor } from "../../components/ui/labels";
+"use client";
+import { Suspense } from "react";
 
-// Placeholder dashboard; real screens arrive with G-03..G-09 (docs/design/07_WORK_BREAKDOWN.md).
+import { Dashboard } from "./_dashboard/Dashboard";
+
+// useSearchParams in the dashboard needs a Suspense boundary for static prerendering.
 export default function Home() {
   return (
-    <>
-      <h1>{labelFor("shell", "brand")}</h1>
-      <p>{labelFor("shell", "tagline")}</p>
-    </>
+    <Suspense>
+      <Dashboard />
+    </Suspense>
   );
 }

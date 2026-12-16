@@ -103,6 +103,19 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   approx: <path d="M6 10c2-2 4-2 6 0s4 2 6 0M6 15c2-2 4-2 6 0s4 2 6 0" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="3.6" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" />
+    </>
+  ),
+  plus: <path d="M12 5.5v13M5.5 12h13" />,
+  checkSquare: (
+    <>
+      <rect x="5" y="4.5" width="14" height="15" rx="2" />
+      <path d="M8.8 12.2l2.2 2.2 4.4-4.6" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

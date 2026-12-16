@@ -1,5 +1,6 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
+import { dashboard } from "./dashboard";
 import { findingDetail, listFindings } from "./findings";
 import { allChecked, checklistOf, putChecklist, recordDecisions, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
@@ -95,6 +96,7 @@ export const handlers = [
     const out: UserOut = user;
     return HttpResponse.json(out);
   }),
+  http.get(`${MOCK_API_BASE}/v1/dashboard`, ({ request }) => HttpResponse.json(dashboard(new URL(request.url).searchParams.get("period")))),
   http.get(`${MOCK_API_BASE}/v1/projects`, () => {
     const items: ProjectSummary[] = [...PROJECTS];
     const out: ListResponse<ProjectSummary> = { items, total: items.length };

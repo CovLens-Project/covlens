@@ -6,3 +6,23 @@ export function fill(template: string, values: Record<string, string | number>):
     return String(value);
   });
 }
+
+// Timestamps arrive in UTC; people read them in Korea time (wireframe v3: "2025. 01. 18. 오전 09:12").
+const DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+
+export function formatDateTime(iso: string): string {
+  return DATE_TIME.format(new Date(iso));
+}
+
+// 1,400 MW reads as 1.4 GW in the asset line.
+export function formatCapacity(q: { value: number; unit: string }): string {
+  return `${q.value.toLocaleString("en-US")} ${q.unit}`;
+}
