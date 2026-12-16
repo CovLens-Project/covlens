@@ -108,3 +108,43 @@ def model_deviation(inp: ModelDeviationInput) -> tuple[Values, Values]:
     intermediates: Values = {"model_mwh": model_mwh}
     result: Values = {"model_mwh": model_mwh, "deviation_mwh": deviation}
     return intermediates, result
+
+
+class DeviationFactorsInput(BaseModel):
+    actual_availability_mwh: Decimal
+    model_mwh: Decimal  # the model assumption applied to the licence maximum
+    max_possible_availability_mwh: Decimal
+    # Every outage of the period; the deducted ones do not move the actual figure.
+    outages: list[OutageInput]
+
+
+@register("vl.deviation_factors", 1, DeviationFactorsInput)
+def deviation_factors(inp: DeviationFactorsInput) -> tuple[Values, Values]:
+    """Split the gap `actual - model` into the model's own outage allowance and counted outages.
+
+    Factors are signed so that they add up to the gap: counted outages pull the actual figure
+    down, the outage level the model already assumed (`mpa - model`) pulls the gap back up.
+    What the factors do not cover stays in the residual (03 §4.7); nothing is estimated here.
+    """
+    deviation = inp.actual_availability_mwh - inp.model_mwh
+    model_allowance = inp.max_possible_availability_mwh - inp.model_mwh
+    intermediates: Values = {"factor.model_assumption": model_allowance}
+    total = model_allowance
+    for outage in inp.outages:
+        if outage.deducted:
+            continue
+        intermediates[f"factor.{outage.outage_id}"] = -outage.outage_mwh
+        total -= outage.outage_mwh
+    residual = deviation - total
+    if deviation == 0:
+        # No gap to be a share of: any leftover is entirely unexplained.
+        ratio = Decimal(0) if residual == 0 else Decimal(1)
+    else:
+        ratio = abs(residual) / abs(deviation)
+    result: Values = {
+        "deviation_mwh": deviation,
+        "factors_sum_mwh": total,
+        "residual_mwh": residual,
+        "residual_ratio": ratio,
+    }
+    return intermediates, result

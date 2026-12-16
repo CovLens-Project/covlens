@@ -57,6 +57,7 @@ PRIMARY_RESULT: dict[str, str] = {
     "vl.margin_to_min": "margin_mwh",
     "vl.target_gap": "gap_mwh",
     "vl.model_deviation": "deviation_mwh",
+    "vl.deviation_factors": "residual_mwh",
     "at.cod_delay_days": "delay_days",
     "at.termination_right_date": "reached",
     "at.cod_change_limit": "within_limit",
