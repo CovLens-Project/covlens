@@ -22,11 +22,37 @@ const RUN = {
   period_start: "2030-07-01",
   period_end: "2030-09-30",
   updated_at: "2030-10-01T09:00:00Z",
+  period_label: "2030/31 2분기",
+  counts: { normal: 1, caution: 1, suspected_breach: 1, undeterminable: 1, human_check: 1, pending_approval: 2 },
 } as const satisfies NonNullable<ProjectSummary["latest_run"]>;
 
 export const PROJECTS = [
-  { id: PID_VL, code: "VL-001", name: "Viking Link", language: "en", latest_run: RUN },
-  { id: PID_AT, code: "ATS-001", name: "AT Solar", language: "es", latest_run: null },
+  {
+    id: PID_VL,
+    code: "VL-001",
+    name: "Viking Link",
+    language: "en",
+    latest_run: RUN,
+    profile: { asset_type: "subsea_interconnector", capacity: { value: 1.4, unit: "GW" }, strategy: "grid_infra", country: "GB" },
+    readiness: "pending",
+    review_pending: 2,
+    next_test_date: "2031-03-31",
+    latest_actual_date: "2030-09-30",
+    archived: false,
+  },
+  {
+    id: PID_AT,
+    code: "ATS-001",
+    name: "AT Solar",
+    language: "es",
+    latest_run: null,
+    profile: { asset_type: "solar", capacity: { value: 180, unit: "MW" }, strategy: "renewables", country: "MX" },
+    readiness: "pending",
+    review_pending: 3,
+    next_test_date: "2031-06-30",
+    latest_actual_date: "2030-06-30",
+    archived: false,
+  },
 ] as const satisfies readonly ProjectSummary[];
 
 export function projectDetail(p: ProjectSummary): ProjectDetail {

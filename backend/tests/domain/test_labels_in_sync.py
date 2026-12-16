@@ -31,6 +31,7 @@ NON_ENUM_SECTIONS = {
     "findings",
     "finding_consistency",
     "review",
+    "dashboard",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.
@@ -56,6 +57,13 @@ API_ENUMS: dict[str, type[StrEnum]] = {
     "clause_ref_kind": types.ClauseRefKind,
     "hypothesis_outcome": types.HypothesisOutcome,
     "reason_code": reason_codes.ReasonCode,
+    "asset_type": types.AssetType,
+    "strategy": types.Strategy,
+    "country": types.Country,
+    "readiness": types.Readiness,
+    "check_reason": types.CheckReason,
+    "todo_kind": types.TodoKind,
+    "todo_task": types.TodoTask,
 }
 
 

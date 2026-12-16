@@ -1,0 +1,4 @@
+.thumb { display: inline-grid; place-items: center; flex: none; background: var(--sub); color: var(--ink); }
+.xs { width: 26px; height: 26px; border-radius: 7px; }
+.sm { width: 44px; height: 44px; border-radius: var(--radius-control); }
+.md { width: 48px; height: 48px; border-radius: 50%; }

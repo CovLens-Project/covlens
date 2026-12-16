@@ -45,13 +45,39 @@ afterEach(() => {
 });
 
 describe("project list and overview", () => {
-  it("lists projects with code, language and the mock badge on the latest run", async () => {
+  it("lists assets with type, strategy, country, readiness and the latest verdicts", async () => {
     render(wrap(<ProjectList />));
     expect(await screen.findByText("Viking Link")).toBeTruthy();
-    expect(screen.getByText("VL-001")).toBeTruthy();
-    expect(screen.getByText(L.projects.no_run)).toBeTruthy();
+    expect(screen.getByText("VL-001 · 해저 송전선 · 1.4 GW")).toBeTruthy();
+    expect(screen.getByText(L.strategy.grid_infra, { selector: "td" })).toBeTruthy();
+    expect(screen.getByText(L.country.MX, { selector: "td" })).toBeTruthy();
+    expect(screen.getAllByText(L.readiness.pending, { selector: "td span" })).toHaveLength(2);
+    expect(screen.getByText(L.projects.no_verdict)).toBeTruthy();
+    expect(document.querySelector('[data-verdict-count="suspected_breach"]')).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     expect(screen.getByRole("link", { name: "Viking Link" }).getAttribute("href")).toBe(`/projects/${PID_VL}`);
+    // Risk order: the asset with a suspected breach comes first.
+    const names = screen.getAllByRole("link").map((a) => a.textContent).filter((n) => n === "Viking Link" || n === "AT Solar");
+    expect(names).toEqual(["Viking Link", "AT Solar"]);
+    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "전체 2건 중 1-2")).toBeTruthy();
+  });
+
+  it("filters by search, header filter and archive state, and sorts by name", async () => {
+    render(wrap(<ProjectList />));
+    await screen.findByText("Viking Link");
+    fireEvent.change(screen.getByLabelText(L.projects.search_label), { target: { value: "멕시코" } });
+    expect(screen.queryByText("Viking Link")).toBeNull();
+    expect(screen.getByText("AT Solar")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(L.projects.search_label), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText(`${L.projects.col_strategy}로 거르기`), { target: { value: "grid_infra" } });
+    expect(screen.queryByText("AT Solar")).toBeNull();
+    fireEvent.change(screen.getByLabelText(`${L.projects.col_strategy}로 거르기`), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText(L.projects.sort), { target: { value: "name" } });
+    const names = screen.getAllByRole("link").map((a) => a.textContent).filter((n) => n === "Viking Link" || n === "AT Solar");
+    expect(names).toEqual(["AT Solar", "Viking Link"]);
+    fireEvent.change(screen.getByLabelText(L.projects.archive), { target: { value: "archived" } });
+    expect(screen.getByText(L.projects.empty_filtered)).toBeTruthy();
+    expect(screen.getByText(L.projects.empty_filtered_hint)).toBeTruthy();
   });
 
   it("shows the empty text for an empty list and the ApiError message on failure", async () => {

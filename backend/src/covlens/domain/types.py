@@ -155,3 +155,48 @@ class HypothesisOutcome(StrEnum):
     REFUTED = "refuted"
     NO_EVIDENCE = "no_evidence"
     UNCERTAIN = "uncertain"
+
+
+class AssetType(StrEnum):
+    SUBSEA_INTERCONNECTOR = "subsea_interconnector"
+    SOLAR = "solar"
+
+
+class Strategy(StrEnum):
+    GRID_INFRA = "grid_infra"
+    RENEWABLES = "renewables"
+
+
+class Country(StrEnum):
+    """ISO 3166-1 alpha-2 codes of the countries the portfolio holds assets in."""
+
+    GB = "GB"
+    MX = "MX"
+
+
+class Readiness(StrEnum):
+    """Whether an asset has everything a check needs: rules and mappings approved."""
+
+    PENDING = "pending"
+    READY = "ready"
+
+
+class CheckReason(StrEnum):
+    QUARTER_CLOSE = "quarter_close"
+    NEW_DILIGENCE = "new_diligence"
+    DOCUMENT_REVISION = "document_revision"
+    MODEL_CHANGE = "model_change"
+    CORRECTION = "correction"
+
+
+class TodoKind(StrEnum):
+    DECISION = "decision"
+    PREP = "prep"
+
+
+class TodoTask(StrEnum):
+    FOLLOW_UP = "follow_up"
+    FAILED_DOCUMENTS = "failed_documents"
+    MAPPING_APPROVAL = "mapping_approval"
+    RULE_EXTRACTION = "rule_extraction"
+    RULE_APPROVAL = "rule_approval"

@@ -80,6 +80,39 @@
         "title": "ApprovalRecord",
         "type": "object"
       },
+      "AssetProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_type": {
+            "$ref": "#/components/schemas/AssetType"
+          },
+          "capacity": {
+            "$ref": "#/components/schemas/Quantity"
+          },
+          "country": {
+            "$ref": "#/components/schemas/Country"
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/Strategy"
+          }
+        },
+        "required": [
+          "asset_type",
+          "capacity",
+          "strategy",
+          "country"
+        ],
+        "title": "AssetProfile",
+        "type": "object"
+      },
+      "AssetType": {
+        "enum": [
+          "subsea_interconnector",
+          "solar"
+        ],
+        "title": "AssetType",
+        "type": "string"
+      },
       "AuditEvent": {
         "additionalProperties": false,
         "properties": {
@@ -297,6 +330,17 @@
         ],
         "title": "CalcRecord",
         "type": "object"
+      },
+      "CheckReason": {
+        "enum": [
+          "quarter_close",
+          "new_diligence",
+          "document_revision",
+          "model_change",
+          "correction"
+        ],
+        "title": "CheckReason",
+        "type": "string"
       },
       "ChecklistItem": {
         "additionalProperties": false,
@@ -758,6 +802,132 @@
           "result"
         ],
         "title": "Consistency",
+        "type": "object"
+      },
+      "Country": {
+        "description": "ISO 3166-1 alpha-2 codes of the countries the portfolio holds assets in.",
+        "enum": [
+          "GB",
+          "MX"
+        ],
+        "title": "Country",
+        "type": "string"
+      },
+      "DashboardKpis": {
+        "additionalProperties": false,
+        "properties": {
+          "assets": {
+            "title": "Assets",
+            "type": "integer"
+          },
+          "caution": {
+            "title": "Caution",
+            "type": "integer"
+          },
+          "checks_done": {
+            "title": "Checks Done",
+            "type": "integer"
+          },
+          "checks_total": {
+            "title": "Checks Total",
+            "type": "integer"
+          },
+          "review_pending": {
+            "title": "Review Pending",
+            "type": "integer"
+          },
+          "suspected_breach": {
+            "title": "Suspected Breach",
+            "type": "integer"
+          },
+          "undeterminable": {
+            "title": "Undeterminable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assets",
+          "checks_done",
+          "checks_total",
+          "suspected_breach",
+          "caution",
+          "undeterminable",
+          "review_pending"
+        ],
+        "title": "DashboardKpis",
+        "type": "object"
+      },
+      "DashboardResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "kpis": {
+            "$ref": "#/components/schemas/DashboardKpis"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodOption"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "recent_runs": {
+            "items": {
+              "$ref": "#/components/schemas/RecentRun"
+            },
+            "title": "Recent Runs",
+            "type": "array"
+          },
+          "refreshed_at": {
+            "format": "date-time",
+            "title": "Refreshed At",
+            "type": "string"
+          },
+          "risky_assets": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            },
+            "title": "Risky Assets",
+            "type": "array"
+          },
+          "status_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/RunStatus"
+            },
+            "title": "Status Counts",
+            "type": "object"
+          },
+          "todos": {
+            "items": {
+              "$ref": "#/components/schemas/TodoItem"
+            },
+            "title": "Todos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods",
+          "kpis",
+          "status_counts",
+          "todos",
+          "risky_assets",
+          "recent_runs",
+          "refreshed_at"
+        ],
+        "title": "DashboardResponse",
         "type": "object"
       },
       "DecisionAction": {
@@ -1862,6 +2032,16 @@
       "LatestRunBrief": {
         "additionalProperties": false,
         "properties": {
+          "counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1871,6 +2051,17 @@
             "format": "date",
             "title": "Period End",
             "type": "string"
+          },
+          "period_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Label"
           },
           "period_start": {
             "format": "date",
@@ -2362,9 +2553,39 @@
         "title": "Period",
         "type": "object"
       },
+      "PeriodOption": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "PeriodOption",
+        "type": "object"
+      },
       "ProjectDetail": {
         "additionalProperties": false,
         "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
           "auto_publish": {
             "title": "Auto Publish",
             "type": "boolean"
@@ -2386,6 +2607,18 @@
             "title": "Language",
             "type": "string"
           },
+          "latest_actual_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Actual Date"
+          },
           "latest_run": {
             "anyOf": [
               {
@@ -2399,6 +2632,49 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_test_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Test Date"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Readiness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Pending"
           }
         },
         "required": [
@@ -2439,6 +2715,17 @@
       "ProjectSummary": {
         "additionalProperties": false,
         "properties": {
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -2451,6 +2738,18 @@
           "language": {
             "title": "Language",
             "type": "string"
+          },
+          "latest_actual_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Actual Date"
           },
           "latest_run": {
             "anyOf": [
@@ -2465,6 +2764,49 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_test_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Test Date"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Readiness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Pending"
           }
         },
         "required": [
@@ -2576,6 +2918,48 @@
           "unit"
         ],
         "title": "Quantity",
+        "type": "object"
+      },
+      "Readiness": {
+        "description": "Whether an asset has everything a check needs: rules and mappings approved.",
+        "enum": [
+          "pending",
+          "ready"
+        ],
+        "title": "Readiness",
+        "type": "string"
+      },
+      "RecentRun": {
+        "additionalProperties": false,
+        "properties": {
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CheckReason"
+          },
+          "report_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Version"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunSummary"
+          }
+        },
+        "required": [
+          "run",
+          "period_label",
+          "reason"
+        ],
+        "title": "RecentRun",
         "type": "object"
       },
       "ReportDraft": {
@@ -3833,6 +4217,110 @@
         "title": "StepStatus",
         "type": "string"
       },
+      "Strategy": {
+        "enum": [
+          "grid_infra",
+          "renewables"
+        ],
+        "title": "Strategy",
+        "type": "string"
+      },
+      "TodoItem": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TodoKind"
+          },
+          "overdue": {
+            "default": false,
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report"
+          },
+          "task": {
+            "$ref": "#/components/schemas/TodoTask"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind",
+          "task",
+          "project",
+          "count"
+        ],
+        "title": "TodoItem",
+        "type": "object"
+      },
+      "TodoKind": {
+        "enum": [
+          "decision",
+          "prep"
+        ],
+        "title": "TodoKind",
+        "type": "string"
+      },
+      "TodoTask": {
+        "enum": [
+          "follow_up",
+          "failed_documents",
+          "mapping_approval",
+          "rule_extraction",
+          "rule_approval"
+        ],
+        "title": "TodoTask",
+        "type": "string"
+      },
       "Translation": {
         "additionalProperties": false,
         "properties": {
@@ -4172,6 +4660,90 @@
         "summary": "Login",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/v1/dashboard": {
+      "get": {
+        "operationId": "get_dashboard_v1_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Dashboard",
+        "tags": [
+          "dashboard"
         ]
       }
     },
