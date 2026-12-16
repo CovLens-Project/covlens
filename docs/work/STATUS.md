@@ -16,7 +16,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | A-04 | done | PR #18 (30e7d5a) | A-01 |
 | A-05 | done | PR #14 (db74455) | |
 | B-01 | done | PR #23 (fc7743d) | A-01, A-03 |
-| B-02 | todo | | B-01, C-04 |
+| B-02 | done | PR #29 (39e0d55) | B-01, C-04 |
 | B-03 | todo | | B-02 |
 | B-04 | done | PR #24 (9921fb5) | A-01 |
 | B-05 | todo | | B-04 |
@@ -26,8 +26,8 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-09 | todo | | B-03, E-02 |
 | E-01 | done | PR #17 (5a24ed2) | A-01 |
 | E-02 | done | PR #27 (9802b1c) | E-01 |
-| E-03 | todo | | E-01 |
-| E-04 | todo | | E-01 |
+| E-03 | done | PR #30 (de886fc) | E-01 |
+| E-04 | in-review | PR #33 | E-01 |
 | E-05 | todo | | B-05, E-02, E-03 |
 | D-01 | todo | | A-02, E-01 |
 | D-02 | todo | | D-01, C-04 |
@@ -46,7 +46,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-01 | done | PR #13 (d1a9d7f) | |
 | G-02 | done | PR #19 (4534889) | F-01, G-01 |
 | G-03 | done | PR #26 (a8ec22d) | G-02. 목 서버로 먼저 |
-| G-04 | todo | | G-02 |
+| G-04 | done | PR #31 (801fc94) | G-02 |
 | G-05 | todo | | G-02 |
 | G-06 | todo | | G-05 |
 | G-07 | todo | | G-06 |
