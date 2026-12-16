@@ -60,7 +60,8 @@ function download(p: Publication) {
   a.href = url;
   a.download = `${name}_${period}_v${p.version}.html`.replace(/[\\/:*?"<>|\s]+/g, "_");
   a.click();
-  URL.revokeObjectURL(url);
+  // Revoke after the click has handed the blob to the download, not before.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: string) => void }) {
