@@ -42,8 +42,22 @@ EXCERPT_MAX_CHARS = 300  # evidence is an excerpt, never the whole clause text (
 # pasted paragraph from building a huge tsquery.
 KEYWORD_MIN_TOKEN_CHARS = 3
 KEYWORD_MAX_TOKENS = 32
+# 3rd evaluation round (advisor experiment): words such as "del" or "contrato" sit in most
+# clauses of the scope, so nearly every clause got a keyword rank and beat a vector-only
+# first place in RRF. Dropping tokens found in more than 20% of the scope's chunks moved
+# RET-31 from out of the list to 3rd and helped 3 of 4 other queries. With fewer than
+# KEYWORD_MIN_SCOPE_CHUNKS chunks the share means little, so nothing is dropped there.
+KEYWORD_MAX_DOC_FRACTION = 0.2
+KEYWORD_MIN_SCOPE_CHUNKS = 10
 # Letters and digits only (Unicode), so no tsquery operator or quote can get through.
 _WORD = re.compile(r"[^\W_]+")
+
+# Hangul counts as a word character for `\b` and `[^\W_]`, so "SC4에서" or "COD를" read as one
+# word. A space between a Latin/digit run and Hangul puts the particle on its own.
+_HANGUL = "\u1100-\u11ff\u3130-\u318f\uac00-\ud7af"
+_LATIN_DIGIT = "0-9A-Za-z\u00c0-\u024f"
+_LATIN_THEN_HANGUL = re.compile(f"([{_LATIN_DIGIT}])([{_HANGUL}])")
+_HANGUL_THEN_LATIN = re.compile(f"([{_HANGUL}])([{_LATIN_DIGIT}])")
 
 SearchMode = Literal["hybrid", "vector", "keyword"]
 
@@ -100,8 +114,14 @@ class ClauseHit(BaseModel):
     excerpt: str = Field(max_length=EXCERPT_MAX_CHARS)
 
 
+def split_hangul_boundaries(query: str) -> str:
+    """Put a space between Latin/digit characters and Hangul; "." "(" ")" "%" stay as they are."""
+    return _HANGUL_THEN_LATIN.sub(r"\1 \2", _LATIN_THEN_HANGUL.sub(r"\1 \2", query))
+
+
 def extract_clause_numbers(query: str) -> list[str]:
     """Normalized clause numbers written in the query, in order, without repeats."""
+    query = split_hangul_boundaries(query)
     # "SC4 paragraph 18" is one key, SC4.18. Longer matches win over the pieces inside them.
     spans: list[tuple[int, int]] = []
     found: list[tuple[int, str]] = []
@@ -123,7 +143,7 @@ def extract_clause_numbers(query: str) -> list[str]:
 
 def extract_numbers(query: str) -> list[str]:
     """Numbers to look for in clause bodies; clause numbers themselves are left out."""
-    rest = query
+    rest = split_hangul_boundaries(query)
     # A bare "1.400" is both a possible clause number and a number; only unambiguous clause
     # references (keyword, SC, Anexo, or a "(x)" suffix) are removed here.
     for pattern in (*_CLAUSE_NO_PATTERNS[:-1], _BARE_WITH_SUFFIX):  # all but the bare number
@@ -138,7 +158,7 @@ def extract_numbers(query: str) -> list[str]:
 def keyword_tokens(query: str) -> list[str]:
     """Lower-cased, de-duplicated query words for the OR-ed full-text branch (D-33)."""
     out: list[str] = []
-    for word in _WORD.findall(query.lower()):
+    for word in _WORD.findall(split_hangul_boundaries(query).lower()):
         if len(word) >= KEYWORD_MIN_TOKEN_CHARS and word not in out:
             out.append(word)
             if len(out) == KEYWORD_MAX_TOKENS:
@@ -217,8 +237,36 @@ async def _vector_branch(
     return _first_seen(list(await session.scalars(stmt)))
 
 
+async def _selective_tokens(session: AsyncSession, tokens: list[str], f: ClauseFilter) -> list[str]:
+    """Tokens that are not in more than KEYWORD_MAX_DOC_FRACTION of the scope's chunks.
+
+    One aggregate query counts every token, so the query count does not grow with them.
+    """
+    if not tokens:
+        return []
+    columns = [
+        func.count()
+        .filter(ClauseChunk.tsv.op("@@")(func.to_tsquery(cast("simple", REGCONFIG), t)))
+        .label(f"t{i}")
+        for i, t in enumerate(tokens)
+    ]
+    scope = _clause_scope(f).subquery()
+    stmt = (
+        select(func.count().label("total"), *columns)
+        .select_from(ClauseChunk)
+        .join(scope, scope.c.id == ClauseChunk.clause_id)
+    )
+    row = (await session.execute(stmt)).one()
+    total = row.total
+    if total < KEYWORD_MIN_SCOPE_CHUNKS:
+        return tokens
+    return [
+        t for i, t in enumerate(tokens) if getattr(row, f"t{i}") <= KEYWORD_MAX_DOC_FRACTION * total
+    ]
+
+
 async def _keyword_branch(session: AsyncSession, query: str, f: ClauseFilter) -> list[uuid.UUID]:
-    tokens = keyword_tokens(query)
+    tokens = await _selective_tokens(session, keyword_tokens(query), f)
     if not tokens:
         return []
     tsq = func.to_tsquery(cast("simple", REGCONFIG), " | ".join(tokens))
@@ -248,12 +296,20 @@ async def _clause_no_branch(
     return list(await session.scalars(stmt))
 
 
+def _number_boundary_pattern(number: str) -> str:
+    # Neighbours may not be digits, dots or commas; "1.400." at a sentence end still needs
+    # to match, so a dot or comma followed by a non-digit is fine.
+    return rf"(?<![0-9.,]){re.escape(number)}(?![0-9]|[.,][0-9])"
+
+
 async def _number_branch(
     session: AsyncSession, numbers: list[str], f: ClauseFilter
 ) -> list[uuid.UUID]:
     if not numbers:
         return []
-    hits = [func.strpos(Clause.text, n) > 0 for n in numbers]
+    # Match only where the number is not part of a longer one: "21" is not in "2021" or
+    # "4.21" but is in "21 días" and "(21)". Sequential scan, as `strpos` was (no index used).
+    hits = [Clause.text.op("~")(_number_boundary_pattern(n)) for n in numbers]
     count = sum((cast(h, Integer) for h in hits[1:]), start=cast(hits[0], Integer))
     stmt = (
         _clause_scope(f)

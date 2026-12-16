@@ -308,3 +308,102 @@ async def test_keyword_respects_filters(
     hits = await search(sessions, query, f, mode="keyword")
     assert hits
     assert versions(hits) == {corpus.v2}
+
+
+def test_korean_particles_do_not_glue_to_latin_and_digits() -> None:
+    assert extract_clause_numbers("Anexo III가 정한 요율") == ["Anexo III"]
+    assert extract_clause_numbers("SC4에서 정한 보상") == ["SC4"]
+    assert extract_clause_numbers("SC4.18(a)는 무엇인가") == ["SC4.18(a)"]
+    assert extract_clause_numbers("7.1(d)의 요율") == ["7.1(d)"]
+    assert "cod" in keyword_tokens("COD를 넘기면")
+    assert "cod를" not in keyword_tokens("COD를 넘기면")
+
+
+def test_korean_particles_keep_numbers_whole() -> None:
+    assert extract_numbers("가용률 97%에서 1.400을 적용") == ["97%", "1.400"]
+    assert extract_numbers("1,400.5원") == ["1,400.5"]
+
+
+async def _seed_scope(
+    sessions: async_sessionmaker[AsyncSession], bodies: dict[str, str], code: str
+) -> tuple[uuid.UUID, uuid.UUID, dict[str, uuid.UUID]]:
+    from sqlalchemy import text
+
+    from covlens.search.chunks import ClauseText, store_clause_chunks
+    from search.seed import _project, _version
+
+    async with sessions() as s:
+        project = await _project(s, code)
+        version = await _version(
+            s, project, role="contract", language="es", valid_from=None, valid_to=None,
+            is_mock=True,
+        )  # fmt: skip
+        ids: dict[str, uuid.UUID] = {}
+        texts: list[ClauseText] = []
+        for no, body in bodies.items():
+            cid = (
+                await s.execute(
+                    text(
+                        "INSERT INTO clauses (document_version_id, clause_no, text, text_hash, "
+                        "language, needs_source_check) VALUES (:v, :n, :t, 'h', 'es', false) "
+                        "RETURNING id"
+                    ),
+                    {"v": version, "n": no, "t": body},
+                )
+            ).scalar_one()
+            ids[no] = cid
+            texts.append(ClauseText(clause_id=cid, text=body))
+        await store_clause_chunks(s, EMBEDDER, texts)
+        await s.commit()
+    return project, version, ids
+
+
+def _scope_bodies(n: int) -> dict[str, str]:
+    bodies = {f"{i}.1": f"MOCK el contrato dispone la obligacion numero{i}." for i in range(n)}
+    bodies["99.1"] = "MOCK el contrato fija la penalidad por retraso de la fecha COD."
+    return bodies
+
+
+async def test_common_token_is_dropped_in_a_large_scope(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    project, version, ids = await _seed_scope(sessions, _scope_bodies(14), "B04-COMMON")
+    f = ClauseFilter(project_id=project, document_version_ids=[version])
+    # "contrato" is in every chunk: alone it gives the keyword branch nothing
+    only_common = await search(sessions, "contrato", f, mode="keyword")
+    assert all(h.ranks.keyword is None for h in only_common)
+    # a rare token still ranks its clause first
+    mixed = await search(sessions, "contrato penalidad", f, mode="keyword")
+    assert mixed[0].clause_id == ids["99.1"]
+    assert mixed[0].ranks.keyword == 1
+    assert sum(h.ranks.keyword is not None for h in mixed) == 1
+
+
+async def test_common_token_is_kept_in_a_small_scope(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    project, version, _ = await _seed_scope(sessions, _scope_bodies(3), "B04-SMALL")
+    f = ClauseFilter(project_id=project, document_version_ids=[version])
+    hits = await search(sessions, "contrato", f, mode="keyword")
+    assert sum(h.ranks.keyword is not None for h in hits) == 4
+
+
+async def test_number_matches_only_at_number_boundaries(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    bodies = {
+        "A": "MOCK vigente desde 2021 hasta nueva orden.",
+        "B": "MOCK see SC4.21 for details.",
+        "C": "MOCK plazo de 21 días corridos.",
+        "D": "MOCK plazo de (21) días.",
+        "E": "MOCK the cap is 1.400 and falls to 97%.",
+        "F": "MOCK la cifra es 21,5 y 21.5 por ciento.",
+        "G": "MOCK ends in 21.",
+    }
+    project, version, ids = await _seed_scope(sessions, bodies, "B04-NUM")
+    f = ClauseFilter(project_id=project, document_version_ids=[version])
+    got = {h.clause_id for h in await search(sessions, "plazo de 21", f, mode="keyword")
+           if h.ranks.number is not None}  # fmt: skip
+    assert got == {ids["C"], ids["D"], ids["G"]}
+    hits = await search(sessions, "tope 1.400 y 97%", f, mode="keyword")
+    assert [h.clause_id for h in hits if h.ranks.number is not None] == [ids["E"]]
