@@ -4,11 +4,9 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-
-from covlens.api.main import create_app
+from httpx import Response
 
 RID = "11111111-1111-1111-1111-111111111111"
-AUTH = {"Authorization": "Bearer test"}
 
 # 05 §2, priority P1, written out by hand on purpose. Paths are relative to /v1.
 P1_ENDPOINTS = [
@@ -74,8 +72,9 @@ BODIES: dict[tuple[str, str], dict[str, object]] = {
     ("PUT", "/runs/{rid}/report-draft"): {"sections": []},
 }
 
-client = TestClient(create_app())
-STUBS = [e for e in P1_ENDPOINTS if e != ("GET", "/health")]
+# Implemented endpoints (health, A-04 login and me) are covered in test_auth.py.
+IMPLEMENTED = {("GET", "/health"), ("POST", "/auth/login"), ("GET", "/me")}
+STUBS = [e for e in P1_ENDPOINTS if e not in IMPLEMENTED]
 
 
 def _url(path: str) -> str:
@@ -85,12 +84,12 @@ def _url(path: str) -> str:
     return "/v1" + out.replace("{n}", "1")
 
 
-def _call(method: str, path: str, **kw: object) -> object:
+def _call(client: TestClient, auth: dict[str, str], method: str, path: str) -> Response:
     body = BODIES.get((method, path))
-    return client.request(method, _url(path), json=body, headers=AUTH, **kw)  # type: ignore[arg-type]
+    return client.request(method, _url(path), json=body, headers=auth)
 
 
-def test_all_p1_endpoints_are_in_openapi() -> None:
+def test_all_p1_endpoints_are_in_openapi(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     for method, path in P1_ENDPOINTS:
         assert method.lower() in spec["paths"].get("/v1" + path, {}), (method, path)
@@ -98,20 +97,22 @@ def test_all_p1_endpoints_are_in_openapi() -> None:
 
 
 @pytest.mark.parametrize(("method", "path"), STUBS)
-def test_stub_returns_501_in_error_shape(method: str, path: str) -> None:
-    resp = _call(method, path)
-    assert resp.status_code == 501  # type: ignore[attr-defined]
-    error = resp.json()["error"]  # type: ignore[attr-defined]
+def test_stub_returns_501_in_error_shape(
+    client: TestClient, auth: dict[str, str], method: str, path: str
+) -> None:
+    resp = _call(client, auth, method, path)
+    assert resp.status_code == 501
+    error = resp.json()["error"]
     assert error["code"] == "NOT_IMPLEMENTED"
     assert set(error) == {"code", "message", "details"}
     assert error["details"]["endpoint"] == f"{method} {path}"
 
 
-def test_health_still_works() -> None:
+def test_health_still_works(client: TestClient) -> None:
     assert client.get("/v1/health").json()["status"] == "ok"
 
 
-def test_bearer_required_in_openapi_except_login_and_health() -> None:
+def test_bearer_required_in_openapi_except_login_and_health(client: TestClient) -> None:
     spec = client.get("/openapi.json").json()
     for method, path in P1_ENDPOINTS:
         op = spec["paths"]["/v1" + path][method.lower()]
@@ -122,21 +123,21 @@ def test_bearer_required_in_openapi_except_login_and_health() -> None:
     assert spec["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
 
 
-def test_colon_paths_hit_their_own_routes() -> None:
+def test_colon_paths_hit_their_own_routes(client: TestClient, auth: dict[str, str]) -> None:
     for method, path in [
         ("POST", "/runs/{rid}:publish"),
         ("POST", "/runs/{rid}:resume-after-supplement"),
         ("POST", "/runs:preview"),
     ]:
-        resp = _call(method, path)
-        assert resp.json()["error"]["details"]["endpoint"] == f"{method} {path}"  # type: ignore[attr-defined]
+        resp = _call(client, auth, method, path)
+        assert resp.json()["error"]["details"]["endpoint"] == f"{method} {path}"
     # A colon suffix is never swallowed by GET /runs/{rid}.
-    resp = client.get(f"/v1/runs/{RID}:publish", headers=AUTH)
+    resp = client.get(f"/v1/runs/{RID}:publish", headers=auth)
     assert resp.status_code in (404, 405)
     assert "error" in resp.json()
 
 
-def test_validation_error_uses_error_shape() -> None:
+def test_validation_error_uses_error_shape(client: TestClient) -> None:
     resp = client.post("/v1/auth/login", json={"email": "a@b.c"})
     assert resp.status_code == 422
     error = resp.json()["error"]
@@ -144,13 +145,13 @@ def test_validation_error_uses_error_shape() -> None:
     assert error["details"]["errors"]
 
 
-def test_empty_decision_reason_is_422() -> None:
+def test_empty_decision_reason_is_422(client: TestClient, auth: dict[str, str]) -> None:
     body = {"decisions": [{"action": "approve", "reason": ""}]}
-    resp = client.post(f"/v1/runs/{RID}/decisions", json=body, headers=AUTH)
+    resp = client.post(f"/v1/runs/{RID}/decisions", json=body, headers=auth)
     assert resp.status_code == 422
 
 
-def test_unknown_route_uses_error_shape() -> None:
+def test_unknown_route_uses_error_shape(client: TestClient) -> None:
     resp = client.get("/v1/nope")
     assert resp.status_code == 404
     assert resp.json()["error"]["code"] == "NOT_FOUND"
@@ -185,3 +186,10 @@ def test_evidence_union_discriminates_on_kind() -> None:
     assert isinstance(clause, ClauseEvidence)
     with pytest.raises(ValueError):
         adapter.validate_python({"kind": "bogus", "evidence_id": "x"})
+
+
+@pytest.mark.parametrize(("method", "path"), STUBS)
+def test_stub_without_token_is_401_not_501(client: TestClient, method: str, path: str) -> None:
+    resp = _call(client, {}, method, path)
+    assert resp.status_code == 401
+    assert resp.json()["error"]["code"] == "AUTH_REQUIRED"
