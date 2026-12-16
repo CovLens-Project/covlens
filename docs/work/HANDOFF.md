@@ -1,27 +1,20 @@
 # 세션 인계
 
-마지막 갱신: 2026-12-16 12:40 KST · Orchestrator 세션(클라우드, Opus · High) · main `f183907`
+마지막 갱신: 2026-12-16 12:45 KST · Orchestrator 세션(클라우드, Opus · High) · main `d1a9d7f`
 
 ## 지금 어디까지
 
-1단계 묶음 1-a(A-01·C-01·F-01)와 1-b(C-02·C-03·C-04)는 main에 병합됐다. main 기준 백엔드 테스트 174개가 통과하고 골든 xfail은 없다. 묶음 1-c(A-03·A-05·G-01)는 구현과 Verifier 검증을 마쳤다. 지금은 PR #12·#13·#14의 CI와 자동 병합을 기다린다.
+1단계 묶음 1-a·1-b·1-c(A-01·C-01·F-01, C-02·C-03·C-04, A-03·A-05·G-01)가 모두 main에 병합됐다. main 기준 백엔드 테스트 215개, 웹 테스트 24개가 통과하고, typecheck·lint도 통과한다. 다음은 묶음 1-d다.
 
 ## 진행 중인 작업
 
-| 작업 | 브랜치 · worktree | 상태 | 다음 행동 |
-| --- | --- | --- | --- |
-| A-03 | feat/A-03-s3-storage · /home/claude/wt/A-03 | 검증 통과, PR #12 | CI 통과 → automerge. 병합 뒤 worktree 정리 |
-| A-05 | feat/A-05-settings-logging · /home/claude/wt/A-05 | 재검증 통과(마스킹 보강 97afd8b), PR #14 | 위와 같음 |
-| G-01 | feat/G-01-design-shell · /home/claude/wt/G-01 | 검증 통과, PR #13 | 위와 같음 |
+없음
 
 ## 열린 PR
 
 | PR | 작업 | 라벨 | 기다리는 것 |
 | --- | --- | --- | --- |
 | #11 | automerge concurrency를 PR별로(I-16) | needs-human | 상훈 병합(`.github` 변경) |
-| #12 | A-03 | verified | CI 초록 → automerge |
-| #13 | G-01 | verified | CI 초록 → automerge |
-| #14 | A-05 | verified | CI 초록 → automerge |
 
 #11이 병합되기 전에는 여러 PR이 같이 CI를 마치면 automerge 실행이 취소될 수 있다(I-16). 그런 PR은 main을 브랜치에 병합해 다시 푸시하면 CI가 다시 돌고 병합된다.
 
@@ -33,11 +26,10 @@
 
 ## 다음에 할 일 (순서대로)
 
-1. #12·#13·#14 병합 확인 → STATUS `done`, worktree 정리(`git worktree remove`)
-2. 정리 PR(chore): `frontend/tsconfig.tsbuildinfo`를 `.gitignore`에 넣고 추적 해제(I-18)
-3. 묶음 1-d: C-05(골든 하네스), A-02(워커), E-01. **A-02 지시서에 `sqlalchemy[asyncio]` 추가와 async 세션 테스트를 넣는다(I-09)**
-4. 묶음 1-e: A-04, G-02, H-01. G-02는 메뉴 href 확정, `page.tsx` 중첩 `<main>`과 한국어 문구 정리(G-01 Verifier 참고)
-5. F-02 지시서에 업로드 크기 검사를 넣는다. 등록 때 `head().size`로 보고, 넘으면 삭제 + 413(I-17). F-03 지시서에는 재시도 409를 넣는다(I-11)
+1. 정리 PR(chore): `frontend/tsconfig.tsbuildinfo`를 `.gitignore`에 넣고 추적 해제(I-18)
+2. 묶음 1-d: C-05(골든 하네스), A-02(워커), E-01. **A-02 지시서에 `sqlalchemy[asyncio]` 추가와 async 세션 테스트를 넣는다(I-09)**
+3. 묶음 1-e: A-04, G-02, H-01. G-02는 메뉴 href 확정, `page.tsx` 중첩 `<main>`과 한국어 문구 정리(G-01 Verifier 참고)
+4. F-02 지시서에 업로드 크기 검사를 넣는다. 등록 때 `head().size`로 보고, 넘으면 삭제 + 413(I-17). F-03 지시서에는 재시도 409를 넣는다(I-11)
 
 ## 최근 결정·이슈
 
@@ -56,7 +48,7 @@
   - DB: `covlens`, `covlens_test`, 작업별 `covlens_test_<id>`
   - 컨테이너가 새로 뜨면 `apt-get install -y postgresql-16-pgvector`부터 다시 한다.
 - **로컬 S3.** MinIO 다운로드가 막혀 있어서 `uvx --from 'moto[server]' moto_server -p 9000`을 백그라운드로 띄워 대신한다. 테스트 환경 변수는 `S3_ENDPOINT_URL=http://localhost:9000`, `AWS_ACCESS_KEY_ID=minioadmin`, `AWS_SECRET_ACCESS_KEY=minioadmin`이다. CI는 진짜 MinIO다.
-- **worktree.** `/home/claude/wt/<작업ID>`에 둔다. 만든 뒤 `uv sync --extra dev`, F·G 트랙은 `pnpm install`까지 하고 `frontend/node_modules/@covlens/contracts` 링크를 확인한다(I-18).
+- **worktree.** `/home/claude/wt/<작업ID>`에 둔다. 만든 뒤 `uv sync --extra dev`, F·G 트랙은 `pnpm install`까지 하고 `frontend/node_modules/@covlens/contracts` 링크를 확인한다(I-18). lockfile은 고쳐졌지만 예전에 설치한 `node_modules`에는 잘못된 링크가 남아 있을 수 있다. 그때는 `ln -sfn ../../../packages/contracts frontend/node_modules/@covlens/contracts`로 고친다.
 - **지시서.** `/home/claude/briefs/`에 있다. 컨테이너 디스크라 사라질 수 있다. 양식은 `.claude/skills/orchestrate/TASK_BRIEF_TEMPLATE.md`.
 - **git 작성자.** 박상훈 `133759257+noohsss@users.noreply.github.com`(저장소 설정). push는 `git -c push.negotiate=true push`.
 - **병합.** GitHub 병합 API 직접 호출은 막힌다(I-03). Verifier 통과 뒤에만 `verified` 라벨을 단다. Verifier를 거치지 않은 PR에 라벨을 달려고 하면 auto mode가 막는다. 그런 PR은 상훈에게 병합을 요청한다.
