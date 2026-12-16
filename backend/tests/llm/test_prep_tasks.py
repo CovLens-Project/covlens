@@ -395,3 +395,25 @@ def test_empty_translation_fails() -> None:
 def test_issue_lists_the_lost_fragment_not_the_whole_clause() -> None:
     issues = check_translation(VL_SOURCE, VL_GOOD.replace("30일이다", "있다"))
     assert all(len(i.source_text) < 30 for i in issues)
+
+
+def _cod_glossary() -> list[GlossaryEntry]:
+    entry = GlossaryEntry(
+        term="COD", ko="상업운전개시일", lang="en", source="docs/mock", status="confirmed"
+    )
+    return [entry]
+
+
+def test_acronym_term_does_not_match_ordinary_word_codes() -> None:
+    assert (
+        check_translation("The Grid Codes apply.", "계통 규정이 적용된다.", _cod_glossary()) == []
+    )
+    assert check_translation("The cod is fresh.", "대구는 신선하다.", _cod_glossary()) == []
+
+
+def test_acronym_term_still_enforced_when_uppercase() -> None:
+    wrong = check_translation("The COD is near.", "개시일이 가깝다.", _cod_glossary())
+    assert [i.kind for i in wrong] == ["glossary_violation"]
+    plural = check_translation("The CODs are near.", "개시일이 가깝다.", _cod_glossary())
+    assert [i.kind for i in plural] == ["glossary_violation"]
+    assert check_translation("The COD is near.", "상업운전개시일이 가깝다.", _cod_glossary()) == []

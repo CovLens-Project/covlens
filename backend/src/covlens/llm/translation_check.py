@@ -236,11 +236,15 @@ def check_translation(
     for entry in glossary:
         if entry.status != "confirmed":
             continue  # draft renderings are recommendations; enforcing them would invent policy
-        pattern = rf"(?<!\w){re.escape(entry.term)}(?:s|es)?(?!\w)"
-        if (
-            re.search(pattern, source, re.IGNORECASE)
-            and re.sub(r"\s+", "", entry.ko) not in squashed_ko
-        ):
+        # Acronyms match case-sensitively with a plain "s" plural only; otherwise the entry
+        # "COD" would fire on the ordinary word "Codes".
+        if entry.term.isalpha() and entry.term.isupper() and len(entry.term) <= 5:
+            pattern = rf"(?<!\w){re.escape(entry.term)}s?(?!\w)"
+            flags = 0
+        else:
+            pattern = rf"(?<!\w){re.escape(entry.term)}(?:s|es)?(?!\w)"
+            flags = re.IGNORECASE
+        if re.search(pattern, source, flags) and re.sub(r"\s+", "", entry.ko) not in squashed_ko:
             issues.append(
                 TranslationIssue(kind="glossary_violation", source_text=entry.term, detail=entry.ko)
             )
