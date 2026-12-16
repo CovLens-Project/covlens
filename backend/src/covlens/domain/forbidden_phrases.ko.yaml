@@ -1,0 +1,11 @@
+# Phrases a draft sentence must not contain (03 §4.8, 04_AGENT_WORKFLOW 06 step 4, 02 verdict policy).
+# Matching ignores whitespace. Entry: phrase, source (where the wording is documented).
+# Only the first two wordings are quoted in docs/; the rest are the same kind of legal-conclusion
+# expression and need a domain reviewer's confirmation (source "미확인").
+phrases:
+  - {phrase: 위반 확정, source: "docs/design/03_AGENT_GRAPH.md §4.8; docs/planning/02_DOMAIN_SPEC.md"}
+  - {phrase: 계약 위반이다, source: "docs/design/03_AGENT_GRAPH.md §4.8"}
+  - {phrase: 위반으로 확정, source: "미확인(도메인 검토 필요): variant of 위반 확정"}
+  - {phrase: 위반이 확정, source: "미확인(도메인 검토 필요): variant of 위반 확정"}
+  - {phrase: 계약을 위반했다, source: "미확인(도메인 검토 필요): variant of 계약 위반이다"}
+  - {phrase: 계약을 위반하였다, source: "미확인(도메인 검토 필요): variant of 계약 위반이다"}

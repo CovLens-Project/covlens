@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from covlens.llm.backend import LlmPayload
 from covlens.llm.prep import MAX_DEFINITION_CHARS, MetricInfo, clip
 from covlens.llm.schemas import RuleDraft
-from covlens.llm.translation_check import _NUM, _canon, _dates_with_spans
+from covlens.llm.translation_check import NUM, canon, dates_with_spans
 
 MAX_EVIDENCE_ITEMS = 8  # a rule rests on a few clauses; more only dilutes the prompt
 MAX_EVIDENCE_CHARS = 1500  # same cap as one clause in prep (Q-04: excerpts, never whole documents)
@@ -133,17 +133,17 @@ def _squash_ws(text: str) -> str:
 
 
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-_NUMERIC_VALUE = re.compile(rf"\s*({_NUM})\s*%?\s*")
+_NUMERIC_VALUE = re.compile(rf"\s*({NUM})\s*%?\s*")
 
 
 def _value_in_quote(value: str, quote: str) -> bool:
     """A number matches regardless of thousands/decimal style (`1.400` = `1,400`)."""
     numeric = _NUMERIC_VALUE.fullmatch(value)
     if numeric:
-        wanted = _canon(numeric[1])
-        return any(_canon(tok) == wanted for tok in re.findall(_NUM, quote))
+        wanted = canon(numeric[1])
+        return any(canon(tok) == wanted for tok in re.findall(NUM, quote))
     if _ISO_DATE.fullmatch(value.strip()):
-        return any(d.isoformat() == value.strip() for d, _, _ in _dates_with_spans(quote))
+        return any(d.isoformat() == value.strip() for d, _, _ in dates_with_spans(quote))
     # Numbers written in words ("doce meses"): only a literal copy counts.
     return _squash_ws(value).casefold() in _squash_ws(quote).casefold()
 

@@ -48,7 +48,7 @@ _MONTHS = {
 }  # fmt: skip
 _MONTH_RE = "|".join(sorted(_MONTHS, key=len, reverse=True))
 
-_NUM = r"\d+(?:[.,]\d+)*"
+NUM = r"\d+(?:[.,]\d+)*"
 _ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 _DMY_DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
 _DAY_MONTH_DATE = re.compile(
@@ -74,23 +74,23 @@ _CURRENCY_MARKERS = {
 }
 _SYMBOLS = r"US\$|£|€|\$|USD|GBP|EUR|MXN|COP"
 _CURRENCY = re.compile(
-    rf"(?P<sym>{_SYMBOLS})\s?(?P<num>{_NUM})|(?P<num2>{_NUM})\s?(?P<sym2>USD|GBP|EUR|MXN|COP)\b"
+    rf"(?P<sym>{_SYMBOLS})\s?(?P<num>{NUM})|(?P<num2>{NUM})\s?(?P<sym2>USD|GBP|EUR|MXN|COP)\b"
 )
 _PERCENT = re.compile(
-    rf"(?P<num>{_NUM})\s*(?:%|per\s*cent\b|percent\b|por\s*ciento\b)", re.IGNORECASE
+    rf"(?P<num>{NUM})\s*(?:%|per\s*cent\b|percent\b|por\s*ciento\b)", re.IGNORECASE
 )
-_KO_PERCENT = re.compile(rf"(?P<num>{_NUM})\s*(?:%|퍼센트|프로)")
-_REF_KEYWORD = re.compile(
+_KO_PERCENT = re.compile(rf"(?P<num>{NUM})\s*(?:%|퍼센트|프로)")
+REF_KEYWORD = re.compile(
     r"\b(?:clauses?|cláusulas?|clausulas?|artículos?|articulos?|articles?|conditions?"
     r"|paragraphs?|schedules?|sections?|sc|anexos?|annex(?:es)?)\s*"
     r"(?P<id>\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))*|(?-i:[IVX]+)\b)",
     re.IGNORECASE,
 )
-_REF_BARE = re.compile(r"(?<![\d.])\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))+")
-_NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({_NUM})")
+REF_BARE = re.compile(r"(?<![\d.])\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))+")
+_NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({NUM})")
 
 
-def _canon(token: str) -> str:
+def canon(token: str) -> str:
     """Locale-neutral form of a numeric token so `1,400` and `1.400` (es) compare equal."""
     has_dot, has_comma = "." in token, "," in token
     if has_dot and has_comma:
@@ -116,7 +116,7 @@ def _canon(token: str) -> str:
         return token
 
 
-def _blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
+def blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
     chars = list(text)
     for start, end in spans:
         chars[start:end] = " " * (end - start)
@@ -130,7 +130,7 @@ def _valid(y: int, m: int, d: int) -> date | None:
         return None
 
 
-def _dates_with_spans(text: str) -> list[tuple[date, tuple[int, int], str]]:
+def dates_with_spans(text: str) -> list[tuple[date, tuple[int, int], str]]:
     found: list[tuple[date, tuple[int, int], str]] = []
 
     def add(d: date | None, m: re.Match[str]) -> None:
@@ -153,10 +153,10 @@ def _dates_with_spans(text: str) -> list[tuple[date, tuple[int, int], str]]:
 
 
 def _strip_structured(text: str) -> str:
-    spans = [span for _, span, _ in _dates_with_spans(text)]
-    text = _blank(text, spans)
-    for pattern in (_CURRENCY, _PERCENT, _KO_PERCENT, _REF_KEYWORD, _REF_BARE):
-        text = _blank(text, [m.span() for m in pattern.finditer(text)])
+    spans = [span for _, span, _ in dates_with_spans(text)]
+    text = blank(text, spans)
+    for pattern in (_CURRENCY, _PERCENT, _KO_PERCENT, REF_KEYWORD, REF_BARE):
+        text = blank(text, [m.span() for m in pattern.finditer(text)])
     return text
 
 
@@ -175,16 +175,16 @@ def check_translation(
     spans: list[tuple[int, int]] = []
 
     # Dates first: their digits must not be judged as loose numbers afterwards.
-    target_dates = {d for d, _, _ in _dates_with_spans(translated)}
-    for d, span, raw in _dates_with_spans(source):
+    target_dates = {d for d, _, _ in dates_with_spans(translated)}
+    for d, span, raw in dates_with_spans(source):
         spans.append(span)
         if d not in target_dates:
             issues.append(
                 TranslationIssue(kind="date_missing", source_text=raw, detail=d.isoformat())
             )
-    rest = _blank(source, spans)
+    rest = blank(source, spans)
 
-    target_numbers = {_canon(t) for t in re.findall(_NUM, translated)}
+    target_numbers = {canon(t) for t in re.findall(NUM, translated)}
 
     spans = []
     for m in _CURRENCY.finditer(rest):
@@ -192,30 +192,30 @@ def check_translation(
         number = m["num"] or m["num2"]
         code = _CURRENCY_CODES[(m["sym"] or m["sym2"]).lower()]
         has_marker = any(mark in translated for mark in _CURRENCY_MARKERS[code])
-        if _canon(number) not in target_numbers or not has_marker:
+        if canon(number) not in target_numbers or not has_marker:
             issues.append(
                 TranslationIssue(kind="currency_missing", source_text=m.group(0), detail=code)
             )
-    rest = _blank(rest, spans)
+    rest = blank(rest, spans)
 
-    target_percents = {_canon(m["num"]) for m in _KO_PERCENT.finditer(translated)}
+    target_percents = {canon(m["num"]) for m in _KO_PERCENT.finditer(translated)}
     spans = []
     for m in _PERCENT.finditer(rest):
         spans.append(m.span())
-        if _canon(m["num"]) not in target_percents:
+        if canon(m["num"]) not in target_percents:
             issues.append(TranslationIssue(kind="percent_missing", source_text=m.group(0)))
-    rest = _blank(rest, spans)
+    rest = blank(rest, spans)
 
     spans = []
     refs: list[str] = []
-    for m in _REF_KEYWORD.finditer(rest):
+    for m in REF_KEYWORD.finditer(rest):
         spans.append(m.span())
         refs.append(m["id"])
-    rest = _blank(rest, spans)
-    for m in _REF_BARE.finditer(rest):
+    rest = blank(rest, spans)
+    for m in REF_BARE.finditer(rest):
         spans.append(m.span())
         refs.append(m.group(0))
-    rest = _blank(rest, spans)
+    rest = blank(rest, spans)
     squashed = _squash(translated)
     for ref in dict.fromkeys(refs):
         pattern = rf"(?<!\d)(?<!\d\.){re.escape(ref.lower())}(?!\d)"
@@ -224,9 +224,9 @@ def check_translation(
 
     # Count loose numbers after both sides lose their dates, amounts, percentages and clause
     # numbers; otherwise the "30" of "30 June" would cover a missing "30 days".
-    available = Counter(_canon(m[1]) for m in _NUMBER.finditer(_strip_structured(translated)))
+    available = Counter(canon(m[1]) for m in _NUMBER.finditer(_strip_structured(translated)))
     for m in _NUMBER.finditer(rest):
-        key = _canon(m[1])
+        key = canon(m[1])
         if available[key] > 0:
             available[key] -= 1
         else:
