@@ -16,6 +16,7 @@ from covlens.search.hybrid import (
     extract_clause_numbers,
     extract_numbers,
     hybrid_search,
+    keyword_tokens,
     rrf_merge,
 )
 from search.seed import CLAUSES_V1, Corpus, seed_corpus
@@ -237,3 +238,73 @@ async def test_one_hit_per_clause(
     hits = await search(sessions, "records audit metered output", flt(corpus))
     ids = [h.clause_id for h in hits]
     assert len(ids) == len(set(ids))
+
+
+def test_keyword_tokens_rules() -> None:
+    assert keyword_tokens("The Charge, the CHARGE of 97%!") == ["the", "charge"]
+    assert keyword_tokens("a:* & b | !c ('x') \\") == []
+    assert keyword_tokens("cláusula 10.1(k) Año") == ["cláusula", "año"]
+    assert len(keyword_tokens(" ".join(f"word{i}" for i in range(100)))) == 32
+
+
+async def test_keyword_branch_is_or_not_and(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus
+) -> None:
+    # "zebra" and "quantum" are in no clause: with AND nothing would match
+    query = "which clause says the offtaker must pay zebra quantum"
+    hits = await search(
+        sessions, query, flt(corpus, document_version_ids=[corpus.v1]), mode="keyword"
+    )
+    assert any(h.ranks.keyword is not None for h in hits)
+
+
+async def test_keyword_more_shared_words_rank_higher(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus
+) -> None:
+    hits = await search(
+        sessions,
+        "capacity charge availability below contract year",
+        flt(corpus, document_version_ids=[corpus.v1]),
+        mode="keyword",
+    )
+    keyword_hits = sorted((h for h in hits if h.ranks.keyword), key=lambda h: h.ranks.keyword or 0)
+    assert keyword_hits[0].clause_no == "7.1(d)"
+    assert keyword_hits[0].ranks.keyword == 1
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "keyword"])
+async def test_special_characters_do_not_break_search(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus, mode: SearchMode
+) -> None:
+    query = "capacity' & charge | !(availability):* \\ \"quoted\" it's <-> 97%"
+    hits = await search(sessions, query, flt(corpus), mode=mode)
+    assert any(h.ranks.keyword is not None for h in hits)
+
+
+async def test_short_tokens_only_skip_keyword_branch(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus
+) -> None:
+    hits = await search(sessions, "of a to in ?", flt(corpus), mode="keyword")
+    assert hits == []
+    hybrid = await search(sessions, "of a to in ?", flt(corpus))
+    assert all(h.ranks.keyword is None for h in hybrid)
+
+
+async def test_exact_clause_no_still_first_with_or_keyword(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus
+) -> None:
+    query = "clause 7.1(d) terminate Seller fails to pay thirty days"
+    hits = await search(sessions, query, flt(corpus, document_version_ids=[corpus.v1]))
+    assert hits[0].clause_no == "7.1(d)"
+    assert any(h.clause_no == "10.1(k)" and h.ranks.keyword for h in hits)
+
+
+async def test_keyword_respects_filters(
+    sessions: async_sessionmaker[AsyncSession], corpus: Corpus
+) -> None:
+    query = "offtaker payment capacity charge unrelated words"
+    f = flt(corpus, document_version_ids=[corpus.v2], languages=["en"],
+            reference_date=dt.date(2025, 6, 1))  # fmt: skip
+    hits = await search(sessions, query, f, mode="keyword")
+    assert hits
+    assert versions(hits) == {corpus.v2}
