@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
 import { PID_AT, PID_VL } from "../mocks/data";
 import { currentPath, resetNavigation } from "../mocks/navigation";
-import { resetRuns } from "../mocks/runs";
+import { readRun, resetRuns } from "../mocks/runs";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { IntakeScreen } from "./(app)/runs/new/IntakeScreen";
@@ -176,6 +176,10 @@ describe("run progress", () => {
 
   it("groups nodes into three stages and shows the prep branches side by side", async () => {
     const rid = await createdRun();
+    // Pin the first phase: the mock advances on every read and polling runs every 20 ms here,
+    // so under a loaded test run a second poll could land before these assertions.
+    const firstPhase = readRun(rid);
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json(firstPhase)));
     render(wrap(<ProgressScreen rid={rid} />));
     for (const k of ["stage_1", "stage_2", "stage_3"] as const) await screen.findByRole("region", { name: L.run_progress[k] });
     const group = screen.getByRole("group", { name: L.run_progress.parallel_note });
