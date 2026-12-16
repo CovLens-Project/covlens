@@ -35,3 +35,6 @@ eval/results/
 # Local build output
 dist/
 build/
+
+# AWS setup config (infra/aws/README.md)
+infra/aws/config.sh
