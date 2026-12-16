@@ -9,6 +9,7 @@ import os
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,7 +17,7 @@ from sqlalchemy.orm import Session
 from covlens.api.auth import hash_password, normalize_email
 from covlens.db.models.accounts import Project, User
 from covlens.db.session import make_sync_engine, make_sync_session_factory
-from covlens.domain.types import Role
+from covlens.domain.types import AssetType, Country, Role, Strategy
 
 
 class SeedError(Exception):
@@ -37,6 +38,12 @@ class _ProjectSpec:
     name: str
     language: str
     config_key: str
+    asset_type: AssetType
+    capacity_value: Decimal
+    capacity_unit: str
+    strategy: Strategy
+    country: Country
+    timezone: str
 
 
 _USERS = (
@@ -46,8 +53,31 @@ _USERS = (
 # Names and languages are not in the project YAML; they come from its header comments and the
 # source documents (VL: English, AT: Spanish). config_key is the YAML file stem (04 §2.1).
 _PROJECTS = (
-    _ProjectSpec("VL", "Viking Link", "en", "vl"),
-    _ProjectSpec("AT", "AT Solar", "es", "at"),
+    # Capacity: CASE-2 rated_capacity_mw 1400, CASE-3 asset label "180 MW".
+    _ProjectSpec(
+        "VL",
+        "Viking Link",
+        "en",
+        "vl",
+        AssetType.SUBSEA_INTERCONNECTOR,
+        Decimal(1400),
+        "MW",
+        Strategy.GRID_INFRA,
+        Country.GB,
+        "Europe/London",
+    ),
+    _ProjectSpec(
+        "AT",
+        "AT Solar",
+        "es",
+        "at",
+        AssetType.SOLAR,
+        Decimal(180),
+        "MW",
+        Strategy.RENEWABLES,
+        Country.MX,
+        "America/Mexico_City",
+    ),
 )
 
 
@@ -96,6 +126,12 @@ def seed(session: Session, env: Mapping[str, str], *, reset_passwords: bool = Fa
                     language=project_spec.language,
                     config_key=project_spec.config_key,
                     auto_publish=False,
+                    asset_type=project_spec.asset_type.value,
+                    capacity_value=project_spec.capacity_value,
+                    capacity_unit=project_spec.capacity_unit,
+                    strategy=project_spec.strategy.value,
+                    country=project_spec.country.value,
+                    timezone=project_spec.timezone,
                 )
             )
             lines.append(f"project created: {project_spec.code}")
