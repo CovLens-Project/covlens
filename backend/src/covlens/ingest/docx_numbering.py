@@ -226,11 +226,16 @@ class DocxNumbering:
         counters = self._counters.setdefault(definition.abstract_id, {})
         if num_id not in self._seen_nums:
             self._seen_nums.add(num_id)
-            # First use of a numId with startOverride restarts that level and below.
+            # First use of a numId restarts only the overridden levels at this
+            # paragraph's level or deeper. Shallower counters belong to the shared
+            # abstractNum and stay (a clause counter must survive a sibling numId).
             for level_no, start in sorted(definition.start_overrides.items()):
-                for deeper in [k for k in counters if k > level_no]:
-                    del counters[deeper]
-                counters[level_no] = start if level_no < ilvl else start - 1
+                if level_no < ilvl:
+                    continue
+                if level_no == ilvl:
+                    counters[level_no] = start - 1
+                else:
+                    counters.pop(level_no, None)
         counters[ilvl] = counters[ilvl] + 1 if ilvl in counters else start_of(ilvl)
         for deeper in [k for k in counters if k > ilvl]:
             del counters[deeper]
