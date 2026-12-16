@@ -19,7 +19,7 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models.documents import Clause
-from covlens.domain.config import ClausePattern
+from covlens.domain.config import ClausePattern, DefinitionPattern
 from covlens.ingest.text import PageText, TextExtraction, TextLine
 
 logger = logging.getLogger(__name__)
@@ -32,9 +32,9 @@ _INDENT_TOLERANCE_PT = 3.0
 _MARGIN_BAND = 0.07
 
 # "Clause 7 ........ 12" or "Clause 7 Definitions    12": table of contents entry.
-_TOC_LINE = re.compile(r"(?:\.{2,}|…|\s{3,}|\t)\s*\d{1,4}\s*$")
+_TOC_LINE = re.compile(r"(?:\.{2,}|…|\s{3,}|\t)\s*[0-9]{1,4}\s*$")
 _PAGE_NUMBER_LINE = re.compile(
-    r"^\W*(?:(?:page|p\.|pág\.?|página)\s*)?\d{1,4}(?:\s*(?:of|de|/)\s*\d{1,4})?\W*$",
+    r"^\W*(?:(?:page|p\.|pág\.?|página)\s*)?[0-9]{1,4}(?:\s*(?:of|de|/)\s*[0-9]{1,4})?\W*$",
     re.IGNORECASE,
 )
 # A bare number or "(a)" that is a heading must be left-aligned with its siblings; a line this
@@ -50,15 +50,31 @@ _RUNNING_LINE_MIN_CHARS = 12
 # has a handful of those at most. A bare integer is never counted: table cells are integers,
 # and a body page full of figures must not vanish as a contents page.
 _TOC_SHARE = 0.5
-_TOC_MIN_LINES = 4
-_INTEGER_ONLY = re.compile(r"\W*\d+\W*$")
-_TOC_HEADER = re.compile(
-    r"^(?:contents|table of contents|[ií]ndice|cl[aá]usulas)(?:\s+\d{1,3})?$", re.I
+# Contents pages of the model contract carry the page number as a separate integer line at the
+# right edge, never at the end of the entry line (D-30). Such a page is a contents page when its
+# right-edge integers are about as many as its number lines on the left (one per entry).
+_TOC_PAGE_NUMBER_X = 0.6  # share of the page width from which an integer line is a page number
+_TOC_COUNT_TOLERANCE = 0.25  # allowed relative gap between the two counts
+_TOC_MIN_DOTTED_SHARE = (
+    0.25  # left number lines that are not bare integers ("7.1"); tables have none
 )
-_DIGITS = re.compile(r"\d+")
+# Left edge of the right-hand column is found from the connector lines; this much slack around it.
+_COLUMN_TOLERANCE_PT = 3.0
+# A term wrapped over more lines than this is not a term.
+_MAX_TERM_LINES = 4
+# Roman numerals that are also letters: alphabetic only right after the previous letter's
+# predecessor ("(h)" then "(i)"), else a roman numeral item that stays in its parent's text.
+_AMBIGUOUS_ROMAN = {"(i)": "h", "(v)": "u", "(x)": "w"}
+_TOC_MIN_LINES = 4
+_INTEGER_ONLY = re.compile(r"\W*[0-9]+\W*$")
+_PAGE_NUMBER_ONLY = re.compile(r"[0-9]{1,4}$")
+_TOC_HEADER = re.compile(
+    r"^(?:contents|table of contents|[ií]ndice|cl[aá]usulas)(?:\s+[0-9]{1,3})?$", re.I
+)
+_DIGITS = re.compile(r"[0-9]+")
 _WHITESPACE = re.compile(r"\s+")
 _NUMBER_KEYWORDS = {"clause", "clausula"}  # clause_no is the bare number for these
-_SPECIAL_CONDITION = re.compile(r"special\s+condition\s*(\d.*)$", re.I)
+_SPECIAL_CONDITION = re.compile(r"special\s+condition\s*([0-9].*)$", re.I)
 _TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
 
 
@@ -104,7 +120,7 @@ def normalize_clause_no(matched: str) -> str:
     special = _SPECIAL_CONDITION.match(text)
     if special is not None:
         text = f"SC{special.group(1)}"
-    keyword_match = re.match(r"[^\W\d_]+", text)
+    keyword_match = re.match(r"[^\W0-9_]+", text)
     keyword = keyword_match.group(0) if keyword_match else ""
     number = _WHITESPACE.sub("", text[len(keyword) :])
     folded = _strip_accents(keyword).lower()
@@ -116,7 +132,7 @@ def normalize_clause_no(matched: str) -> str:
         return number
     if folded == "sc":
         # "4a.18(b)": only the condition's own letter is upper case
-        head = re.match(r"\d+[A-Za-z]?", number)
+        head = re.match(r"[0-9]+[A-Za-z]?", number)
         cut = head.end() if head else 0
         return f"SC{number[:cut].upper()}{number[cut:]}"
     if folded.startswith("paragraph"):
@@ -124,11 +140,12 @@ def normalize_clause_no(matched: str) -> str:
     return f"{folded.capitalize()} {number}"
 
 
-_PARA_ITEM = r"\d+(?:\([A-Za-z]\))*"
+_PARA_ITEM = r"[0-9]+(?:\([A-Za-z]\))*"
 _PARA_LIST = (
-    rf"{_PARA_ITEM}(?:\s+(?:and|or)\s+{_PARA_ITEM}|\s*,\s*(?:(?:and|or)\s+)?\d+(?:\([A-Za-z]\))+)*"
+    rf"{_PARA_ITEM}(?:\s+(?:and|or)\s+{_PARA_ITEM}"
+    r"|\s*,\s*(?:(?:and|or)\s+)?[0-9]+(?:\([A-Za-z]\))+)*"
 )
-_CONDITION = r"(?:special\s+conditions?|SC)\s*(?P<cond>\d+[A-Za-z]?)"
+_CONDITION = r"(?:special\s+conditions?|SC)\s*(?P<cond>[0-9]+[A-Za-z]?)"
 _PARAGRAPH_OF_CONDITION = re.compile(
     rf"\bparagraphs?\s+(?P<nums>{_PARA_LIST})\s+(?:of|in)\s+(?:the\s+)?{_CONDITION}(?![\w.])",
     re.IGNORECASE,
@@ -142,7 +159,7 @@ _PARA_NUMBER = re.compile(_PARA_ITEM)
 
 def special_condition_of(clause_no: str) -> str | None:
     """ "SC4" for "SC4.18(a)": the condition a paragraph key belongs to, if it has one."""
-    match = re.match(r"SC\d+[A-Z]?(?=\.|$)", clause_no)
+    match = re.match(r"SC[0-9]+[A-Z]?(?=\.|$)", clause_no)
     return match.group(0) if match else None
 
 
@@ -200,6 +217,7 @@ class _Line:
     font_size: float | None
     bold: bool | None
     first_in_block: bool
+    page_width: float | None = None
 
 
 @dataclass(frozen=True)
@@ -258,8 +276,7 @@ def _classify(line: _Line, patterns: list[ClausePattern], cues: _Cues) -> _Hit |
         return None
 
     number = normalize_clause_no(matched)
-    if pattern.parent:
-        number = number.rstrip(".")
+    number = number.rstrip(".")  # "5." numbered titles and relative paragraphs
     return _Hit(pattern, matched, number)
 
 
@@ -295,14 +312,22 @@ def _page_lines(page: PageText) -> list[tuple[_Line, TextLine | None]]:
             for index, tl in enumerate(block.lines):
                 text = unicodedata.normalize("NFC", tl.text).strip()
                 if text:
-                    line = _Line(text, page.number, tl.bbox, tl.font_size, tl.bold, index == 0)
+                    line = _Line(
+                        text, page.number, tl.bbox, tl.font_size, tl.bold, index == 0, page.width
+                    )
                     lines.append((line, tl))
         else:
             for index, part in enumerate(block.text.split("\n")):
                 text = unicodedata.normalize("NFC", part).strip()
                 if text:
                     line = _Line(
-                        text, page.number, block.bbox, block.font_size, block.bold, index == 0
+                        text,
+                        page.number,
+                        block.bbox,
+                        block.font_size,
+                        block.bold,
+                        index == 0,
+                        page.width,
                     )
                     lines.append((line, None))
     return lines
@@ -367,6 +392,23 @@ def _is_toc_page(
     return entries >= _TOC_MIN_LINES and entries / len(lines) >= _TOC_SHARE
 
 
+def _has_page_number_column(lines: list[_Line], patterns: list[ClausePattern]) -> bool:
+    """Right-edge integer lines roughly match the number lines on the left (D-30)."""
+    right = left = dotted = 0
+    for line in lines:
+        if line.bbox is None or line.page_width is None:
+            continue
+        if line.bbox[0] >= line.page_width * _TOC_PAGE_NUMBER_X:
+            right += _PAGE_NUMBER_ONLY.match(line.text) is not None
+        elif any(p.compiled.fullmatch(line.text) for p in patterns):
+            left += 1
+            dotted += _INTEGER_ONLY.match(line.text) is None
+    if right < _TOC_MIN_LINES or left == 0:
+        return False
+    close = abs(right - left) <= _TOC_COUNT_TOLERANCE * max(right, left)
+    return close and dotted >= _TOC_MIN_DOTTED_SHARE * left
+
+
 def _body_lines(
     extraction: TextExtraction, patterns: list[ClausePattern]
 ) -> list[tuple[int, _Line]]:
@@ -416,13 +458,14 @@ def _without_contents_pages(
     skipped: set[int] = set()
     for number, page_lines in by_page.items():
         has_header = any(_TOC_HEADER.match(ln.text) for ln in page_lines)
+        reason = None
         if _is_toc_page(page_lines, patterns, cues, has_header):
+            reason = "contents header" if has_header else "mostly clause-number lines"
+        elif _has_page_number_column(page_lines, patterns):
+            reason = "page-number column"
+        if reason is not None:
             skipped.add(number)
-            logger.info(
-                "skipped page %d as contents page (%s)",
-                number,
-                "contents header" if has_header else "mostly clause-number lines",
-            )
+            logger.info("skipped page %d as contents page (%s)", number, reason)
     return [ln for number, ln in lines if number not in skipped]
 
 
@@ -437,7 +480,12 @@ def _first_level_left(
     xs: dict[str, Counter[int]] = {}
     for line in lines:
         hit = _classify(line, patterns, cues)
-        if hit is not None and hit.pattern.parent and line.bbox is not None:
+        if (
+            hit is not None
+            and hit.pattern.parent
+            and hit.number not in _AMBIGUOUS_ROMAN
+            and line.bbox is not None
+        ):
             xs.setdefault(hit.pattern.name, Counter())[round(line.bbox[0])] += 1
     # Ties go to the leftmost position.
     return {
@@ -470,7 +518,10 @@ def _union(boxes: list[tuple[float, float, float, float]]) -> tuple[float, float
 
 
 def split_clauses(
-    extraction: TextExtraction, patterns: list[ClausePattern], language: str
+    extraction: TextExtraction,
+    patterns: list[ClausePattern],
+    language: str,
+    definitions: list[DefinitionPattern] | None = None,
 ) -> list[ClauseDraft]:
     """Split a document into clauses.
 
@@ -479,6 +530,7 @@ def split_clauses(
     `(document_version_id, clause_no)` key stays unique, and a warning is logged.
     A clause spans from its heading page through the pages without a text layer that
     follow it, so a scanned page inside or after a clause flags `needs_source_check`.
+    A clause that `definitions` marks as a definitions clause is split per term (D-30).
     """
     lang_patterns = [p for p in patterns if p.lang == language]
     paginated = extraction.paginated
@@ -494,17 +546,36 @@ def split_clauses(
     # Latest heading per pattern: (sequence, clause number). A relative number hangs below
     # the newest of its parents; a new heading cuts off whatever hung below its own kind.
     anchors: dict[str, tuple[int, str]] = {}
+    last_letter: dict[tuple[int, str], str] = {}  # newest alphabetic item per parent heading
+    definitions = [d for d in definitions or [] if d.lang == language]
+    open_definition: tuple[DefinitionPattern, str] | None = None  # (pattern, heading pattern)
     groups: list[tuple[str, str, list[_Line]]] = []
     for line in lines:
-        hit = _classify(line, lang_patterns, cues)
+        hit = _classify(line, lang_patterns, cues) or _joined_item(
+            line, lang_patterns, cues, anchors, last_letter
+        )
+        if hit is not None and _is_roman_item(hit, anchors, last_letter):
+            hit = None  # an item of the item above, kept in its text (D-30)
+        if hit is not None and open_definition and open_definition[1] in hit.pattern.parent:
+            hit = None  # "(a)" inside a definition belongs to that definition
         clause_no = None if hit is None else _absolute_no(hit, anchors)
         if hit is not None and clause_no is not None:
+            parent = _parent_anchor(hit, anchors)
+            if parent is not None and hit.number.startswith("("):
+                last_letter[parent] = hit.number[1:-1]
             groups.append((hit.matched, clause_no, [line]))
             for name in below[hit.pattern.name]:
                 anchors.pop(name, None)
             anchors[hit.pattern.name] = (len(groups), clause_no)
+            open_definition = None
+            for definition in definitions:
+                if definition.parent_re.fullmatch(clause_no):
+                    open_definition = (definition, hit.pattern.name)
+                    break
         elif groups:
             groups[-1][2].append(line)
+
+    groups = [part for group in groups for part in _split_definitions(group, definitions)]
 
     drafts: list[ClauseDraft] = []
     counts: dict[str, int] = {}
@@ -545,14 +616,171 @@ def split_clauses(
     return drafts
 
 
+def _parent_anchor(hit: _Hit, anchors: dict[str, tuple[int, str]]) -> tuple[int, str] | None:
+    parents = [anchors[name] for name in hit.pattern.parent if name in anchors]
+    return max(parents) if parents else None
+
+
 def _absolute_no(hit: _Hit, anchors: dict[str, tuple[int, str]]) -> str | None:
     if not hit.pattern.parent:
         return hit.number
-    parents = [anchors[name] for name in hit.pattern.parent if name in anchors]
-    if not parents:
+    parent = _parent_anchor(hit, anchors)
+    if parent is None:
         return None  # a "(a)" before any clause it could belong to is plain text
-    base = _TRAILING_SUB_ITEMS.sub("", max(parents)[1])
+    base = _TRAILING_SUB_ITEMS.sub("", parent[1])
     return base + hit.number if hit.number.startswith("(") else f"{base}.{hit.number}"
+
+
+def _is_roman_item(
+    hit: _Hit, anchors: dict[str, tuple[int, str]], last_letter: dict[tuple[int, str], str]
+) -> bool:
+    """ "(i)", "(v)", "(x)" that continue no alphabet are roman numerals, not clauses.
+
+    They are letters only straight after "(h)", "(u)", "(w)" of the same parent; a second "(i)"
+    under the same parent therefore is a numeral. "(ii)" and the like never match a one-letter
+    item pattern, so they stay in the text without help (D-30).
+    """
+    previous = _AMBIGUOUS_ROMAN.get(hit.number)
+    if previous is None or not hit.pattern.parent:
+        return False
+    parent = _parent_anchor(hit, anchors)
+    return parent is None or last_letter.get(parent) != previous
+
+
+def _joined_item(
+    line: _Line,
+    patterns: list[ClausePattern],
+    cues: _Cues,
+    anchors: dict[str, tuple[int, str]],
+    last_letter: dict[tuple[int, str], str],
+) -> _Hit | None:
+    """ "(m) text" on one line: an item only if it is the next letter at the items' own indent.
+
+    A citation "(m)" in the middle of a paragraph is not at that indent, and it does not follow
+    the previous sibling "(l)" (D-30).
+    """
+    if line.bbox is None or not line.first_in_block:
+        return None
+    for pattern in patterns:
+        match = pattern.compiled.match(line.text)
+        if not (pattern.parent and pattern.cue == "standalone" and match):
+            continue
+        left = cues.item_left.get(pattern.name)
+        number = normalize_clause_no(match.group(0))
+        letter = re.fullmatch(r"\(([a-z])\)", number)
+        if left is None or letter is None or abs(line.bbox[0] - left) > _INDENT_TOLERANCE_PT:
+            continue
+        hit = _Hit(pattern, match.group(0), number)
+        parent = _parent_anchor(hit, anchors)
+        if parent is not None and last_letter.get(parent) == chr(ord(letter.group(1)) - 1):
+            return hit
+    return None
+
+
+def _clean_term(raw: str) -> str:
+    text = _WHITESPACE.sub(" ", unicodedata.normalize("NFC", raw)).strip()
+    return text.strip('“”"').strip()
+
+
+_Group = tuple[str, str, list[_Line]]
+
+
+def _split_definitions(group: _Group, definitions: list[DefinitionPattern]) -> list[_Group]:
+    matched, clause_no, lines = group
+    for definition in definitions:
+        if not definition.parent_re.fullmatch(clause_no):
+            continue
+        columns = definition.layout == "columns" and all(ln.bbox for ln in lines)
+        intro, entries = (
+            _columns_entries(lines, definition) if columns else _inline_entries(lines, definition)
+        )
+        if not entries:
+            return [group]
+        logger.info("split %s into %d definitions", clause_no, len(entries))
+        return [(matched, clause_no, intro)] + [
+            (term, f"{clause_no}:{term}", entry_lines) for term, entry_lines in entries
+        ]
+    return [group]
+
+
+def _inline_entries(
+    lines: list[_Line], definition: DefinitionPattern
+) -> tuple[list[_Line], list[tuple[str, list[_Line]]]]:
+    intro = lines[:1]
+    entries: list[tuple[str, list[_Line]]] = []
+    for line in lines[1:]:
+        head = definition.entry_re.match(line.text)
+        if head is not None:
+            entries.append((_clean_term(head.group(1)), [line]))
+        elif entries:
+            entries[-1][1].append(line)
+        else:
+            intro.append(line)
+    return intro, entries
+
+
+def _left_of(line: _Line) -> float:
+    return line.bbox[0] if line.bbox else 0.0
+
+
+def _top_of(line: _Line) -> float:
+    return line.bbox[1] if line.bbox else 0.0
+
+
+def _columns_entries(
+    lines: list[_Line], definition: DefinitionPattern
+) -> tuple[list[_Line], list[tuple[str, list[_Line]]]]:
+    """Terms in a left column and definitions in a right one, paired by height (D-30)."""
+    connector = definition.connector_re
+    starts = [round(_left_of(ln)) for ln in lines[1:] if connector.match(ln.text)]
+    if not starts:
+        return lines[:1], []
+    split_x = Counter(starts).most_common(1)[0][0] - _COLUMN_TOLERANCE_PT
+
+    intro = lines[:1]
+    terms: list[list[_Line]] = []  # left-column lines per entry, in reading order
+    right_of: list[list[_Line]] = []
+    pages = sorted({ln.page for ln in lines[1:]})
+    for page in pages:
+        on_page = [ln for ln in lines[1:] if ln.page == page]
+        left = sorted((ln for ln in on_page if _left_of(ln) < split_x), key=lambda ln: _top_of(ln))
+        right = sorted(
+            (ln for ln in on_page if _left_of(ln) >= split_x), key=lambda ln: _top_of(ln)
+        )
+        before = len(terms)  # entries of earlier pages
+        starts_here: list[tuple[float, int]] = []  # (top, entry index) of this page
+        unclosed = False
+        for ln in left:
+            if unclosed and terms:
+                terms[-1].append(ln)
+            elif definition.term_start_re.match(ln.text):
+                terms.append([ln])
+                right_of.append([])
+                starts_here.append((_top_of(ln), len(terms) - 1))
+            elif terms:
+                terms[-1].append(ln)
+            else:
+                intro.append(ln)
+                continue
+            joined = " ".join(t.text for t in terms[-1])
+            unclosed = definition.term_re.match(joined) is None and len(terms[-1]) < _MAX_TERM_LINES
+        for ln in right:
+            owner = [i for top, i in starts_here if top <= _top_of(ln) + _COLUMN_TOLERANCE_PT]
+            if owner:
+                right_of[owner[-1]].append(ln)
+            elif before:
+                right_of[before - 1].append(ln)  # continues the entry of the previous page
+            else:
+                intro.append(ln)
+
+    entries: list[tuple[str, list[_Line]]] = []
+    for term_lines, right_lines in zip(terms, right_of, strict=True):
+        joined = " ".join(t.text for t in term_lines)
+        found = definition.term_re.match(joined)
+        entries.append(
+            (_clean_term(found.group(1) if found else joined[:80]), term_lines + right_lines)
+        )
+    return intro, entries
 
 
 def _join(group: list[_Line]) -> str:

@@ -63,6 +63,10 @@ clause_patterns:                # 03 §4.2; B-02 splits clauses with these
   - name: condition
     lang: en
     regex: '(?i:\bCondition\s+\d+)'              # Condition 3
+  - name: numbered_title               # "5. Title" on one bold line: the mock one-page documents
+    lang: en
+    regex: '\d{1,2}\.(?=\s+[^\W\d_])'
+    cue: emphasis                        # listed before condition_paragraph: equal length, first wins
   - name: condition_paragraph          # "18." on its own line, numbering restarts in each condition
     lang: en
     regex: '\d{1,3}\.(?=\s|$)'
@@ -73,3 +77,11 @@ clause_patterns:                # 03 §4.2; B-02 splits clauses with these
     regex: '\([a-z]\)'
     parent: [condition_paragraph]
     cue: standalone
+
+# D-30: SC1.5 lays terms out in a left column and definitions ("means ...") in a right one.
+definition_patterns:
+  - parent: 'SC1\.5'
+    lang: en
+    layout: columns
+    term: '[“"]([^”"]+)[”"]'
+    connectors: [means]

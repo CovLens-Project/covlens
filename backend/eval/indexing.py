@@ -166,8 +166,13 @@ async def _index_one(
         if not reused:
             extraction = await anyio.to_thread.run_sync(extract_text, data, version.mime)
             version.text_extractable = extraction.text_extractable
-            patterns = load_project(entry.project).clause_patterns
-            drafts = split_clauses(extraction, patterns, entry.language)
+            project = load_project(entry.project)
+            drafts = split_clauses(
+                extraction,
+                project.clause_patterns,
+                entry.language,
+                project.definition_patterns,
+            )
             rows = await store_clauses(session, version.id, drafts)
             await store_clause_chunks(
                 session, embedder, [ClauseText(clause_id=r.id, text=r.text) for r in rows]
