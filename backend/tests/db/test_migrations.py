@@ -58,3 +58,20 @@ def test_upgrade_on_empty_database(engine: Engine) -> None:
     reset_schema(engine)
     upgrade(engine)
     assert set(inspect(engine).get_table_names()) - {"alembic_version"} == EXPECTED_TABLES
+
+
+def test_clause_child_foreign_keys_follow_their_clause(engine: Engine) -> None:
+    """I-30: re-splitting a version deletes clauses, so their children must go with them."""
+    insp = inspect(engine)
+    rules = {
+        (table, tuple(fk["constrained_columns"])): fk["options"].get("ondelete")
+        for table in ("clause_chunks", "clause_labels", "clause_refs")
+        for fk in insp.get_foreign_keys(table)
+        if fk["referred_table"] == "clauses"
+    }
+    assert rules == {
+        ("clause_chunks", ("clause_id",)): "CASCADE",
+        ("clause_labels", ("clause_id",)): "CASCADE",
+        ("clause_refs", ("from_clause_id",)): "CASCADE",
+        ("clause_refs", ("to_clause_id",)): "SET NULL",
+    }
