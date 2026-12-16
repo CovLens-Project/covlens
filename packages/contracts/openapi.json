@@ -5334,6 +5334,16 @@
             "title": "Project Id",
             "type": "string"
           },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reference_date": {
             "format": "date",
             "title": "Reference Date",
@@ -8342,17 +8352,7 @@
             },
             "description": "Forbidden"
           },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "501": {
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -8360,7 +8360,17 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           }
         },
         "security": [
@@ -9446,17 +9456,7 @@
             },
             "description": "Forbidden"
           },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "501": {
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -9464,7 +9464,17 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           }
         },
         "security": [

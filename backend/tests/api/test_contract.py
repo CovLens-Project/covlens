@@ -90,6 +90,8 @@ IMPLEMENTED = {
     ("GET", "/documents/{did}"),
     ("GET", "/document-versions/{vid}/pages/{n}"),
     ("GET", "/runs"),
+    ("POST", "/runs:preview"),
+    ("POST", "/runs"),
     ("GET", "/runs/{rid}"),
     ("GET", "/runs/{rid}/findings"),
     ("GET", "/findings/{fid}"),
@@ -151,7 +153,6 @@ def test_colon_paths_hit_their_own_routes(client: TestClient, auth: dict[str, st
     for method, path in [
         ("POST", "/runs/{rid}:publish"),
         ("POST", "/runs/{rid}:resume-after-supplement"),
-        ("POST", "/runs:preview"),
     ]:
         resp = _call(client, auth, method, path)
         assert resp.json()["error"]["details"]["endpoint"] == f"{method} {path}"
