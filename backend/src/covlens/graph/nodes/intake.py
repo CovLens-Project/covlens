@@ -3,7 +3,23 @@
 import uuid
 from typing import Any
 
+from covlens.domain.versions import (
+    ExcludedVersion,
+    VersionCandidate,
+    VersionConflict,
+    VersionSelection,
+    select_versions,
+)
 from covlens.graph.state import RunState
+
+__all__ = [
+    "ExcludedVersion",
+    "VersionCandidate",
+    "VersionConflict",
+    "VersionSelection",
+    "run",
+    "select_versions",
+]
 
 
 async def run(state: RunState) -> dict[str, Any]:

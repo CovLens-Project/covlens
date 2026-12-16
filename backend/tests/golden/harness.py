@@ -9,7 +9,7 @@ Alert thresholds are read from the project config (D-23), never written in tests
 import json
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Literal
 
 import yaml
@@ -20,6 +20,7 @@ from covlens.domain.formulas import CalcResult, calc
 from covlens.domain.formulas.registry import round_display
 from covlens.domain.judge import JudgeInput, JudgeResult, judge
 from covlens.domain.types import RuleStatus
+from covlens.domain.versions import VersionCandidate
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -273,3 +274,29 @@ def run_unevaluable(rules: RuleSet, *, missing_inputs: list[str], as_of: date) -
     """An item whose inputs are missing: no calc runs, judge returns undeterminable."""
     judge_input = _judge_input(rules, as_of=as_of, period_end=None, missing_inputs=missing_inputs)
     return ItemOutcome(judge_input=judge_input, result=judge(judge_input))
+
+
+def version_candidates(registered: list[dict[str, Any]]) -> list[VersionCandidate]:
+    """CASE JSON `registered_documents` -> intake candidates.
+
+    The CASE file has no document id. Dated versions of the same `kind` are treated as versions
+    of one document (VL-03 and VL-10 are the two issues of the special conditions); a file with
+    no period is its own document, so it always lands in `undated`. The key of a version is its
+    file name without the local folder.
+    """
+    candidates = []
+    for entry in registered:
+        valid_from = entry.get("effective_from")
+        valid_to = entry.get("effective_to")
+        dated = valid_from is not None or valid_to is not None
+        name = PurePath(entry["file"]).name
+        candidates.append(
+            VersionCandidate(
+                document_key=entry["kind"] if dated else name,
+                version_key=name,
+                role=entry["kind"],
+                valid_from=date.fromisoformat(valid_from) if valid_from else None,
+                valid_to=date.fromisoformat(valid_to) if valid_to else None,
+            )
+        )
+    return candidates

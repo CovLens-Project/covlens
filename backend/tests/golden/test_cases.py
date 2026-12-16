@@ -9,7 +9,14 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from harness import load_case, load_rules, run_availability, run_cod, run_unevaluable
+from harness import (
+    load_case,
+    load_rules,
+    run_availability,
+    run_cod,
+    run_unevaluable,
+    version_candidates,
+)
 
 from covlens.domain.reason_codes import ReasonCode as R
 from covlens.domain.types import Flag, Verdict
@@ -27,28 +34,31 @@ def case2_deducted() -> set[str]:
 # --- CASE-1 -------------------------------------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="D-02: intake (version selection) does not exist yet")
 def test_case1_version_for_2025_12_31_is_vl10() -> None:
     from covlens.graph.nodes.intake import select_versions
 
     case = load_case(CASE1)
-    selection = select_versions(case["registered_documents"], as_of=date(2025, 12, 31))
+    selection = select_versions(
+        version_candidates(case["registered_documents"]), as_of=date(2025, 12, 31)
+    )
     assert selection.selected == [case["expected"]["selected_legal_version"]]  # VL-10
-    assert [e.file for e in selection.excluded] == [  # VL-03: amended version is in force
+    assert [e.version_key for e in selection.excluded] == [  # VL-03: amended version is in force
         case["expected"]["excluded_versions"][0]["file"]
     ]
+    assert [e.reason for e in selection.excluded] == ["superseded"]
+    assert selection.conflicts == []
 
 
-@pytest.mark.xfail(strict=True, reason="D-02: intake (version selection) does not exist yet")
 def test_case1_version_for_2025_06_30_is_vl03() -> None:
     from covlens.graph.nodes.intake import select_versions
 
     case = load_case(CASE1)
     alt = case["expected"]["alt_check"]
     selection = select_versions(
-        case["registered_documents"], as_of=date.fromisoformat(alt["as_of"])
+        version_candidates(case["registered_documents"]), as_of=date.fromisoformat(alt["as_of"])
     )
     assert selection.selected == [alt["selected_legal_version"]]  # VL-03
+    assert [e.reason for e in selection.excluded] == ["not_valid_on_reference_date"]  # VL-10
 
 
 def test_case1_missing_inputs_make_availability_undeterminable() -> None:
