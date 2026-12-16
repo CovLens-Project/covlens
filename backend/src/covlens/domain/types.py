@@ -200,3 +200,10 @@ class TodoTask(StrEnum):
     MAPPING_APPROVAL = "mapping_approval"
     RULE_EXTRACTION = "rule_extraction"
     RULE_APPROVAL = "rule_approval"
+
+
+class ActualNature(StrEnum):
+    """Where an actuals snapshot comes from: the operator's reports or public data."""
+
+    ACTUAL = "actual"
+    PUBLIC_DATA = "public_data"

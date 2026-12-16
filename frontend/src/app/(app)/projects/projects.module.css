@@ -12,7 +12,8 @@
 .row { display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; }
 
 /* asset header: 48px round grey thumb, big name, underline tabs below */
-.assetHead { display: flex; align-items: center; gap: var(--s4); margin: 0 0 var(--s5); }
+.assetHeadRow { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); margin: 0 0 var(--s5); }
+.assetHead { display: flex; align-items: center; gap: var(--s4); }
 .assetIcon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; background: var(--sub); color: var(--ink); flex: none; }
 
 /* overview facts */

@@ -1,10 +1,9 @@
 import type { components } from "@covlens/contracts";
 import { PID_AT, PID_VL, PROJECTS } from "./data";
 import { RID_R1, RID_R2 } from "./findings";
-import { readRun } from "./runs";
+import { runSummary as summary } from "./assets";
 
 type DashboardResponse = components["schemas"]["DashboardResponse"];
-type RunSummary = components["schemas"]["RunSummary"];
 type ProjectRef = components["schemas"]["ProjectRef"];
 
 const ref = (pid: string): ProjectRef => {
@@ -12,13 +11,6 @@ const ref = (pid: string): ProjectRef => {
   if (!p) throw new Error(`unknown mock project ${pid}`);
   return { id: p.id, code: p.code, name: p.name };
 };
-
-function summary(rid: string): RunSummary {
-  const run = readRun(rid);
-  if (!run) throw new Error(`unknown mock run ${rid}`);
-  const { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at } = run;
-  return { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at };
-}
 
 // Mirrors wireframe v3's dashboard: one decision on a follow-up, then preparation work per asset.
 export function dashboard(period: string | null): DashboardResponse {

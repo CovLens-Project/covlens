@@ -191,6 +191,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{pid}/actuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Actuals */
+        get: operations["list_actuals_v1_projects__pid__actuals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{pid}/documents": {
         parameters: {
             query?: never;
@@ -521,6 +538,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActualNature
+         * @description Where an actuals snapshot comes from: the operator's reports or public data.
+         * @enum {string}
+         */
+        ActualNature: "actual" | "public_data";
         /** ActualRowEvidence */
         ActualRowEvidence: {
             /** Document Title */
@@ -536,6 +559,30 @@ export interface components {
             kind: "actual_row";
             /** Row */
             row: number;
+        };
+        /**
+         * ActualSnapshot
+         * @description One operating-actuals or public-data snapshot registered for an asset.
+         */
+        ActualSnapshot: {
+            /** Document Id */
+            document_id?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            nature: components["schemas"]["ActualNature"];
+            /** Period Label */
+            period_label: string;
+            /** Title */
+            title: string;
+            /** Unit */
+            unit: string;
+            /** Validation */
+            validation: string;
+            /** Version */
+            version: string;
         };
         /** ApprovalRecord */
         ApprovalRecord: {
@@ -1238,6 +1285,13 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ListResponse[ActualSnapshot] */
+        ListResponse_ActualSnapshot_: {
+            /** Items */
+            items: components["schemas"]["ActualSnapshot"][];
+            /** Total */
+            total: number;
+        };
         /** ListResponse[ClauseOut] */
         ListResponse_ClauseOut_: {
             /** Items */
@@ -1419,6 +1473,8 @@ export interface components {
         };
         /** ProjectDetail */
         ProjectDetail: {
+            /** Actuals Count */
+            actuals_count?: number | null;
             /** Archived */
             archived?: boolean | null;
             /** Auto Publish */
@@ -1427,6 +1483,8 @@ export interface components {
             code: string;
             /** Document Count */
             document_count: number;
+            /** Documents Ready */
+            documents_ready?: number | null;
             /**
              * Id
              * Format: uuid
@@ -1445,6 +1503,9 @@ export interface components {
             readiness?: components["schemas"]["Readiness"] | null;
             /** Review Pending */
             review_pending?: number | null;
+            rules_summary?: components["schemas"]["RulesSummary"] | null;
+            /** Run Count */
+            run_count?: number | null;
         };
         /** ProjectRef */
         ProjectRef: {
@@ -1782,6 +1843,22 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * RulesSummary
+         * @description Tail of the asset "규칙·매핑" tab: extraction state and approval progress.
+         */
+        RulesSummary: {
+            /** Extracted */
+            extracted: boolean;
+            /** Mappings Approved */
+            mappings_approved: number;
+            /** Mappings Total */
+            mappings_total: number;
+            /** Rules Approved */
+            rules_approved: number;
+            /** Rules Total */
+            rules_total: number;
+        };
         /** RunCounts */
         RunCounts: {
             /**
@@ -1847,6 +1924,8 @@ export interface components {
             /** Parent Run Id */
             parent_run_id?: string | null;
             period: components["schemas"]["Period"];
+            /** Period Label */
+            period_label?: string | null;
             project: components["schemas"]["ProjectRef"];
             /**
              * Reference Date
@@ -1969,6 +2048,8 @@ export interface components {
              */
             id: string;
             period: components["schemas"]["Period"];
+            /** Period Label */
+            period_label?: string | null;
             project: components["schemas"]["ProjectRef"];
             /**
              * Reference Date
@@ -2711,6 +2792,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_actuals_v1_projects__pid__actuals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_ActualSnapshot_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

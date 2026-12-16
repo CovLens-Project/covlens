@@ -1,6 +1,15 @@
 {
   "components": {
     "schemas": {
+      "ActualNature": {
+        "description": "Where an actuals snapshot comes from: the operator's reports or public data.",
+        "enum": [
+          "actual",
+          "public_data"
+        ],
+        "title": "ActualNature",
+        "type": "string"
+      },
       "ActualRowEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -34,6 +43,63 @@
           "is_mock"
         ],
         "title": "ActualRowEvidence",
+        "type": "object"
+      },
+      "ActualSnapshot": {
+        "additionalProperties": false,
+        "description": "One operating-actuals or public-data snapshot registered for an asset.",
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "nature": {
+            "$ref": "#/components/schemas/ActualNature"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "validation": {
+            "title": "Validation",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "period_label",
+          "nature",
+          "version",
+          "unit",
+          "validation"
+        ],
+        "title": "ActualSnapshot",
         "type": "object"
       },
       "ApprovalRecord": {
@@ -2092,6 +2158,28 @@
         "title": "LatestRunBrief",
         "type": "object"
       },
+      "ListResponse_ActualSnapshot_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActualSnapshot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ListResponse[ActualSnapshot]",
+        "type": "object"
+      },
       "ListResponse_ClauseOut_": {
         "additionalProperties": false,
         "properties": {
@@ -2575,6 +2663,17 @@
       "ProjectDetail": {
         "additionalProperties": false,
         "properties": {
+          "actuals_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actuals Count"
+          },
           "archived": {
             "anyOf": [
               {
@@ -2597,6 +2696,17 @@
           "document_count": {
             "title": "Document Count",
             "type": "integer"
+          },
+          "documents_ready": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documents Ready"
           },
           "id": {
             "format": "uuid",
@@ -2675,6 +2785,27 @@
               }
             ],
             "title": "Review Pending"
+          },
+          "rules_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RulesSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Count"
           }
         },
         "required": [
@@ -3701,6 +3832,45 @@
         "title": "RuleVersionOut",
         "type": "object"
       },
+      "RulesSummary": {
+        "additionalProperties": false,
+        "description": "Tail of the asset \"규칙·매핑\" tab: extraction state and approval progress.",
+        "properties": {
+          "extracted": {
+            "title": "Extracted",
+            "type": "boolean"
+          },
+          "mappings_approved": {
+            "minimum": 0.0,
+            "title": "Mappings Approved",
+            "type": "integer"
+          },
+          "mappings_total": {
+            "minimum": 0.0,
+            "title": "Mappings Total",
+            "type": "integer"
+          },
+          "rules_approved": {
+            "minimum": 0.0,
+            "title": "Rules Approved",
+            "type": "integer"
+          },
+          "rules_total": {
+            "minimum": 0.0,
+            "title": "Rules Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "extracted",
+          "rules_approved",
+          "rules_total",
+          "mappings_approved",
+          "mappings_total"
+        ],
+        "title": "RulesSummary",
+        "type": "object"
+      },
       "RunCounts": {
         "additionalProperties": false,
         "properties": {
@@ -3830,6 +4000,17 @@
           },
           "period": {
             "$ref": "#/components/schemas/Period"
+          },
+          "period_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Label"
           },
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
@@ -4150,6 +4331,17 @@
           },
           "period": {
             "$ref": "#/components/schemas/Period"
+          },
+          "period_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Label"
           },
           "project": {
             "$ref": "#/components/schemas/ProjectRef"
@@ -5488,6 +5680,94 @@
           }
         ],
         "summary": "Get Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/v1/projects/{pid}/actuals": {
+      "get": {
+        "operationId": "list_actuals_v1_projects__pid__actuals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Pid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListResponse_ActualSnapshot_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Actuals",
         "tags": [
           "projects"
         ]

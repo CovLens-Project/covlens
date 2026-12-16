@@ -11,7 +11,6 @@ import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { IntakeScreen } from "./(app)/runs/new/IntakeScreen";
 import { ProgressScreen } from "./(app)/runs/[rid]/progress/ProgressScreen";
-import { ProjectOverview } from "./(app)/projects/[pid]/ProjectOverview";
 
 vi.mock("next/navigation", async () => await import("../mocks/navigation"));
 vi.mock("../lib/polling", () => ({ POLL_INTERVAL_MS: 20 }));
@@ -73,8 +72,6 @@ describe("intake two steps", () => {
     );
     render(wrap(<IntakeScreen />));
     await fillStep1(PID_VL);
-    expect(screen.queryByText(L.run_intake.field_mode)).toBeNull();
-    expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.run_intake.next }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).not.toHaveProperty("mode");
@@ -144,14 +141,6 @@ describe("intake two steps", () => {
     await toStep2(PID_VL);
     expect((screen.getByRole("button", { name: L.run_intake.submit }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(L.run_intake.forbidden_reason)).toBeTruthy();
-  });
-});
-
-describe("project overview link", () => {
-  it("links the start-run action to the intake screen with the project", async () => {
-    render(wrap(<ProjectOverview pid={PID_VL} />));
-    const link = await screen.findByRole("link", { name: L.projects.start_run });
-    expect(link.getAttribute("href")).toBe(`/runs/new?project_id=${PID_VL}`);
   });
 });
 

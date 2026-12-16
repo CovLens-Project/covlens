@@ -1,0 +1,67 @@
+/* Wireframe v3 asset-tab parts: .panel, stacked .rcards list, folder .fgrid cards. */
+.panel { padding: var(--panel-padding); margin-bottom: 18px; border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.panelHead { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.panel h2 { display: flex; align-items: baseline; gap: 9px; margin: 0 0 var(--s3); font-size: var(--fs-panel-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
+.panelHead h2 { margin: 0; }
+.panel h2 small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { margin: 0 0 var(--s3); color: var(--muted); font-size: 15px; }
+.rcards { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.rcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
+.rcard:first-child { border-top: 0; }
+.rcardIcon { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+.rmain { display: grid; gap: 4px; min-width: 0; }
+.rtitle { font-size: 16px; font-weight: 700; color: var(--ink); }
+.rmain small { color: var(--muted); font-size: 15px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sub); color: var(--ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.fico { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 4px; font-size: 11px; font-weight: 800; color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--button-min-height); padding: 10px 18px; border: 1.25px solid var(--line2); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn:hover { border-color: var(--ink); }
+.btnPrimary { border-color: var(--black); background: var(--black); color: var(--on-black); font-weight: 800; }
+.btnPrimary:hover { background: var(--bar2); }
+.btnSmall { min-height: 36px; padding: 6px 12px; font-size: 15px; }
+.row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.empty { padding: var(--s6) var(--s4); text-align: center; }
+.empty b { display: block; margin-bottom: var(--s2); font-size: 17px; }
+.empty p { margin: 0; color: var(--muted); }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
+.fcard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.fcard b { font-size: 15px; }
+.fcard small { color: var(--muted); }
+.ficon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--sub); }
+.sbar { display: flex; width: 100%; height: 7px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
+.sbar span { height: 100%; }
+.sOk { background: var(--ok-fg); opacity: 0.45; }
+.sBad { background: var(--breach-fg); }
+.sWait { background: var(--caution-fg); }
+.flist { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; width: 100%; }
+.flist li { display: flex; gap: 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.flist li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--line2); }
+.flist li.failed::before { background: var(--breach-fg); }
+.req { padding: 2px 10px; border-radius: var(--radius-pill); background: var(--sub); font-size: 13px; font-weight: 700; }
+.extract { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); }
+.extract h2 { margin-bottom: var(--s2); }
+.extract p { margin: 0; max-width: 560px; color: var(--muted); font-size: 15px; }
+.strong { font-weight: 700; }
+/* rule cards (wireframe rcard): id chip, title, value, period/consequence pairs, status + source on the right */
+.rtop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rid { padding: 2px 6px; border: 1px solid var(--line2); border-radius: 4px; font-size: 13px; font-weight: 800; }
+.rval { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.rlabel { color: var(--muted); font-size: 14px; }
+.vnums { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 2px; }
+.vnums small { margin-right: 6px; color: var(--muted); }
+.vnums b { font-size: 15px; }
+.rside { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.ref { padding: 4px 10px; border: 1px solid var(--line2); border-radius: var(--radius-pill); color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.ref:hover { border-color: var(--ink); }
+.rgroup { margin-top: var(--s4); }
+.rgroup h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s2); font-size: 17px; }
+.pill { min-width: 22px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--sub); font-size: 13px; font-weight: 800; text-align: center; }
+.emptyBox { padding: var(--s4); border: 1px dashed var(--line2); border-radius: var(--radius-panel); background: var(--sub); }
+.emptyBox b { display: block; }
+.emptyBox p { margin: 4px 0 var(--s3); color: var(--muted); font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.chip:hover { border-color: var(--ink); }
+.chipOn, .chipOn:hover { border-color: var(--black); background: var(--black); color: var(--on-black); }
+.chipOn .pill { background: rgba(255, 255, 255, 0.2); }

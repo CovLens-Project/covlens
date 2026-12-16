@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
-import { PID_VL, RID_NEEDS_HUMAN, RID_PENDING, RID_REUSED, RID_REVISED, RID_RUN_APPROVED } from "../mocks/data";
+import { PID_VL, RID_NEEDS_HUMAN, RID_PENDING, RID_REUSED,
+  RULES, RID_REVISED, RID_RUN_APPROVED } from "../mocks/data";
 import { currentQuery, resetNavigation } from "../mocks/navigation";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -31,34 +32,42 @@ afterEach(() => {
 });
 
 describe("rules list", () => {
-  it("lists the rules with slot, condition, formula, author and the mock badge", async () => {
+  it("shows rule cards grouped into open and finished, with status chips and counts", async () => {
     render(wrap(<RulesScreen pid={PID_VL} />));
-    const link = await screen.findByRole("link", { name: "AV-01" });
+    const link = await screen.findByRole("link", { name: "가용률" });
     expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/rules/${RID_REUSED}`);
-    const row = link.closest("tr")!;
-    expect(within(row).getByText(">= 87 %")).toBeTruthy();
-    expect(within(row).getByText("availability_v1")).toBeTruthy();
-    expect(within(row).getByText(L.rules.author_llm)).toBeTruthy();
-    expect(row.querySelector('[data-flag="mock"]')).toBeNull();
-    expect(screen.getAllByText(L.flag.pending_approval).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(L.flag.human_check).length).toBeGreaterThan(0);
-    expect(screen.getByText(L.rules.author_mock_defaults)).toBeTruthy();
+    const card = link.closest("[data-rule]") as HTMLElement;
+    expect(within(card).getByText("AV-01")).toBeTruthy();
+    expect(within(card).getByText(">= 87 %")).toBeTruthy();
+    expect(card.querySelector('[data-flag="mock"]')).toBeNull();
+    expect(screen.getByText(L.rules.group_first)).toBeTruthy();
+    expect(screen.getByText(L.rules.group_done)).toBeTruthy();
+    expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(RULES.filter((x) => x.project_id === PID_VL).length));
   });
 
   it("sends the status filter to the server and keeps it in the URL", async () => {
     const seen: (string | null)[] = [];
     server.use(
       http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, ({ request }) => {
-        seen.push(new URL(request.url).searchParams.get("status"));
-        return HttpResponse.json({ items: [], total: 0 });
+        const status = new URL(request.url).searchParams.get("status");
+        seen.push(status);
+        const items = status === null ? RULES.filter((x) => x.project_id === PID_VL) : [];
+        return HttpResponse.json({ items, total: items.length });
       }),
     );
     render(wrap(<RulesScreen pid={PID_VL} />));
     await waitFor(() => expect(seen).toContain(null));
-    fireEvent.click(screen.getByRole("button", { name: L.rule_status.needs_human }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${L.rule_status.needs_human}`) }));
     await waitFor(() => expect(seen).toContain("needs_human"));
     expect(currentQuery()).toBe("status=needs_human");
-    expect(await screen.findByText(L.rules.empty)).toBeTruthy();
+    expect(await screen.findByText(L.rules.filtered_empty)).toBeTruthy();
+  });
+
+  it("points to the documents tab when no rules were extracted yet", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, () => HttpResponse.json({ items: [], total: 0 })));
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    expect(await screen.findByText(L.rules.none_extracted)).toBeTruthy();
+    expect(screen.getByRole("link", { name: /문서 탭에서 추출/ }).getAttribute("href")).toBe(`/projects/${PID_VL}/documents`);
   });
 
   it("switches to the mappings sub-tab and shows the three statuses with the mock badge", async () => {

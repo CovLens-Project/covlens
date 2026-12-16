@@ -1,9 +1,18 @@
 from datetime import date, datetime
 from uuid import UUID
 
+from pydantic import Field
+
 from covlens.api.schemas.common import ApiModel, Quantity
 from covlens.api.schemas.runs import RunCounts
-from covlens.domain.types import AssetType, Country, Readiness, RunStatus, Strategy
+from covlens.domain.types import (
+    ActualNature,
+    AssetType,
+    Country,
+    Readiness,
+    RunStatus,
+    Strategy,
+)
 
 
 class LatestRunBrief(ApiModel):
@@ -40,6 +49,34 @@ class ProjectSummary(ApiModel):
     archived: bool | None = None
 
 
+class RulesSummary(ApiModel):
+    """Tail of the asset "규칙·매핑" tab: extraction state and approval progress."""
+
+    extracted: bool
+    rules_approved: int = Field(ge=0)
+    rules_total: int = Field(ge=0)
+    mappings_approved: int = Field(ge=0)
+    mappings_total: int = Field(ge=0)
+
+
 class ProjectDetail(ProjectSummary):
     auto_publish: bool
     document_count: int
+    # Asset tab tails of wireframe v3; None until the server can fill them.
+    documents_ready: int | None = None
+    rules_summary: RulesSummary | None = None
+    actuals_count: int | None = None
+    run_count: int | None = None
+
+
+class ActualSnapshot(ApiModel):
+    """One operating-actuals or public-data snapshot registered for an asset."""
+
+    id: UUID
+    title: str
+    period_label: str
+    nature: ActualNature
+    version: str
+    unit: str
+    validation: str
+    document_id: UUID | None = None

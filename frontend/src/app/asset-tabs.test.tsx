@@ -1,0 +1,63 @@
+import { LABELS_KO } from "@covlens/contracts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MOCK_USERS } from "../mocks/handlers";
+import { PID_AT, PID_VL } from "../mocks/data";
+import { resetNavigation } from "../mocks/navigation";
+import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
+import { ActualsScreen } from "./(app)/projects/[pid]/actuals/ActualsScreen";
+import { ResultsScreen } from "./(app)/projects/[pid]/results/ResultsScreen";
+import { HistoryScreen } from "./(app)/projects/[pid]/history/HistoryScreen";
+
+vi.mock("next/navigation", async () => await import("../mocks/navigation"));
+
+const L = LABELS_KO;
+
+function wrap(ui: React.ReactNode) {
+  return <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  resetNavigation(`/projects/${PID_VL}`);
+  setSession({ token: "mock-token-operator", user: MOCK_USERS.operator });
+});
+afterEach(() => {
+  cleanup();
+  clearSession();
+  resetAuthForTests();
+});
+
+describe("asset tabs", () => {
+  it("lists actuals snapshots with their nature and a source link", async () => {
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    expect(await screen.findByText("분기 가용률·정전 기록")).toBeTruthy();
+    expect(screen.getByText(L.actual_nature.public_data)).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: L.projects.to_source })).toHaveLength(1);
+  });
+
+  it("shows the empty actuals text for an asset without snapshots", async () => {
+    render(wrap(<ActualsScreen pid={PID_AT} />));
+    expect(await screen.findByText(L.projects.no_actuals)).toBeTruthy();
+  });
+
+  it("shows the latest run's verdicts and links to the full findings table", async () => {
+    render(wrap(<ResultsScreen pid={PID_VL} />));
+    const link = await screen.findByRole("link", { name: L.projects.open_findings });
+    expect(link.getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/findings");
+    expect((await screen.findAllByRole("row")).length).toBeGreaterThan(1);
+  });
+
+  it("shows the empty results text for an asset that was never checked", async () => {
+    render(wrap(<ResultsScreen pid={PID_AT} />));
+    expect(await screen.findByText(L.projects.no_results)).toBeTruthy();
+  });
+
+  it("lists runs and published reports of the asset", async () => {
+    render(wrap(<HistoryScreen pid={PID_VL} />));
+    expect(await screen.findByRole("link", { name: "VL-001-R1" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "VL-001-R2" })).toBeTruthy();
+    expect(await screen.findByText("VL-001-R1 · v1")).toBeTruthy();
+    expect(screen.getByText(L.projects.report_published)).toBeTruthy();
+  });
+});

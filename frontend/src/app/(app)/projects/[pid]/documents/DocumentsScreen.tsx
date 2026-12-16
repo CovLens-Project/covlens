@@ -13,6 +13,7 @@ import { hasRole } from "../../../../../lib/roles";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { UploadDialog } from "./UploadDialog";
+import { DocumentsOverview } from "./DocumentsOverview";
 
 type DocumentOut = components["schemas"]["DocumentOut"];
 
@@ -24,7 +25,10 @@ function useDocuments(pid: string, folder: string, q: string) {
     queryFn: () =>
       api.get("/v1/projects/{pid}/documents", {
         params: { pid },
-        query: { folder: folder === "" ? undefined : folder, q: q === "" ? undefined : q },
+        query: {
+          folder: folder === "" ? undefined : folder,
+          q: q === "" ? undefined : q,
+        },
       }),
   });
 }
@@ -52,7 +56,8 @@ export function DocumentsScreen({ pid }: { pid: string }) {
   }
 
   const counts = new Map<string, number>();
-  for (const d of all.data?.items ?? []) counts.set(d.folder, (counts.get(d.folder) ?? 0) + 1);
+  for (const d of all.data?.items ?? [])
+    counts.set(d.folder, (counts.get(d.folder) ?? 0) + 1);
   const folders = Array.from(counts.keys());
 
   const columns: readonly Column<DocumentOut>[] = [
@@ -61,14 +66,20 @@ export function DocumentsScreen({ pid }: { pid: string }) {
       header: t("col_title"),
       render: (d) => (
         <span className={styles.row}>
-          <Link className={styles.link} href={`/projects/${pid}/documents/${d.id}`}>
+          <Link
+            className={styles.link}
+            href={`/projects/${pid}/documents/${d.id}`}
+          >
             {d.title}
           </Link>
-         
         </span>
       ),
     },
-    { key: "role", header: t("col_role"), render: (d) => labelFor("document_role", d.role) },
+    {
+      key: "role",
+      header: t("col_role"),
+      render: (d) => labelFor("document_role", d.role),
+    },
     {
       key: "version",
       header: t("col_version"),
@@ -76,7 +87,9 @@ export function DocumentsScreen({ pid }: { pid: string }) {
         d.latest_version ? (
           <>
             {d.latest_version.version_label}
-            {d.latest_version.valid_from ? <div className={styles.muted}>{d.latest_version.valid_from}</div> : null}
+            {d.latest_version.valid_from ? (
+              <div className={styles.muted}>{d.latest_version.valid_from}</div>
+            ) : null}
           </>
         ) : (
           t("no_version")
@@ -85,7 +98,10 @@ export function DocumentsScreen({ pid }: { pid: string }) {
     {
       key: "status",
       header: t("col_status"),
-      render: (d) => (d.latest_version ? labelFor("ingest_status", d.latest_version.ingest_status) : "-"),
+      render: (d) =>
+        d.latest_version
+          ? labelFor("ingest_status", d.latest_version.ingest_status)
+          : "-",
     },
   ];
 
@@ -106,7 +122,12 @@ export function DocumentsScreen({ pid }: { pid: string }) {
           ) : null}
           <ul className={styles.folders} aria-label={t("folders_label")}>
             <li>
-              <button type="button" className={`${styles.folderBtn} ${folder === "" ? styles.folderActive : ""}`} aria-pressed={folder === ""} onClick={() => setParam("folder", "")}>
+              <button
+                type="button"
+                className={`${styles.folderBtn} ${folder === "" ? styles.folderActive : ""}`}
+                aria-pressed={folder === ""}
+                onClick={() => setParam("folder", "")}
+              >
                 <span className={styles.folderName}>
                   <Icon name="layers" size={16} />
                   {t("all_folders")}
@@ -116,7 +137,12 @@ export function DocumentsScreen({ pid }: { pid: string }) {
             </li>
             {folders.map((f) => (
               <li key={f}>
-                <button type="button" className={`${styles.folderBtn} ${folder === f ? styles.folderActive : ""}`} aria-pressed={folder === f} onClick={() => setParam("folder", f)}>
+                <button
+                  type="button"
+                  className={`${styles.folderBtn} ${folder === f ? styles.folderActive : ""}`}
+                  aria-pressed={folder === f}
+                  onClick={() => setParam("folder", f)}
+                >
                   <span className={styles.folderName}>
                     <Icon name="folder" size={16} />
                     {f}
@@ -127,21 +153,52 @@ export function DocumentsScreen({ pid }: { pid: string }) {
             ))}
           </ul>
         </aside>
-        <section className={styles.panel}>
-          <form onSubmit={onSearch} className={styles.search} role="search">
-            <input type="search" aria-label={t("search_label")} placeholder={t("search_placeholder")} value={text} onChange={(e) => setText(e.target.value)} />
-            <Button type="submit">{t("search_button")}</Button>
-          </form>
-          {list.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
-          {list.isError ? (
-            <p role="alert" className={styles.error}>
-              {list.error instanceof ApiError ? list.error.message : labelFor("projects", "load_error")}
-            </p>
-          ) : null}
-          {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(d) => d.id} emptyText={t("empty")} /> : null}
-        </section>
+        {folder === "" && q === "" ? (
+          <DocumentsOverview
+            pid={pid}
+            docs={all.data?.items ?? []}
+            folders={folders}
+          />
+        ) : (
+          <section className={styles.panel}>
+            <form onSubmit={onSearch} className={styles.search} role="search">
+              <input
+                type="search"
+                aria-label={t("search_label")}
+                placeholder={t("search_placeholder")}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+              <Button type="submit">{t("search_button")}</Button>
+            </form>
+            {list.isPending ? (
+              <p role="status">{labelFor("projects", "loading")}</p>
+            ) : null}
+            {list.isError ? (
+              <p role="alert" className={styles.error}>
+                {list.error instanceof ApiError
+                  ? list.error.message
+                  : labelFor("projects", "load_error")}
+              </p>
+            ) : null}
+            {list.data ? (
+              <Table
+                columns={columns}
+                rows={list.data.items}
+                rowKey={(d) => d.id}
+                emptyText={t("empty")}
+              />
+            ) : null}
+          </section>
+        )}
       </div>
-      {uploading ? <UploadDialog pid={pid} folders={folders} onClose={() => setUploading(false)} /> : null}
+      {uploading ? (
+        <UploadDialog
+          pid={pid}
+          folders={folders}
+          onClose={() => setUploading(false)}
+        />
+      ) : null}
     </ProjectFrame>
   );
 }

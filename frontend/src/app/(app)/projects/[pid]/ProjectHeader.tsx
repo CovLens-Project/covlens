@@ -1,10 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import type { components } from "@covlens/contracts";
 import { Icon, Tabs, useCrumbs, type Tab } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { api } from "../../../../lib/api";
+import { fill } from "../../../../lib/format";
+import { AssetThumb } from "../AssetThumb";
 import styles from "../projects.module.css";
 
 const t = (key: string) => labelFor("projects", key);
@@ -13,36 +17,64 @@ export function useProject(pid: string) {
   return useQuery({ queryKey: ["project", pid], queryFn: () => api.get("/v1/projects/{pid}", { params: { pid } }) });
 }
 
-// Tabs owned by later tasks (G-05 and on) stay visible but locked.
-const TABS: readonly { key: string; label: string; path?: string }[] = [
+type TabKey = "overview" | "documents" | "rules" | "actuals" | "results" | "history";
+type ProjectDetail = components["schemas"]["ProjectDetail"];
+
+const TABS: readonly { key: TabKey; label: string; path: string }[] = [
   { key: "overview", label: "tab_overview", path: "" },
   { key: "documents", label: "tab_documents", path: "/documents" },
   { key: "rules", label: "tab_rules", path: "/rules" },
-  { key: "actuals", label: "tab_actuals" },
-  { key: "findings", label: "tab_findings" },
-  { key: "history", label: "tab_history" },
+  { key: "actuals", label: "tab_actuals", path: "/actuals" },
+  { key: "results", label: "tab_findings", path: "/results" },
+  { key: "history", label: "tab_history", path: "/history" },
 ];
 
-export function ProjectFrame({ pid, active, children }: { pid: string; active: "overview" | "documents" | "rules"; children: ReactNode }) {
+// Wireframe v3 tab tails: documents ready/total, rule approval progress, actuals and run counts.
+function tailOf(key: TabKey, p: ProjectDetail | undefined): string | undefined {
+  if (!p) return undefined;
+  switch (key) {
+    case "documents":
+      return p.documents_ready === null || p.documents_ready === undefined ? undefined : fill(t("tail_documents"), { ready: p.documents_ready, total: p.document_count });
+    case "rules": {
+      const r = p.rules_summary;
+      if (!r) return undefined;
+      if (!r.extracted) return t("tail_rules_none");
+      return r.mappings_total > 0
+        ? fill(t("tail_rules_mappings"), { approved: r.rules_approved, total: r.rules_total, mapped: r.mappings_approved, mtotal: r.mappings_total })
+        : fill(t("tail_rules"), { approved: r.rules_approved, total: r.rules_total });
+    }
+    case "actuals":
+      return p.actuals_count === null || p.actuals_count === undefined ? undefined : fill(t("tail_actuals"), { count: p.actuals_count });
+    case "history":
+      return p.run_count ? fill(t("tail_history"), { count: p.run_count }) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+export function ProjectFrame({ pid, active, children }: { pid: string; active: TabKey; children: ReactNode }) {
   const project = useProject(pid);
   const name = project.data?.name ?? "";
   useCrumbs(name === "" ? null : [{ label: labelFor("nav", "assets"), href: "/projects" }, { label: name }]);
   const tabs: Tab[] = TABS.map((tab) => ({
     key: tab.key,
     label: t(tab.label),
-    href: tab.path === undefined ? undefined : `/projects/${pid}${tab.path}`,
-    locked: tab.path === undefined,
+    href: `/projects/${pid}${tab.path}`,
+    tail: tailOf(tab.key, project.data),
   }));
   return (
     <div className={styles.page}>
-      <div className={styles.assetHead}>
-        <span className={styles.assetIcon}>
-          <Icon name="layers" size={22} />
-        </span>
-        <h1 className={styles.title}>{name}</h1>
+      <div className={styles.assetHeadRow}>
+        <div className={styles.assetHead}>
+          <AssetThumb type={project.data?.profile?.asset_type} size="md" />
+          <h1 className={styles.title}>{name}</h1>
+        </div>
+        <Link className={styles.cta} href={`/projects/${pid}?settings=1`}>
+          <Icon name="gear" size={16} /> {t("settings")}
+        </Link>
       </div>
       {project.isError ? <p role="alert" className={styles.error}>{project.error.message}</p> : null}
-      <Tabs tabs={tabs} current={active} label={t("tabs_label")} lockedTitle={t("tab_soon")} />
+      <Tabs tabs={tabs} current={active} label={t("tabs_label")} />
       {children}
     </div>
   );
