@@ -21,6 +21,7 @@ from covlens.db.models import Run
 from covlens.domain.types import RunStatus
 from covlens.graph.build import NeedsReview, always_review, build_graph
 from covlens.graph.nodes import NodeFn
+from covlens.graph.nodes.intake import SESSION_FACTORY_KEY
 from covlens.graph.state import ResumePayload, RunState
 from covlens.graph.steps import StepRecorder
 from covlens.settings import get_settings
@@ -68,9 +69,9 @@ class GraphRunner:
             prep_retry_interval=prep_retry_interval,
         )
 
-    @staticmethod
-    def _config(run_id: uuid.UUID) -> Any:
-        return {"configurable": {"thread_id": str(run_id)}}
+    def _config(self, run_id: uuid.UUID) -> Any:
+        # `session_factory` is for intake, which reads it with `get_config()`.
+        return {"configurable": {"thread_id": str(run_id), SESSION_FACTORY_KEY: self._sessions}}
 
     async def _initial_state(self, run_id: uuid.UUID) -> RunState:
         async with self._sessions() as session:
