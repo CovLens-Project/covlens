@@ -37,11 +37,11 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | D-05 | done | #93 (D-37) | D-04, C-05 |
 | D-06 | done | #94 (D-38) | D-05, E-04 |
 | D-07 | done | #95 (D-39) | D-06 |
-| D-08 | todo | | D-07, E-04 |
+| D-08 | done | #96 (D-40) | D-07, E-04 |
 | F-01 | done | PR #5 (2112351) | |
 | F-02 | done | #47; 자산 메타데이터 #73(D-34) | F-01, A-03, A-04 |
 | F-03 | done | 조회 #76, 이력·감사 #81, 미리보기·접수 #90 (보완 후 재개는 F-04) | F-01, D-02 |
-| F-04 | todo | | F-03, D-07 |
+| F-04 | in_progress | | F-03, D-07 |
 | F-05 | todo | | F-04, D-08 |
 | F-06 | in_progress | 대시보드·접수할 점검 #78, 후속 조치 #80(D-35). publish 연결은 F-05 뒤 | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
