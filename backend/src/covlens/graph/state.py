@@ -5,7 +5,7 @@ Only IDs and small flags live here: the checkpoint stores this state, and big da
 """
 
 import operator
-from typing import Annotated, Any, Literal, TypedDict
+from typing import Annotated, Any, Literal, NotRequired, TypedDict
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -16,6 +16,7 @@ class PrepResult(TypedDict):
     reason: str | None
     work: int  # newly processed items
     reuse: int  # reused items
+    clauses: NotRequired[int]  # clause count behind the branch, for run_steps.summary (05 §2.4)
 
 
 def merge_prep(left: dict[str, PrepResult], right: dict[str, PrepResult]) -> dict[str, PrepResult]:

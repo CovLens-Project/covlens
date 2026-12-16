@@ -20,10 +20,9 @@ from covlens.domain.versions import (
     VersionSelection,
     select_versions,
 )
+from covlens.graph.deps import SESSION_FACTORY_KEY
 from covlens.graph.intake_plan import IntakePlan, plan_intake
 from covlens.graph.state import RunState
-
-SESSION_FACTORY_KEY = "session_factory"
 
 __all__ = [
     "ExcludedVersion",
