@@ -20,8 +20,10 @@ permissions:
   issues: write
   checks: read
 
+# One group per PR branch. A single shared group keeps only one pending run, so when several
+# PRs finish CI together the older pending runs are cancelled and those PRs never merge (I-16).
 concurrency:
-  group: automerge
+  group: automerge-${{ github.event.pull_request.head.ref || github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
