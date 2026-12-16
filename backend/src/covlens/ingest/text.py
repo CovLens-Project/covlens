@@ -19,6 +19,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 from pydantic import BaseModel, ValidationError
 
+from covlens.ingest.docx_numbering import DocxNumbering, already_numbered
 from covlens.storage.s3 import ObjectNotFound, S3Storage
 
 logger = logging.getLogger(__name__)
@@ -182,24 +183,37 @@ def _pdf_lines(raw_lines: list[Any]) -> list[TextLine]:
     return lines
 
 
-def _docx_paragraph_texts(parent: Any, document: Any) -> Iterator[str]:
+def _docx_paragraph_texts(parent: Any, document: Any, numbering: DocxNumbering) -> Iterator[str]:
     # Walk body children in order so table cells stay between the paragraphs around them.
     # Cells are read from w:tc directly: python-docx repeats a merged cell in row.cells.
     # Headers and footers are out of scope: clauses live in the body.
     for child in parent.iterchildren():
         if child.tag == qn("w:p"):
-            yield Paragraph(child, document).text
+            text = Paragraph(child, document).text
+            # Count every paragraph, blank ones too: Word numbers them as well.
+            label = numbering.label(child)
+            if label is not None and text.strip() and not already_numbered(text, label):
+                text = f"{label} {text}"
+            yield text
         elif child.tag == qn("w:tbl"):
             for row in child.iterchildren(qn("w:tr")):
                 for cell in row.iterchildren(qn("w:tc")):
-                    yield from _docx_paragraph_texts(cell, document)
+                    yield from _docx_paragraph_texts(cell, document, numbering)
+
+
+def _numbering_root(document: Any) -> Any | None:
+    try:
+        return document.part.numbering_part.element
+    except (KeyError, NotImplementedError):
+        return None
 
 
 def _extract_docx(data: bytes) -> list[PageText]:
     document = docx.Document(io.BytesIO(data))
+    numbering = DocxNumbering(_numbering_root(document), document.styles.element)
     blocks = [
         TextBlock(text=t)
-        for t in _docx_paragraph_texts(document.element.body, document)
+        for t in _docx_paragraph_texts(document.element.body, document, numbering)
         if t.strip()
     ]
     chars = sum(len("".join(b.text.split())) for b in blocks)
