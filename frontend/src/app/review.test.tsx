@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { RID_R2 } from "../mocks/findings";
-import { currentPath, resetNavigation } from "../mocks/navigation";
+import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
 import { checkAll, checklistOf, decisionsOf } from "../mocks/review";
 import { resetRuns } from "../mocks/runs";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -39,36 +39,40 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-async function itemCard(title: string) {
-  const h = await screen.findByRole("heading", { name: title });
-  return h.closest("li") as HTMLElement;
+// One card is open at a time; the row of check boxes picks it.
+async function openCard(title: string) {
+  const picker = await screen.findByRole("group", { name: L.review.pick_item });
+  fireEvent.click(within(picker).getByRole("button", { name: new RegExp(title) }));
+  return await screen.findByRole("article", { name: title });
 }
 
 describe("checklist", () => {
-  it("shows progress and the mock, pending, provisional and human check marks", async () => {
+  it("opens the first unchecked card with its marks, and switches cards from the check boxes", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
+    const card = await screen.findByRole("article", { name: "가용률" });
     await waitFor(() => expect(card.querySelector('[data-flag="pending_approval"]')).not.toBeNull());
-    expect(card.querySelector('[data-flag="mock"]')).toBeNull();
     expect(card.querySelector('[data-flag="provisional"]')).not.toBeNull();
-    const outage = await itemCard("제외 정전 승인");
-    expect(outage.querySelector('[data-flag="human_check"]')).not.toBeNull();
-    // Once in the checklist head, once as the step bar's tail.
-    expect(screen.getAllByText(`확인 0/4`)).toHaveLength(2);
-    // The run header carries the mock mark too.
+    expect(within(card).getByText(L.review.result_title)).toBeTruthy();
+    expect(within(card).getByText(L.review.b_contract)).toBeTruthy();
+    const outage = await openCard("제외 정전 승인");
+    await waitFor(() => expect(outage.querySelector('[data-flag="human_check"]')).not.toBeNull());
+    expect(currentQuery()).toContain("item=");
+    // The step bar carries the progress.
+    expect(screen.getByText("확인 0/4")).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
-  it("links to the findings table and to each detail", async () => {
+  it("links to the whole findings table", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
-    expect(within(card).getByRole("link", { name: new RegExp(L.review.detail_link) }).getAttribute("href")).toMatch(/\/runs\/.+\/findings\/.+/);
-    expect(screen.getByRole("link", { name: new RegExp(L.review.findings_link) }).getAttribute("href")).toBe(`/runs/${RID_R2}/findings`);
+    await screen.findByRole("article", { name: "가용률" });
+    const link = await screen.findByRole("link", { name: /판정표 전체 보기/ });
+    expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/findings`);
   });
 
   it("blocks a disagreement with an empty memo and sends it once filled", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
+    const card = await screen.findByRole("article", { name: "가용률" });
+    await waitFor(() => expect((within(card).getByRole("button", { name: L.review.disagree }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(within(card).getByRole("button", { name: L.review.disagree }));
     const submit = within(card).getByRole("button", { name: L.review.disagree_submit }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
@@ -88,40 +92,54 @@ describe("checklist", () => {
     await waitFor(() => expect(body).toEqual({ status: "disagreed", note: "모의 이견" }));
   });
 
-  it("agrees with a note the contract accepts and counts progress", async () => {
+  it("agrees with a note the contract accepts, counts progress and moves to the next card", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
-    fireEvent.click(within(card).getByRole("button", { name: L.review.agree }));
-    await waitFor(() => expect(screen.getAllByText("확인 1/4")).toHaveLength(2));
+    const card = await screen.findByRole("article", { name: "가용률" });
+    await waitFor(() => expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(card).getByRole("button", { name: L.review.agree_next }));
+    await screen.findByText("확인 1/4");
     expect(checklistOf(RID_R2).find((i) => i.item_key === "availability")?.note).toBe(L.review.agreed_default_note);
+    expect(await screen.findByRole("article", { name: "제외 정전 승인" })).toBeTruthy();
+    const picker = screen.getByRole("group", { name: L.review.pick_item });
+    expect(within(picker).getByRole("button", { name: new RegExp(`가용률 · ${L.review.item_checked}`) })).toBeTruthy();
   });
 
   it("lets an operator read but not act", async () => {
     login("operator");
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
-    expect((within(card).getByRole("button", { name: L.review.agree }) as HTMLButtonElement).disabled).toBe(true);
+    const card = await screen.findByRole("article", { name: "가용률" });
+    expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(true);
     expect((within(card).getByRole("button", { name: L.review.disagree }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(L.review.reviewer_only)).toBeTruthy();
   });
 
-  it("opens the decision screen only after everything is checked", async () => {
+  it("opens review and publish only after everything is checked", async () => {
     const view = render(wrap(<ChecklistScreen rid={RID_R2} />));
-    await itemCard("가용률");
-    expect(screen.queryByRole("link", { name: new RegExp(L.review.go_decide) })).toBeNull();
-    expect(screen.getByText(L.review.go_decide_locked)).toBeTruthy();
+    await screen.findByRole("article", { name: "가용률" });
+    expect(screen.queryByRole("link", { name: L.review.go_publish })).toBeNull();
     view.unmount();
     checkAll(RID_R2, MOCK_USERS.reviewer.id);
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const link = await screen.findByRole("link", { name: new RegExp(L.review.go_decide) });
+    const link = await screen.findByRole("link", { name: L.review.go_publish });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
+  });
+
+  it("keeps the buttons off and offers a retry while the finding detail cannot be loaded", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json(errorBody("INTERNAL", "x"), { status: 500 })));
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const card = await screen.findByRole("article", { name: "가용률" });
+    expect((await within(card).findByRole("alert")).textContent).toContain(L.review.detail_error);
+    expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(card).getByRole("button", { name: L.review.disagree }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(card).getByRole("button", { name: L.review.detail_retry })).toBeTruthy();
   });
 
   it("shows the server message when the run changed under the reviewer (409)", async () => {
     server.use(http.put(`${MOCK_API_BASE}/v1/runs/:rid/checklist/:fid`, () => HttpResponse.json(errorBody("RUN_NOT_WAITING_REVIEW", "x"), { status: 409 })));
     render(wrap(<ChecklistScreen rid={RID_R2} />));
-    const card = await itemCard("가용률");
-    fireEvent.click(within(card).getByRole("button", { name: L.review.agree }));
+    const card = await screen.findByRole("article", { name: "가용률" });
+    await waitFor(() => expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(card).getByRole("button", { name: L.review.agree_next }));
     expect((await screen.findByRole("alert")).textContent).toBe(L.review.conflict_item);
   });
 });

@@ -23,7 +23,7 @@ const FLAG_TONE: Record<Flag, Tone> = {
 };
 
 type BadgeProps =
-  | { verdict: Verdict; flag?: never; inTable?: boolean }
+  | { verdict: Verdict; flag?: never; inTable?: boolean; onDark?: boolean }
   | { flag: Flag; verdict?: never; inTable?: never };
 
 export function Badge(props: BadgeProps) {
@@ -32,8 +32,10 @@ export function Badge(props: BadgeProps) {
     const tone = VERDICT_TONE[props.verdict];
     // In a table "판단 불가" drops the pill for a dot so the coloured verdicts stand out (wireframe v3 판정표).
     const dot = props.inTable === true && tone === "muted";
+    // On a dark bar (checklist result box) the pill drops its fill and takes the bar's colour.
+    const dark = props.onDark === true;
     return (
-      <span className={`${styles.badge} ${styles[tone]} ${dot ? styles.dot : ""}`} data-verdict={props.verdict}>
+      <span className={`${styles.badge} ${dark ? styles.onDark : styles[tone]} ${dot ? styles.dot : ""}`} data-verdict={props.verdict}>
         {labelFor("verdict", props.verdict)}
       </span>
     );
