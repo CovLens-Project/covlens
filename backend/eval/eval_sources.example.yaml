@@ -1,0 +1,42 @@
+# Example of SOURCES_DIR/eval_sources.yaml. The paths below are fake; the real file stays
+# on the evaluator's machine and is never committed (CLAUDE.md rule 2).
+#
+# key              dataset document code used by the answer sets (VL-10, AT-01, ...)
+# project          vl | at
+# path             file path relative to SOURCES_DIR (pdf or docx)
+# role             contract | license | signed_terms | ... (answer sets may refer to a role)
+# language         en | es | ko   (decides which clause patterns split the document)
+# version          label used by `version:` in the answer sets
+# valid_from/to    ISO dates, valid_from <= d < valid_to, empty means open-ended
+# is_mock          true keeps the mark `모의` on every score computed from this file
+# redistributable  whether page images may be shown outside the team (kept as given)
+sources:
+  VL-10:
+    - project: vl
+      path: viking/MOCK_example_special_conditions.pdf
+      role: license
+      language: en
+      version: "2025-07-11"
+      valid_from: 2025-07-11
+      valid_to: null
+      is_mock: true
+      redistributable: false
+  AT-01:
+    - project: at
+      path: at/MOCK_example_contract_2016-05-24.pdf
+      role: contract
+      language: es
+      version: "2016-05-24"
+      valid_from: 2016-05-24
+      valid_to: 2016-06-20
+      is_mock: true
+      redistributable: false
+    - project: at
+      path: at/MOCK_example_contract_2016-06-20.pdf
+      role: contract
+      language: es
+      version: "2016-06-20"
+      valid_from: 2016-06-20
+      valid_to: null
+      is_mock: true
+      redistributable: false

@@ -291,6 +291,11 @@ def _refs(datasets: EvalDatasets) -> list[EvidenceRef]:
     return refs
 
 
+def all_refs(datasets: EvalDatasets) -> list[EvidenceRef]:
+    """Every evidence reference in the sets; the runner uses it to list missing sources."""
+    return _refs(datasets)
+
+
 def check_consistency(datasets: EvalDatasets) -> None:
     """Names used in the sets must exist in the domain configuration."""
     problems: list[str] = []
