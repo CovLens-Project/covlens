@@ -120,7 +120,7 @@ POST /runs/{id}:publish ─▶ jobs(run.resume) ─▶ worker: publish
 
 | 대상 | 구성 | 비고 |
 | --- | --- | --- |
-| 프론트엔드 | Vercel 프로젝트(루트 `frontend`). 운영은 `main`, 미리보기는 PR마다 | `NEXT_PUBLIC_API_BASE_URL`만 넣는다. 비밀 값 없음 |
+| 프론트엔드 | Vercel 프로젝트(루트 `frontend`). 운영은 `main`, 미리보기는 PR마다 | `NEXT_PUBLIC_API_BASE_URL`만 넣는다(백엔드 연결 전에는 `NEXT_PUBLIC_API_MOCKING=enabled`, D-25). 비밀 값 없음 |
 | 백엔드 | EC2 한 대(서울 리전, 2 vCPU · 8GB 이상, 예: t3.large, C-09), Docker Compose로 `caddy`·`api`·`worker` 실행 | Caddy가 Let's Encrypt 인증서를 자동 발급해 TLS를 종단한다(C-10) |
 | DB | RDS PostgreSQL 16, 단일 AZ, `db.t4g.small`, `vector` 확장 | 퍼블릭 접근 끔. EC2 보안 그룹에서만 5432 허용 |
 | 파일 | S3 버킷 하나, 퍼블릭 차단, SSE-S3 암호화. 키를 덮어쓰지 않으므로 버전 관리는 켜지 않는다 | CORS는 Vercel 운영 도메인과 미리보기 도메인의 PUT만 허용 |

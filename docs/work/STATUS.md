@@ -21,11 +21,11 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | B-04 | done | PR #24 (9921fb5) | A-01 |
 | B-05 | todo | | B-04 |
 | B-06 | done | PR #22 (34569e0) | A-01, C-04 |
-| B-07 | in-progress | feat/B-07-actuals | A-01, C-04 |
+| B-07 | done | PR #25 (c946453) | A-01, C-04 |
 | B-08 | blocked | | A-03. Elexon 호스트가 이 작업 환경에서 막힘(I-27) |
 | B-09 | todo | | B-03, E-02 |
 | E-01 | done | PR #17 (5a24ed2) | A-01 |
-| E-02 | in-progress | feat/E-02-prep-prompts | E-01 |
+| E-02 | done | PR #27 (9802b1c) | E-01 |
 | E-03 | todo | | E-01 |
 | E-04 | todo | | E-01 |
 | E-05 | todo | | B-05, E-02, E-03 |
@@ -45,7 +45,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | F-06 | todo | | F-05 |
 | G-01 | done | PR #13 (d1a9d7f) | |
 | G-02 | done | PR #19 (4534889) | F-01, G-01 |
-| G-03 | in-progress | feat/G-03-project-docs | G-02. 목 서버로 먼저 |
+| G-03 | done | PR #26 (a8ec22d) | G-02. 목 서버로 먼저 |
 | G-04 | todo | | G-02 |
 | G-05 | todo | | G-02 |
 | G-06 | todo | | G-05 |
