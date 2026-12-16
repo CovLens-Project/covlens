@@ -74,6 +74,18 @@ jobs:
             exit 0
           fi
 
-          gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" > /dev/null
+          # Several PRs often go green together; a merge that lands between our check and our PUT
+          # makes GitHub answer 405 "Base branch was modified". Retry only that case (I-45).
+          merged=""
+          for attempt in 1 2 3 4 5; do
+            if out=$(gh api -X PUT "repos/$REPO/pulls/$pr/merge" -f merge_method=squash -f sha="$sha" 2>&1); then
+              merged=1
+              break
+            fi
+            echo "$out"
+            grep -q "Base branch was modified" <<<"$out" || exit 1
+            sleep $((attempt * 10))
+          done
+          [ -n "$merged" ] || { echo "PR #$pr could not be merged after retries"; exit 1; }
           gh api -X DELETE "repos/$REPO/git/refs/heads/$(jq -r .head.ref <<<"$info")" > /dev/null || true
           echo "merged PR #$pr"
