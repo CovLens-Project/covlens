@@ -2,109 +2,293 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
-import type { Flag, components } from "@covlens/contracts";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import type { Verdict, components } from "@covlens/contracts";
 import { Badge, Button, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
 import { hasRole } from "../../../../../lib/roles";
-import { RunFrame } from "../../RunFrame";
+import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
+import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
+import { consistencyLabel, describeEvidence, show, showQuantity } from "../findings/format";
 import styles from "./review.module.css";
 import { t } from "./format";
 
 type ChecklistItem = components["schemas"]["ChecklistItem"];
-type FindingRow = components["schemas"]["FindingRow"];
+type FindingDetail = components["schemas"]["FindingDetail"];
 
-function Item({ rid, item, row, canReview, editable }: { rid: string; item: ChecklistItem; row: FindingRow | undefined; canReview: boolean; editable: boolean }) {
+// The mark inside the black verdict bar (wireframe v3 .qvb).
+const MARK: Record<Verdict, string> = { normal: "✓", caution: "!", suspected_breach: "!", undeterminable: "?" };
+
+// One step of the evidence timeline (wireframe v3 .qev): numbered black dot on a grey rail.
+function Basis({ steps }: { steps: readonly { title: string; body: ReactNode }[] }) {
+  return (
+    <ol className={styles.qev}>
+      {steps.map((s, i) => (
+        <li key={s.title}>
+          <div className={styles.qevh}>
+            <span aria-hidden="true">{i + 1}</span>
+            {s.title}
+          </div>
+          <div className={styles.qevb}>{s.body}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
+  const steps: { title: string; body: ReactNode }[] = [];
+  const clauses = f.evidence.filter((e) => e.kind === "clause");
+  if (clauses.length > 0)
+    steps.push({
+      title: t("b_contract"),
+      body: clauses.map((e) => (
+        <div key={e.evidence_id} className={styles.rule} data-evidence-kind="clause">
+          <p className={styles.ruleSrc}>{describeEvidence(e)}</p>
+          <ColumnHeads />
+          <ClauseText view="both" excerpt={e.excerpt} translation={{ status: e.translation_status, text_ko: e.translation_ko }} />
+        </div>
+      )),
+    });
+  const cells = f.evidence.filter((e) => e.kind === "model_cell");
+  if (f.consistency?.model_value != null || cells.length > 0)
+    steps.push({
+      title: t("b_model"),
+      body: (
+        <p className={styles.qv}>
+          {show(f.consistency?.model_value)}
+          {cells.map((e) => (
+            <span key={e.evidence_id} className={styles.cell}>
+              {describeEvidence(e)}
+            </span>
+          ))}
+        </p>
+      ),
+    });
+  const rows = f.evidence.filter((e) => e.kind === "actual_row");
+  if (f.compliance?.value != null)
+    steps.push({
+      title: t("b_actual"),
+      body: (
+        <p className={styles.qv}>
+          <strong>{show(f.compliance.value)}</strong>
+          {rows.length > 0 ? <span className={runStyles.muted}> · {rows.map((e) => describeEvidence(e)).join(" · ")}</span> : null}
+        </p>
+      ),
+    });
+  const calc = f.compliance?.calc;
+  if (calc)
+    steps.push({
+      title: t("b_calc"),
+      body: (
+        <pre className={styles.calc} data-calc={calc.formula_id}>
+          {[
+            `${calc.formula_id}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
+            ...calc.inputs.map((i) => `${i.name} = ${show(i.value)}${i.unit ? ` ${i.unit}` : ""}`),
+            `→ ${show(calc.result)}`,
+          ].join("\n")}
+        </pre>
+      ),
+    });
+  const ex = f.explanation;
+  const hypotheses = ex?.hypotheses ?? [];
+  const questions = ex?.questions ?? [];
+  if (hypotheses.length > 0)
+    steps.push({
+      title: t("b_hypotheses"),
+      body: (
+        <ul className={styles.plain}>
+          {hypotheses.map((h) => (
+            <li key={h.text}>
+              {h.text} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
+            </li>
+          ))}
+          {ex?.residual_ratio != null ? <li className={runStyles.muted}>{fill(t("b_residual"), { value: ex.residual_ratio })}</li> : null}
+        </ul>
+      ),
+    });
+  if (questions.length > 0)
+    steps.push({
+      title: t("b_questions"),
+      body: (
+        <ul className={styles.plain}>
+          {questions.map((q) => (
+            <li key={q}>{q}</li>
+          ))}
+        </ul>
+      ),
+    });
+  steps.push({
+    title: t("b_verdict"),
+    body: (
+      <p className={styles.qv}>
+        <Badge verdict={f.verdict} /> {f.compliance?.margin ? showQuantity(f.compliance.margin) : f.deviation ? showQuantity(f.deviation) : ""}
+      </p>
+    ),
+  });
+  return steps;
+}
+
+function Card({ rid, item, f, canReview, editable, onNext, hasLeft }: { rid: string; item: ChecklistItem; f: FindingDetail | undefined; canReview: boolean; editable: boolean; onNext: () => void; hasLeft: boolean }) {
   const qc = useQueryClient();
-  const [note, setNote] = useState(item.note ?? "");
+  const [note, setNote] = useState("");
   const [disagreeing, setDisagreeing] = useState(false);
   const save = useMutation({
     mutationFn: (status: "agreed" | "disagreed") =>
       api.put("/v1/runs/{rid}/checklist/{fid}", {
         params: { rid, fid: item.finding_id },
         // The contract needs a note for both outcomes (05 §2.5); only a disagreement makes the reviewer write one.
-        body: { status, note: status === "disagreed" ? note.trim() : note.trim() === "" ? t("agreed_default_note") : note.trim() },
+        body: { status, note: status === "disagreed" ? note.trim() : t("agreed_default_note") },
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setDisagreeing(false);
-      return qc.invalidateQueries({ queryKey: ["checklist", rid] });
+      setNote("");
+      await qc.invalidateQueries({ queryKey: ["checklist", rid] });
+      onNext();
     },
   });
   const memoEmpty = note.trim() === "";
-  const flags: Flag[] = row ? [...row.flags] : [];
   const disabled = !canReview || !editable || save.isPending;
+  const done = item.status !== "unchecked";
+  const verdict = f?.verdict;
+  const reasons = f?.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ") ?? "";
+  const modelValue = f?.consistency?.model_value;
   return (
-    <li className={`${styles.item} ${item.status === "disagreed" ? styles.itemDisagreed : ""}`} data-item={item.item_key} data-status={item.status}>
-      <div className={styles.itemHead}>
-        <h3 className={styles.itemTitle}>{item.title}</h3>
-        <span className={styles.badges}>
-          {row ? <Badge verdict={row.verdict} /> : null}
-          <FlagBadges flags={flags} />
-          <strong>{labelFor("checklist_status", item.status)}</strong>
-        </span>
+    <article className={styles.qitem} data-item={item.item_key} data-status={item.status} aria-label={item.title}>
+      <div className={styles.qch}>
+        {verdict ? (
+          <span className={styles.qpill} data-tone={verdict}>
+            {labelFor("verdict", verdict)}
+          </span>
+        ) : null}
+        {f?.consistency ? <span className={styles.qrefs}>{consistencyLabel(f.consistency.result)}</span> : null}
+        {f ? <FlagBadges flags={f.flags} /> : null}
       </div>
-      {row && row.reason_codes.length > 0 ? (
-        <p className={runStyles.muted}>
-          {t("reasons_label")}: {row.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ")}
-        </p>
-      ) : null}
-      {item.note !== null && item.note !== undefined && !disagreeing ? (
-        <p>
-          {t("memo_label")}: {item.note}
-        </p>
-      ) : null}
-      <p>
-        <Link className={runStyles.link} href={`/runs/${rid}/findings/${item.finding_id}`}>
-          {t("detail_link")} →
-        </Link>
-      </p>
-      {disagreeing ? (
-        <div>
-          <label>
-            <span className={styles.hint}>{t("disagree_title")}</span>
-            <textarea className={styles.memo} value={note} onChange={(e) => setNote(e.target.value)} aria-label={`${item.title} ${t("memo_label")}`} />
-          </label>
-          {memoEmpty ? <p className={styles.hint}>{t("memo_required")}</p> : null}
-          <div className={styles.actions}>
-            <Button onClick={() => setDisagreeing(false)}>{t("disagree_cancel")}</Button>
-            <Button kind="primary" disabled={memoEmpty || disabled} onClick={() => save.mutate("disagreed")}>
-              {t("disagree_submit")}
-            </Button>
+      <h3>{item.title}</h3>
+      {f ? (
+        <>
+          <div className={styles.qtop}>
+            <div className={styles.qres}>
+              <b>{t("result_title")}</b>
+              <div className={styles.qvb}>
+                <i aria-hidden="true">{MARK[f.verdict]}</i>
+                {labelFor("verdict", f.verdict)}
+              </div>
+              <dl>
+                <div>
+                  <dt>{t("base_value")}</dt>
+                  <dd>{show(f.compliance?.threshold ?? f.consistency?.contract_value)}</dd>
+                </div>
+                <div>
+                  <dt>{t("model_assume")}</dt>
+                  <dd>{show(modelValue)}</dd>
+                </div>
+                <div>
+                  <dt>{t("actual_value")}</dt>
+                  <dd className={styles.big}>{f.compliance?.value != null ? show(f.compliance.value) : <span className={runStyles.muted}>{t("na")}</span>}</dd>
+                </div>
+                <div>
+                  <dt>{t("deviation")}</dt>
+                  <dd>{f.deviation ? showQuantity(f.deviation) : showQuantity(f.compliance?.margin)}</dd>
+                </div>
+              </dl>
+            </div>
+            <div className={styles.qai}>
+              <b>{t("reason_title")}</b>
+              <p>{reasons === "" ? t("reason_none") : reasons}</p>
+            </div>
           </div>
-        </div>
+          <h4 className={styles.qevt}>{t("basis_title")}</h4>
+          <Basis steps={basisOf(f)} />
+        </>
       ) : (
-        <div className={styles.actions}>
-          <Button disabled={disabled} onClick={() => setDisagreeing(true)}>
-            {t("disagree")}
-          </Button>
-          <Button kind="primary" disabled={disabled} onClick={() => save.mutate("agreed")}>
-            {t("agree")}
-          </Button>
-        </div>
+        <p role="status">{t("loading")}</p>
       )}
-      {save.isError ? (
-        <p role="alert" className={runStyles.error}>
-          {save.error instanceof ApiError && save.error.status === 409 ? t("conflict_item") : save.error instanceof ApiError ? save.error.message : t("save_error")}
-        </p>
-      ) : null}
-    </li>
+      <div className={styles.qact}>
+        {done ? (
+          <>
+            <p className={styles.okline} data-done={item.status}>
+              {item.status === "disagreed" ? fill(t("disagreed_line"), { note: item.note ?? "" }) : t("checked_ok")}
+            </p>
+            {hasLeft ? (
+              <Button kind="primary" onClick={onNext}>
+                {t("next_left")}
+              </Button>
+            ) : null}
+          </>
+        ) : disagreeing ? (
+          <div>
+            <label className={styles.noField}>
+              <span>{t("disagree_title")}</span>
+              <textarea className={styles.memo} value={note} onChange={(e) => setNote(e.target.value)} aria-label={`${item.title} ${t("memo_label")}`} />
+            </label>
+            {memoEmpty ? <p className={styles.hint}>{t("memo_required")}</p> : null}
+            <div className={styles.row}>
+              <Button kind="primary" disabled={memoEmpty || disabled} onClick={() => save.mutate("disagreed")}>
+                {t("disagree_submit")}
+              </Button>
+              <Button onClick={() => setDisagreeing(false)}>{t("disagree_cancel")}</Button>
+            </div>
+          </div>
+        ) : (
+          <div className={styles.qbtns}>
+            <span className={runStyles.muted}>{t("confirm_line")}</span>
+            <div className={styles.row}>
+              <Button disabled={disabled} onClick={() => setDisagreeing(true)}>
+                {t("disagree")}
+              </Button>
+              <Button kind="primary" disabled={disabled} onClick={() => save.mutate("agreed")}>
+                {t("agree_next")}
+              </Button>
+            </div>
+          </div>
+        )}
+        {save.isError ? (
+          <p role="alert" className={runStyles.error}>
+            {save.error instanceof ApiError && save.error.status === 409 ? t("conflict_item") : save.error instanceof ApiError ? save.error.message : t("save_error")}
+          </p>
+        ) : null}
+      </div>
+    </article>
   );
 }
 
+// Checklist (wireframe v3 SC-10 qStep3): one card at a time, chosen from the row of check boxes.
 export function ChecklistScreen({ rid }: { rid: string }) {
   const { session } = useSession();
   const canReview = hasRole(session?.user.role, "reviewer");
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
   const run = useQuery({ queryKey: ["run", rid], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }) });
   const list = useQuery({ queryKey: ["checklist", rid], queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid } }) });
   const findings = useQuery({ queryKey: ["findings", rid, "", "", ""], queryFn: () => api.get("/v1/runs/{rid}/findings", { params: { rid } }) });
-  const rows = new Map((findings.data?.items ?? []).map((r) => [r.id, r]));
   const items = list.data?.items ?? [];
-  const done = items.filter((i) => i.status !== "unchecked").length;
+  const left = items.filter((i) => i.status === "unchecked");
+  // The chosen card lives in the URL; without one, the first unchecked card (or the first) opens.
+  const picked = search.get("item");
+  const current = items.find((i) => i.finding_id === picked) ?? left[0] ?? items[0];
+  const detail = useQuery({
+    queryKey: ["finding", current?.finding_id],
+    enabled: current !== undefined,
+    queryFn: () => api.get("/v1/findings/{fid}", { params: { fid: current?.finding_id ?? "" } }),
+  });
   const editable = run.data?.status === "waiting_review";
+  const all = findings.data?.items ?? [];
+
+  function pick(fid: string | null) {
+    const next = new URLSearchParams(search.toString());
+    if (fid === null) next.delete("item");
+    else next.set("item", fid);
+    const qs = next.toString();
+    router.replace(qs === "" ? pathname : `${pathname}?${qs}`);
+  }
+
   const content = (
     <>
       {list.isPending || run.isPending ? <p role="status">{t("loading")}</p> : null}
@@ -114,49 +298,55 @@ export function ChecklistScreen({ rid }: { rid: string }) {
         </p>
       ) : null}
       {run.data && list.data ? (
-        <>
-          <section className={runStyles.panel}>
-            <div className={runStyles.head}>
-              <h1 className={styles.heading}>
-                {t("checklist_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span>
-              </h1>
-              <span role="status" data-progress={`${done}/${items.length}`}>
-                {fill(t("progress"), { done, total: items.length })}
-              </span>
+        <section className={styles.qwrap}>
+          <div className={styles.q3h}>
+            <h2>{t("checklist_title")}</h2>
+            <div className={styles.qchecks} role="group" aria-label={t("pick_item")}>
+              {items.map((i, n) => {
+                const ok = i.status !== "unchecked";
+                const on = i.finding_id === current?.finding_id;
+                return (
+                  <button
+                    key={i.finding_id}
+                    type="button"
+                    className={`${styles.qck} ${on ? styles.qckOn : ""} ${ok ? styles.qckOk : ""}`}
+                    aria-current={on ? "true" : undefined}
+                    aria-label={`${fill(t("item_label"), { n: n + 1, title: i.title })}${ok ? ` · ${t("item_checked")}` : ""}`}
+                    onClick={() => pick(i.finding_id)}
+                  >
+                    <span className={styles.qbox} aria-hidden="true">
+                      {ok ? "✓" : ""}
+                    </span>
+                    <span className={styles.qcl}>{i.title}</span>
+                  </button>
+                );
+              })}
             </div>
-            <p className={runStyles.muted}>{t("lead")}</p>
-            {!canReview ? <p className={runStyles.notice}>{t("reviewer_only")}</p> : null}
-            {!editable ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
-            {list.data.all_checked ? <p>{fill(t("all_done"), { total: items.length })}</p> : null}
-          </section>
-          {items.length === 0 ? (
-            <p>{t("no_items")}</p>
-          ) : (
-            <ul className={styles.items}>
-              {items.map((i) => (
-                <Item key={`${i.finding_id}-${i.status}-${i.note ?? ""}`} rid={rid} item={i} row={rows.get(i.finding_id)} canReview={canReview} editable={editable} />
-              ))}
-            </ul>
-          )}
-          <div className={styles.bar}>
-            <span>
-              {fill(t("findings_summary"), { total: items.length })} ·{" "}
-              <Link className={runStyles.link} href={`/runs/${rid}/findings`}>
-                {t("findings_link")} →
-              </Link>
-            </span>
-            {list.data.all_checked ? (
-              <Link className={styles.primaryLink} href={`/runs/${rid}/review/decide`}>
-                {t("go_decide")} →
-              </Link>
-            ) : (
-              <span className={runStyles.linkOff} aria-disabled="true">
-                {t("go_decide_locked")}
-              </span>
-            )}
           </div>
-        </>
+          {!canReview ? <p className={runStyles.notice}>{t("reviewer_only")}</p> : null}
+          {!editable ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
+          {current ? (
+            <Card
+              key={`${current.finding_id}-${current.status}`}
+              rid={rid}
+              item={current}
+              f={detail.data}
+              canReview={canReview}
+              editable={editable}
+              hasLeft={left.some((i) => i.finding_id !== current.finding_id)}
+              onNext={() => pick(null)}
+            />
+          ) : (
+            <p>{t("no_items")}</p>
+          )}
+          <p className={styles.allLink}>
+            <Link className={runStyles.link} href={`/runs/${rid}/findings`}>
+              {fill(t("all_link"), { normal: all.filter((r) => r.verdict === "normal").length, total: all.length })}
+            </Link>
+          </p>
+        </section>
       ) : null}
+      {list.data?.all_checked ? <StepNext note={t("done_note")} href={`/runs/${rid}/review/decide`} action={t("go_publish")} /> : null}
     </>
   );
   return run.data ? (
