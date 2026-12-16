@@ -25,6 +25,7 @@
 | 병합 | **자동**(상훈 지시 12-16): Verifier가 통과시키면 Orchestrator가 `verified` 라벨을 달고, `automerge` 워크플로가 CI 네 작업 성공을 확인해 squash 병합한다. 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, `infra/`를 건드린 PR은 `needs-human` 라벨을 달고 사람이 병합한다 |
 | 커밋 작성자 | 상훈 GitHub 계정(noohsss). 꼬리말은 루트 `CLAUDE.md` 규칙대로 |
 | 보고 | 묶음이 끝날 때마다 한 번, 단계 관문마다 한 번 보고한다 |
+| 이슈 기록 | 구현 중 생긴 이슈와 검토, 해결, 판단 근거를 `docs/work/ISSUE_LOG.md`에 남긴다(상훈 지시 12-16) |
 
 ### main 보호가 없는 동안의 규칙
 

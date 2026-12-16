@@ -129,3 +129,7 @@ Orchestrator(Opus · High) · Implementer(Sonnet · Medium) · Verifier(Sonnet �
 - 테스트를 건너뛰거나 지우거나 느슨하게 고쳐서 통과시키지 않는다.
 - 설계에 없는 의존성·서비스(Redis, Celery 등)를 추가하지 않는다. 필요하면 먼저 `09_DECISIONS.md`에 제안한다.
 - 한 PR에 여러 작업 ID를 섞지 않는다.
+
+## 이슈 기록
+
+구현 중 막힌 것, 예상과 다른 동작, 설계와 어긋난 것은 숨기지 않고 보고에 적는다. Orchestrator가 `docs/work/ISSUE_LOG.md`에 이슈 · 검토 · 해결·개선 · 판단 근거로 남긴다.

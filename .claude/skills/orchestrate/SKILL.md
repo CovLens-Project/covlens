@@ -80,6 +80,10 @@ Orchestrator ──지시서──▶ Implementer ──구현·테스트·커�
 4. `make eval`처럼 비용이 드는 실행, AWS·Vercel 설정 같은 외부 시스템 변경
 5. 시연 전 점검(I-02)
 
+## 이슈 기록
+
+구현 중 생긴 이슈는 `docs/work/ISSUE_LOG.md`에 `I-번호`로 남긴다(상훈 지시 2026-12-16). 대상: Implementer의 "막힘"·"설계 판단 필요"·"남은 일·우려", Verifier의 차단·중요 문제, 원인을 찾아야 했던 CI 실패, 환경 문제, 수정 왕복 3번 초과. 항목마다 **이슈 · 검토 · 해결·개선 · 판단 근거 · 상태**를 채운다. 설계를 바꾸는 결정은 `09_DECISIONS.md`에 D 번호로 쓰고 이슈 기록에서 링크한다. 이슈 기록은 문서라 main에 바로 푸시한다. 묶음 보고에 새 이슈 번호를 적는다.
+
 ## 진행 기록
 
 `docs/work/STATUS.md`가 작업 상태의 원본이고 Orchestrator만 갱신한다. 상태 값: `todo`, `ready`(선행 완료), `in-progress`, `in-review`(Verifier), `needs-fix`, `blocked`, `needs-decision`, `done`.
