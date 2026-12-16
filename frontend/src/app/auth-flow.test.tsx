@@ -94,22 +94,22 @@ describe("app layout (guard, menu, logout)", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("operator sees every item except the review queue", () => {
+  it("operator sees all six items, including the review queue", () => {
     setSession({ token: "t", user: MOCK_USERS.operator });
     render(wrap(<AppLayout>x</AppLayout>));
-    expect(menuNames()).toContain(LABELS_KO.nav.quarterly_run);
-    expect(menuNames()).not.toContain(LABELS_KO.nav.reviews);
-    expect(menuNames()).toHaveLength(5);
-    for (const k of ["dashboard", "assets", "history", "reports"] as const) expect(menuNames()).toContain(LABELS_KO.nav[k]);
+    expect(menuNames()).toHaveLength(6);
+    for (const k of ["dashboard", "assets", "quarterly_run", "reviews", "history", "reports"] as const) expect(menuNames()).toContain(LABELS_KO.nav[k]);
     expect(screen.getByText(`${MOCK_USERS.operator.display_name} · ${LABELS_KO.role.operator}`)).toBeTruthy();
   });
 
-  it("reviewer sees all six items, including quarterly run and the review queue", () => {
+  it("shows open follow-ups as a count on the review queue and a bell link", async () => {
     setSession({ token: "t", user: MOCK_USERS.reviewer });
     render(wrap(<AppLayout>x</AppLayout>));
-    expect(menuNames()).toContain(LABELS_KO.nav.reviews);
-    expect(menuNames()).toContain(LABELS_KO.nav.quarterly_run);
-    expect(menuNames()).toHaveLength(6);
+    const queue = await screen.findByRole("link", { name: `${LABELS_KO.nav.reviews} · ${LABELS_KO.inbox.nav_count.replace("{count}", "1")}` });
+    expect(queue.getAttribute("href")).toBe("/reviews");
+    expect(queue.textContent).toBe(`${LABELS_KO.nav.reviews}1`);
+    const bell = screen.getByRole("link", { name: LABELS_KO.inbox.bell.replace("{count}", "1") });
+    expect(bell.getAttribute("href")).toBe("/reviews");
   });
 
   it("menu hrefs are fixed", () => {

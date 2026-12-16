@@ -25,7 +25,7 @@ type FindingDetail = components["schemas"]["FindingDetail"];
 const MARK: Record<Verdict, string> = { normal: "✓", caution: "!", suspected_breach: "!", undeterminable: "?" };
 
 // One step of the evidence timeline (wireframe v3 .qev): numbered black dot on a grey rail.
-function Basis({ steps }: { steps: readonly { title: string; body: ReactNode }[] }) {
+export function Basis({ steps }: { steps: readonly { title: string; body: ReactNode }[] }) {
   return (
     <ol className={styles.qev}>
       {steps.map((s, i) => (

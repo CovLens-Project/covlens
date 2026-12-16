@@ -1,6 +1,7 @@
 import type { components } from "@covlens/contracts";
 import { http, HttpResponse } from "msw";
 import { dashboard } from "./dashboard";
+import { addPublishedFollowUps, followUpOf, listFollowUps, patchFollowUp, resetFollowUps } from "./follow-ups";
 import { actualsFor, dueChecksFor, reportsFor, runsFor } from "./assets";
 import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
@@ -9,6 +10,7 @@ import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, se
 import { CLAUSES, DOCUMENTS, MAPPINGS, RULES, VID_CONTRACT } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
+type FollowUpPatch = components["schemas"]["FollowUpPatch"];
 type LoginRequest = components["schemas"]["LoginRequest"];
 type LoginResponse = components["schemas"]["LoginResponse"];
 type ErrorResponse = components["schemas"]["ErrorResponse"];
@@ -63,6 +65,7 @@ export function resetMockState(): void {
   resetRuns();
   resetProjects();
   resetReview();
+  resetFollowUps();
 }
 
 const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
@@ -101,6 +104,23 @@ export const handlers = [
     if (!user) return HttpResponse.json(errorBody("TOKEN_EXPIRED", "token expired"), { status: 401 });
     const out: UserOut = user;
     return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/follow-ups`, ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const rows = listFollowUps({ status: q.get("status"), overdue: q.get("overdue"), project_id: q.get("project_id") });
+    return HttpResponse.json({ items: rows, total: rows.length });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/follow-ups/:fuid`, ({ params }) => {
+    const f = followUpOf(String(params.fuid));
+    return f ? HttpResponse.json(f) : notFound();
+  }),
+  http.patch(`${MOCK_API_BASE}/v1/follow-ups/:fuid`, async ({ params, request }) => {
+    const reviewer = reviewerOf(request);
+    if (!reviewer) return forbidden();
+    const body = (await request.json()) as FollowUpPatch;
+    if (body.status === "done" && !body.note?.trim()) return invalid("closing a follow-up needs a note");
+    const f = patchFollowUp(String(params.fuid), body, reviewer.display_name);
+    return f ? HttpResponse.json(f) : notFound();
   }),
   http.get(`${MOCK_API_BASE}/v1/dashboard`, ({ request }) => HttpResponse.json(dashboard(new URL(request.url).searchParams.get("period")))),
   http.get(`${MOCK_API_BASE}/v1/projects`, () => {
@@ -352,7 +372,9 @@ export const handlers = [
     if (!run) return notFound();
     if (!reviewerOf(request)) return forbidden();
     if (run.status !== "waiting_publish") return HttpResponse.json(errorBody("RUN_NOT_WAITING_PUBLISH", "run is not waiting to publish"), { status: 409 });
-    recordPublish(rid, (await request.json()) as PublishRequest);
+    const body = (await request.json()) as PublishRequest;
+    recordPublish(rid, body);
+    addPublishedFollowUps(run, body);
     setRunStatus(rid, "published");
     return HttpResponse.json({ status: "published" }, { status: 202 });
   }),

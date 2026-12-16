@@ -123,6 +123,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Follow Ups */
+        get: operations["list_follow_ups_v1_follow_ups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/follow-ups/{fuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Follow Up */
+        get: operations["get_follow_up_v1_follow_ups__fuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Follow Up */
+        patch: operations["patch_follow_up_v1_follow_ups__fuid__patch"];
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -1235,6 +1270,140 @@ export interface components {
             /** Owner */
             owner?: string | null;
         };
+        /** FollowUpDetail */
+        FollowUpDetail: {
+            /** Cause Note */
+            cause_note?: string | null;
+            /** Cause Status */
+            cause_status?: string | null;
+            /** Closed At */
+            closed_at?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /** Evidence */
+            evidence?: (components["schemas"]["ClauseEvidence"] | components["schemas"]["DocumentEvidence"] | components["schemas"]["ModelCellEvidence"] | components["schemas"]["ActualRowEvidence"] | components["schemas"]["CalcEvidence"])[];
+            /** Findings */
+            findings?: components["schemas"]["FollowUpFinding"][];
+            /** Hypotheses */
+            hypotheses?: components["schemas"]["Hypothesis"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Linked
+             * @default false
+             */
+            linked: boolean;
+            /** Log */
+            log?: components["schemas"]["FollowUpLogEntry"][];
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /** Owner */
+            owner?: string | null;
+            /** Period Label */
+            period_label: string;
+            project: components["schemas"]["ProjectRef"];
+            /** Publication Id */
+            publication_id?: string | null;
+            /** Published At */
+            published_at?: string | null;
+            /** Report Version */
+            report_version: number;
+            /** Review Comment */
+            review_comment?: string | null;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Run No */
+            run_no: string;
+            source: components["schemas"]["FollowUpSource"];
+            status: components["schemas"]["FollowUpStatus"];
+            /** Title */
+            title: string;
+        };
+        /** FollowUpFinding */
+        FollowUpFinding: {
+            /** Note */
+            note?: string | null;
+            /** Title */
+            title: string;
+            verdict: components["schemas"]["Verdict"];
+        };
+        /** FollowUpLogEntry */
+        FollowUpLogEntry: {
+            /** Actor */
+            actor: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Text */
+            text: string;
+        };
+        /** FollowUpPatch */
+        FollowUpPatch: {
+            /** Due Date */
+            due_date?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Owner */
+            owner?: string | null;
+            status?: components["schemas"]["FollowUpStatus"] | null;
+        };
+        /** FollowUpRow */
+        FollowUpRow: {
+            /** Closed At */
+            closed_at?: string | null;
+            /** Due Date */
+            due_date?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Overdue
+             * @default false
+             */
+            overdue: boolean;
+            /** Owner */
+            owner?: string | null;
+            /** Period Label */
+            period_label: string;
+            project: components["schemas"]["ProjectRef"];
+            /** Report Version */
+            report_version: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Run No */
+            run_no: string;
+            status: components["schemas"]["FollowUpStatus"];
+            /** Title */
+            title: string;
+        };
+        /**
+         * FollowUpSource
+         * @description Who set the follow-up: the reviewer by hand, or the cause analysis as proposed or edited.
+         * @enum {string}
+         */
+        FollowUpSource: "manual" | "cause" | "cause_edited";
+        /**
+         * FollowUpStatus
+         * @description A follow-up action set at publish time (04 §2.6 follow_ups).
+         * @enum {string}
+         */
+        FollowUpStatus: "open" | "done";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1388,6 +1557,13 @@ export interface components {
         ListResponse_FindingRow_: {
             /** Items */
             items: components["schemas"]["FindingRow"][];
+            /** Total */
+            total: number;
+        };
+        /** ListResponse[FollowUpRow] */
+        ListResponse_FollowUpRow_: {
+            /** Items */
+            items: components["schemas"]["FollowUpRow"][];
             /** Total */
             total: number;
         };
@@ -2767,6 +2943,206 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_follow_ups_v1_follow_ups_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FollowUpStatus"] | null;
+                overdue?: boolean | null;
+                project_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListResponse_FollowUpRow_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_follow_up_v1_follow_ups__fuid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_follow_up_v1_follow_ups__fuid__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

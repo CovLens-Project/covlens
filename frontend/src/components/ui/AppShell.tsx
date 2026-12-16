@@ -8,13 +8,13 @@ import styles from "./AppShell.module.css";
 import { Icon } from "./Icon";
 import { labelFor } from "./labels";
 
-// Hrefs follow the G-03..G-08 routes in 07_WORK_BREAKDOWN. `roles` omitted means both roles see the item;
-// 05 §1: a reviewer holds every operator permission, so only the review queue is role-limited.
+// Hrefs follow the G-03..G-08 routes in 07_WORK_BREAKDOWN. `roles` omitted means both roles see the item.
+// Wireframe v3 shows 검토 업무 (follow-ups, GET /follow-ups is open to all roles in 05) to everyone.
 const MENU_ITEMS: readonly { href: string; key: string; roles?: readonly Role[] }[] = [
   { href: "/", key: "dashboard" },
   { href: "/projects", key: "assets" },
   { href: "/runs", key: "quarterly_run" },
-  { href: "/reviews", key: "reviews", roles: ["reviewer"] },
+  { href: "/reviews", key: "reviews" },
   { href: "/history", key: "history" },
   { href: "/reports", key: "reports" },
 ];
@@ -44,6 +44,10 @@ type AppShellProps = {
   // Absent on screens without a signed-in user; the menu then shows only the role-free items.
   user?: { displayName: string; role: Role };
   onLogout?: () => void;
+  // Count pills on menu items by key (wireframe v3: open follow-ups on 검토 업무). Zero hides the pill.
+  counts?: Readonly<Partial<Record<string, { count: number; label: string }>>>;
+  // Where the bell goes and how many items wait there; the caller owns the business meaning.
+  alerts?: { href: string; label: string };
 };
 
 export function isActive(pathname: string, href: string): boolean {
@@ -54,7 +58,7 @@ export function visibleMenu(role: Role | undefined) {
   return MENU_ITEMS.filter((item) => item.roles === undefined || (role !== undefined && item.roles.includes(role)));
 }
 
-export function AppShell({ children, crumbs, user, onLogout }: AppShellProps) {
+export function AppShell({ children, crumbs, user, onLogout, counts, alerts }: AppShellProps) {
   const pathname = usePathname() ?? "/";
   // Default trail is the active menu item (capture 02: "CovLens / 대시보드"); pages may override.
   const items = visibleMenu(user?.role);
@@ -76,20 +80,32 @@ export function AppShell({ children, crumbs, user, onLogout }: AppShellProps) {
         <nav aria-label={shell("menu_label")} className={styles.menu}>
           {items.map((item) => {
             const active = isActive(pathname, item.href);
+            const badge = counts?.[item.key]?.count ? counts[item.key] : undefined;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={`${styles.menuItem} ${active ? styles.active : ""}`}
                 aria-current={active ? "page" : undefined}
+                aria-label={badge ? `${labelFor("nav", item.key)} · ${badge.label}` : undefined}
               >
                 {labelFor("nav", item.key)}
+                {badge ? (
+                  <span className={styles.pill} aria-hidden="true">
+                    {badge.count}
+                  </span>
+                ) : null}
               </Link>
             );
           })}
         </nav>
         {user ? (
           <div className={styles.user}>
+            {alerts ? (
+              <Link href={alerts.href} className={styles.iconButton} aria-label={alerts.label} title={alerts.label}>
+                <Icon name="bell" size={22} />
+              </Link>
+            ) : null}
             <span className={styles.userName}>
               <Icon name="user" size={24} />
               {user.displayName} · {labelFor("role", user.role)}
