@@ -308,7 +308,7 @@
 - **해결·개선.** 임시: 멈춘 PR은 CI를 다시 돌려 `workflow_run` 경로로 병합한다(#34). 근본 원인은 상훈이 Actions 설정을 확인하거나 `.github` 변경(needs-human)으로 고친다.
 - **원인 확인.** 실패 메시지: "GitHub restricts `pull_request_target` on public repositories by default". GitHub가 2026-12-02부터 공개 저장소의 `pull_request_target`을 기본 정책으로 막는다. 저장소를 공개로 바꾼 04:44Z 뒤부터 모든 라벨 실행이 실패했다.
 - **판단 근거.** Actions 정책을 풀어 `pull_request_target`을 허용하는 대신, 라벨 경로를 `pull_request: [labeled]`로 바꾼다(PR #43). 라벨 경로는 PR 쪽 워크플로 파일을 쓰게 되지만 병합 판정에 쓰는 `workflow_run` 경로는 main 워크플로를 쓰고, 라벨을 달 수 있는 사람은 이미 쓰기 권한이 있어 새 위험이 거의 없다. 포크 PR에서는 토큰이 읽기 전용이라 병합하지 못하며, 그 경우는 `workflow_run` 경로가 맡는다.
-- **상태.** 해결 대기(PR #43, needs-human, 상훈 병합)
+- **상태.** 해결(PR #43 병합, 2026-12-16). 이후 라벨이 CI보다 늦게 달려도 라벨 경로가 병합한다
 
 ## I-37. Vercel 배포본(목 모드)에서 로그인 실패
 
