@@ -105,7 +105,7 @@ class ClauseChunk(IdMixin, Base):
     __tablename__ = "clause_chunks"
     __table_args__ = (Index("ix_clause_chunks_tsv", "tsv", postgresql_using="gin"),)
 
-    clause_id: Mapped[uuid.UUID] = fk("clauses", index=True)
+    clause_id: Mapped[uuid.UUID] = fk("clauses", index=True, ondelete="CASCADE")
     seq: Mapped[int]
     text: Mapped[str]
     embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIM))
@@ -116,9 +116,9 @@ class ClauseRef(IdMixin, Base):
     __tablename__ = "clause_refs"
     __table_args__ = (in_check("kind", CLAUSE_REF_KINDS),)
 
-    from_clause_id: Mapped[uuid.UUID] = fk("clauses", index=True)
+    from_clause_id: Mapped[uuid.UUID] = fk("clauses", index=True, ondelete="CASCADE")
     to_clause_no: Mapped[str]
-    to_clause_id: Mapped[uuid.UUID | None] = fk("clauses", nullable=True)
+    to_clause_id: Mapped[uuid.UUID | None] = fk("clauses", nullable=True, ondelete="SET NULL")
     kind: Mapped[str]
     broken: Mapped[bool] = flag()
     mismatch: Mapped[bool] = flag()
@@ -130,7 +130,7 @@ class ClauseLabel(IdMixin, Base):
     __tablename__ = "clause_labels"
     __table_args__ = (in_check("source", CLAUSE_LABEL_SOURCES),)
 
-    clause_id: Mapped[uuid.UUID] = fk("clauses", index=True)
+    clause_id: Mapped[uuid.UUID] = fk("clauses", index=True, ondelete="CASCADE")
     label: Mapped[str]
     confidence: Mapped[Decimal | None]
     source: Mapped[str]

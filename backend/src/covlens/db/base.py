@@ -73,10 +73,15 @@ def array_in_check(column: str, values: Iterable[str]) -> CheckConstraint:
     return CheckConstraint(f"{column} <@ ARRAY[{_quoted(values)}]::text[]", name=f"{column}_valid")
 
 
-def fk(target: str, *, nullable: bool = False, index: bool = False) -> Mapped[Any]:
-    """FK column to `<target>.id`."""
+def fk(
+    target: str, *, nullable: bool = False, index: bool = False, ondelete: str | None = None
+) -> Mapped[Any]:
+    """FK column to `<target>.id`; `ondelete` is the SQL action ("CASCADE", "SET NULL")."""
     return mapped_column(
-        UUID(as_uuid=True), ForeignKey(f"{target}.id"), nullable=nullable, index=index
+        UUID(as_uuid=True),
+        ForeignKey(f"{target}.id", ondelete=ondelete),
+        nullable=nullable,
+        index=index,
     )
 
 
