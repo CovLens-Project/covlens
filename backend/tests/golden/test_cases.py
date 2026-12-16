@@ -8,8 +8,6 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
-import pytest
-
 from covlens.domain.formulas import calc
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "cases"
@@ -64,6 +62,13 @@ def test_case2_availability_86_71_percent() -> None:
     assert margin.result["margin_mwh"] == 823480
 
 
-@pytest.mark.xfail(reason="C-02: COD delay formula not implemented yet", strict=True)
 def test_case3_cod_delay_152_days() -> None:
-    raise NotImplementedError
+    case = load("case3_atsolar_cod.json")
+    expected = case["expected"]
+    r = calc(
+        "at.cod_delay_days",
+        1,
+        {"contract_cod": expected["contract_cod"], "actual_cod": expected["actual_cod"]},
+    )
+    assert r.result["delay_days"] == 152
+    assert r.result["delay_days"] == expected["delay_days"]
