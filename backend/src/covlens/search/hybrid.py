@@ -42,6 +42,13 @@ EXCERPT_MAX_CHARS = 300  # evidence is an excerpt, never the whole clause text (
 # pasted paragraph from building a huge tsquery.
 KEYWORD_MIN_TOKEN_CHARS = 3
 KEYWORD_MAX_TOKENS = 32
+# 3rd evaluation round (advisor experiment): words such as "del" or "contrato" sit in most
+# clauses of the scope, so nearly every clause got a keyword rank and beat a vector-only
+# first place in RRF. Dropping tokens found in more than 20% of the scope's chunks moved
+# RET-31 from out of the list to 3rd and helped 3 of 4 other queries. With fewer than
+# KEYWORD_MIN_SCOPE_CHUNKS chunks the share means little, so nothing is dropped there.
+KEYWORD_MAX_DOC_FRACTION = 0.2
+KEYWORD_MIN_SCOPE_CHUNKS = 10
 # Letters and digits only (Unicode), so no tsquery operator or quote can get through.
 _WORD = re.compile(r"[^\W_]+")
 
@@ -230,8 +237,36 @@ async def _vector_branch(
     return _first_seen(list(await session.scalars(stmt)))
 
 
+async def _selective_tokens(session: AsyncSession, tokens: list[str], f: ClauseFilter) -> list[str]:
+    """Tokens that are not in more than KEYWORD_MAX_DOC_FRACTION of the scope's chunks.
+
+    One aggregate query counts every token, so the query count does not grow with them.
+    """
+    if not tokens:
+        return []
+    columns = [
+        func.count()
+        .filter(ClauseChunk.tsv.op("@@")(func.to_tsquery(cast("simple", REGCONFIG), t)))
+        .label(f"t{i}")
+        for i, t in enumerate(tokens)
+    ]
+    scope = _clause_scope(f).subquery()
+    stmt = (
+        select(func.count().label("total"), *columns)
+        .select_from(ClauseChunk)
+        .join(scope, scope.c.id == ClauseChunk.clause_id)
+    )
+    row = (await session.execute(stmt)).one()
+    total = row.total
+    if total < KEYWORD_MIN_SCOPE_CHUNKS:
+        return tokens
+    return [
+        t for i, t in enumerate(tokens) if getattr(row, f"t{i}") <= KEYWORD_MAX_DOC_FRACTION * total
+    ]
+
+
 async def _keyword_branch(session: AsyncSession, query: str, f: ClauseFilter) -> list[uuid.UUID]:
-    tokens = keyword_tokens(query)
+    tokens = await _selective_tokens(session, keyword_tokens(query), f)
     if not tokens:
         return []
     tsq = func.to_tsquery(cast("simple", REGCONFIG), " | ".join(tokens))
