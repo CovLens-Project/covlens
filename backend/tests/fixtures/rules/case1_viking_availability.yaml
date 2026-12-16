@@ -1,0 +1,27 @@
+# Approved-rule fixture for CASE-1 (Viking Link, real documents only).
+# Values come from the CASE-2 licence_parameters (SC4 is identical in VL-03 and VL-10, see
+# CASE-1 expected.note_on_versions). No fin_model rule: CASE-1 has no model, so none can exist.
+case_id: CASE-1
+project: vl
+rules:
+  - rule_id: VL-R-MIN
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-MIN]
+    metric: availability_pct
+    comparison: min_ratio
+    threshold: "0.80"
+    formula_id: vl.margin_to_min
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: VL-R-TARGET
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-TARGET]
+    metric: availability_pct
+    comparison: target_mwh
+    threshold: "11462422"
+    params: {target_pct: "93.4"}
+    formula_id: vl.target_gap
+    formula_version: 1
+    status: reused
+    mock: false

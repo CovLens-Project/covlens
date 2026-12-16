@@ -1,0 +1,37 @@
+{
+  "case_id": "CASE-2-MOCK-VARIANT-ALL-NORMAL",
+  "is_mock_variant": true,
+  "title": "MOCK VARIANT of CASE-2: only OUT-2025-01, model assumption equals target (auto-publish case)",
+  "note": "Not a dataset case. Built from CASE-2 by dropping OUT-2025-02/03 and setting the model assumption to 93.4%. Numbers equal CASE-2 expected.sensitivities.if_OUT_03_were_excluded_NOT_APPLIED with OUT-2025-02 also absent.",
+  "asset": "Viking Link",
+  "check_item": "availability",
+  "as_of": "2025-12-31",
+  "relevant_year": {"start": "2025-04-01", "end": "2026-03-31"},
+  "inputs": {
+    "fin_model": {"cell": "Assumptions!C8", "value": 0.934, "mock": true}
+  },
+  "licence_parameters": {
+    "rated_capacity_mw": 1400,
+    "hours_per_relevant_year": 8766,
+    "max_possible_availability_mwh": 12272400,
+    "availability_target_mwh": 11462422,
+    "availability_target_pct": 93.4,
+    "minimum_availability_target_pct": 80
+  },
+  "outages": [
+    {
+      "outage_id": "OUT-2025-01",
+      "outage_mwh": 455000,
+      "claimed_exclusion": "none",
+      "approval_doc": ""
+    }
+  ],
+  "expected": {
+    "deducted_outage_ids": [],
+    "sum_io_mwh": 455000,
+    "actual_availability_mwh": 11817400,
+    "availability_pct_of_mpa": 96.29,
+    "headroom_to_MAT_mwh": 1999480,
+    "verdict": "normal"
+  }
+}

@@ -1,0 +1,36 @@
+# Approved-rule fixture for CASE-2 (01 §6). Values come from the CASE-2 JSON
+# (licence_parameters, inputs.fin_model) only.
+case_id: CASE-2
+project: vl
+rules:
+  - rule_id: VL-R-MIN
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-MIN]
+    metric: availability_pct
+    comparison: min_ratio
+    threshold: "0.80"             # licence_parameters.minimum_availability_target_pct
+    formula_id: vl.margin_to_min
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: VL-R-TARGET
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-TARGET]
+    metric: availability_pct
+    comparison: target_mwh
+    threshold: "11462422"         # licence_parameters.availability_target_mwh
+    params: {target_pct: "93.4"}  # licence_parameters.availability_target_pct
+    formula_id: vl.target_gap
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: VL-R-MODEL
+    slot_key: availability_target
+    evidence_ids: [EV-MODEL-ASSUMPTIONS-C8]
+    metric: availability_pct
+    comparison: model_assumption
+    threshold: "0.95"             # inputs.fin_model.value (Assumptions!C8), a mock default
+    formula_id: vl.model_deviation
+    formula_version: 1
+    status: run_approved          # mock defaults are approved for the run only (rule 3)
+    mock: true

@@ -1,0 +1,36 @@
+# MOCK VARIANT of CASE-2 for the auto-publish "all normal" scenario. Not a dataset case.
+# Same licence rules as CASE-2; only the model assumption differs: it equals the target (93.4%).
+case_id: CASE-2-MOCK-VARIANT-ALL-NORMAL
+project: vl
+rules:
+  - rule_id: VL-R-MIN
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-MIN]
+    metric: availability_pct
+    comparison: min_ratio
+    threshold: "0.80"
+    formula_id: vl.margin_to_min
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: VL-R-TARGET
+    slot_key: availability_target
+    evidence_ids: [EV-VL10-SC4-TARGET]
+    metric: availability_pct
+    comparison: target_mwh
+    threshold: "11462422"
+    params: {target_pct: "93.4"}
+    formula_id: vl.target_gap
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: VL-R-MODEL
+    slot_key: availability_target
+    evidence_ids: [EV-MODEL-ASSUMPTIONS-C8]
+    metric: availability_pct
+    comparison: model_assumption
+    threshold: "0.934"            # mock variant: model assumption equals the licence target
+    formula_id: vl.model_deviation
+    formula_version: 1
+    status: run_approved
+    mock: true
