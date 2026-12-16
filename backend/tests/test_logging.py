@@ -85,3 +85,30 @@ def test_exception_text_masked(stream: io.StringIO) -> None:
         logging.getLogger("covlens.test").exception("failed")
     assert API_KEY not in stream.getvalue()
     assert "boom" in stream.getvalue()
+
+
+def test_exception_object_in_extra_masked(stream: io.StringIO) -> None:
+    out = emit(stream, "failed", error=ValueError("Bearer abc.def"))
+    assert "abc.def" not in out
+    json.loads(out)
+
+
+def test_arbitrary_object_holding_secret_masked(stream: io.StringIO) -> None:
+    class Holder:
+        def __str__(self) -> str:
+            return f"holder({SECRET})"
+
+    out = emit(stream, "obj", thing=Holder(), items=[Holder()])
+    assert SECRET not in out
+
+
+def test_bytes_masked(stream: io.StringIO) -> None:
+    out = emit(stream, "raw", blob=f"x {API_KEY}".encode(), nested={"b": [SECRET.encode()]})
+    assert API_KEY not in out
+    assert SECRET not in out
+
+
+def test_secret_in_dict_key_masked(stream: io.StringIO) -> None:
+    out = emit(stream, "keys", mapping={SECRET: 1, "ok": 2})
+    assert SECRET not in out
+    assert json.loads(out)["mapping"]["ok"] == 2

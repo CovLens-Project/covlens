@@ -44,17 +44,34 @@ class MaskingFilter(logging.Filter):
                 text = pattern.sub(MASK, text)
         return text
 
+    def mask_json(self, text: str) -> str:
+        # Last line of defence on the serialized line: secrets may also appear
+        # JSON-escaped, which the plain replacement would miss.
+        text = self.mask_text(text)
+        for secret in self._secrets:
+            escaped = json.dumps(secret, ensure_ascii=False)[1:-1]
+            if escaped != secret:
+                text = text.replace(escaped, MASK)
+        return text
+
     def mask_value(self, value: Any) -> Any:
+        if value is None or isinstance(value, bool | int | float):
+            return value
         if isinstance(value, str):
             return self.mask_text(value)
+        if isinstance(value, bytes | bytearray):
+            return self.mask_text(bytes(value).decode("utf-8", errors="replace"))
         if isinstance(value, dict):
             return {
-                k: MASK if _SENSITIVE_KEY.search(str(k)) else self.mask_value(v)
+                self.mask_text(str(k)): MASK
+                if _SENSITIVE_KEY.search(str(k))
+                else self.mask_value(v)
                 for k, v in value.items()
             }
-        if isinstance(value, list | tuple | set):
+        if isinstance(value, list | tuple | set | frozenset):
             return [self.mask_value(v) for v in value]
-        return value
+        # Exceptions and arbitrary objects would otherwise be stringified after masking.
+        return self.mask_text(str(value))
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = self.mask_text(record.getMessage())
@@ -72,6 +89,10 @@ class MaskingFilter(logging.Filter):
 
 
 class JsonFormatter(logging.Formatter):
+    def __init__(self, masker: MaskingFilter | None = None) -> None:
+        super().__init__()
+        self._masker = masker or MaskingFilter()
+
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, Any] = {
             "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
@@ -84,14 +105,16 @@ class JsonFormatter(logging.Formatter):
                 payload[key] = value
         if record.exc_text:
             payload["exc"] = record.exc_text
-        return json.dumps(payload, ensure_ascii=False, default=str)
+        line = json.dumps(payload, ensure_ascii=False, default=str)
+        return self._masker.mask_json(line)
 
 
 def configure_logging(settings: Settings, *, stream: Any = None, level: int = logging.INFO) -> None:
     """Replace root handlers so api and worker emit the same masked JSON lines."""
     handler = logging.StreamHandler(stream or sys.stderr)
-    handler.setFormatter(JsonFormatter())
-    handler.addFilter(MaskingFilter(settings.secret_values()))
+    masker = MaskingFilter(settings.secret_values())
+    handler.setFormatter(JsonFormatter(masker))
+    handler.addFilter(masker)
     root = logging.getLogger()
     for existing in list(root.handlers):
         root.removeHandler(existing)
