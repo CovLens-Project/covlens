@@ -1,16 +1,21 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.api.deps import get_db
-from covlens.api.errors import ApiError
+from covlens.api.errors import ApiError, raise_not_implemented
 from covlens.api.routes.system import ERR, protected_router
 from covlens.api.schemas.common import ListResponse
-from covlens.api.schemas.projects import LatestRunBrief, ProjectDetail, ProjectSummary
+from covlens.api.schemas.projects import (
+    ActualSnapshot,
+    LatestRunBrief,
+    ProjectDetail,
+    ProjectSummary,
+)
 from covlens.db.models.accounts import Project
 from covlens.db.models.documents import Document
 from covlens.db.models.runs import Run, RunStep
@@ -105,3 +110,13 @@ async def get_project(pid: UUID, db: Db) -> ProjectDetail:
         auto_publish=project.auto_publish,
         document_count=count,
     )
+
+
+@router.get(
+    "/projects/{pid}/actuals",
+    response_model=ListResponse[ActualSnapshot],
+    tags=["projects"],
+    responses={404: ERR, 501: ERR},
+)
+async def list_actuals(pid: UUID, request: Request) -> ListResponse[ActualSnapshot]:
+    raise_not_implemented(request)

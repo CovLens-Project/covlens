@@ -74,6 +74,8 @@ class RunSummary(ApiModel):
     counts: RunCounts
     created_at: datetime
     updated_at: datetime
+    # Display name of the checked period in the asset's calendar ("2030/31 2분기").
+    period_label: str | None = None
 
 
 class RunDetail(RunSummary):

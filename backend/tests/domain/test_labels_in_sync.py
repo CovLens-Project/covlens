@@ -65,6 +65,7 @@ API_ENUMS: dict[str, type[StrEnum]] = {
     "check_reason": types.CheckReason,
     "todo_kind": types.TodoKind,
     "todo_task": types.TodoTask,
+    "actual_nature": types.ActualNature,
 }
 
 
