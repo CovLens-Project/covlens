@@ -240,3 +240,26 @@ def test_residual_threshold_ratio_out_of_range_rejected(tmp_path: Path) -> None:
     raw["factor_tree"][0]["residual_threshold_ratio"] = 10  # type: ignore[index]
     with pytest.raises((ConfigError, ValidationError)):
         _load_dict(tmp_path, raw)
+
+
+def test_generic_profile_loads_with_shared_number_patterns() -> None:
+    generic = load_project("generic")
+    assert generic.code == "generic"
+    assert generic.slots == [] and generic.metrics == [] and generic.formulas == {}
+    assert generic.definition_patterns == []
+    names = {(p.lang, p.name) for p in generic.clause_patterns}
+    for lang in ("en", "es"):
+        assert {
+            (lang, n) for n in ("subclause", "numbered_title", "clause_number", "sub_item")
+        } <= names
+
+
+@pytest.mark.parametrize("text", ["7.1", "7.1(d)", "12.10"])
+def test_generic_matches_numbered_subclauses(text: str) -> None:
+    assert _matches("generic", text)
+
+
+def test_generic_has_no_document_specific_words() -> None:
+    # Named clause words (Clause, cláusula, Anexo, SC) belong to reviewed profiles only.
+    for pattern in load_project("generic").clause_patterns:
+        assert not re.search(r"[A-Za-z]{3,}", pattern.regex.replace("\\", ""))

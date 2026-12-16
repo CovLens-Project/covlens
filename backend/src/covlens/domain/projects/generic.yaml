@@ -1,0 +1,55 @@
+# Fallback profile for assets registered through the API (config_key "generic"). It holds only
+# clause numbering that VL and AT share in shape: "N", "N.N", "N. Title" and "(a)" sub-items.
+# Document-specific rules (definition splitting, annexes, named clause words) are not here:
+# they need a reviewed profile like vl.yaml or at.yaml.
+code: generic
+check_item: generic
+
+slots_version: 1
+slots: []
+required_inputs: {}
+metrics: []
+formulas: {}
+
+alert_policy:                   # no thresholds: a generic asset has no documented policy
+  mock: false
+  margin_caution_ratio: null
+  material_deviation_ratio: null
+
+factor_tree: []
+cause_dictionary: []
+
+# Same regexes and cues as the AT profile's number patterns, written for both languages.
+clause_patterns:
+  - name: subclause                    # 7.1, 7.1(d)
+    lang: en
+    regex: '\b\d+\.\d+(?:\([a-z]\))?'
+  - name: numbered_title               # "5. Title" on one bold line
+    lang: en
+    regex: '\d{1,2}\.(?=\s+[^\W\d_])'
+    cue: emphasis
+  - name: clause_number                # "7" + title in another span, bold or large only
+    lang: en
+    regex: '\d{1,3}(?=\s|[^\W\d_]|$)'
+    cue: emphasis
+  - name: sub_item                     # "(d)" under "7.1" -> 7.1(d)
+    lang: en
+    regex: '\([a-z]\)'
+    parent: [subclause, clause_number, numbered_title]
+    cue: standalone
+  - name: subclause
+    lang: es
+    regex: '\b\d+\.\d+(?:\([a-z]\))?'
+  - name: numbered_title
+    lang: es
+    regex: '\d{1,2}\.(?=\s+[^\W\d_])'
+    cue: emphasis
+  - name: clause_number
+    lang: es
+    regex: '\d{1,3}(?=\s|[^\W\d_]|$)'
+    cue: emphasis
+  - name: sub_item
+    lang: es
+    regex: '\([a-z]\)'
+    parent: [subclause, clause_number, numbered_title]
+    cue: standalone
