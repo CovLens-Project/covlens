@@ -1420,15 +1420,18 @@ export interface components {
         HistoryItem: {
             /** Actor */
             actor: string;
+            /** Actor Name */
+            actor_name?: string | null;
             /**
              * At
              * Format: date-time
              */
             at: string;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["HistoryKind"];
             /** Project Id */
             project_id?: string | null;
+            /** Rule Version Label */
+            rule_version_label?: string | null;
             /** Run Id */
             run_id?: string | null;
             /** Run No */
@@ -1436,6 +1439,12 @@ export interface components {
             /** Summary */
             summary: string;
         };
+        /**
+         * HistoryKind
+         * @description Audit feed groups on the 분석 이력 screen (wireframe v3 KIND).
+         * @enum {string}
+         */
+        HistoryKind: "decision" | "rule" | "run" | "data";
         /** Hypothesis */
         Hypothesis: {
             /** Evidence */
@@ -2286,6 +2295,8 @@ export interface components {
             period: components["schemas"]["Period"];
             /** Period Label */
             period_label?: string | null;
+            /** Previous Run No */
+            previous_run_no?: string | null;
             project: components["schemas"]["ProjectRef"];
             reason?: components["schemas"]["CheckReason"] | null;
             /**
@@ -2295,6 +2306,8 @@ export interface components {
             reference_date: string;
             /** Revision */
             revision?: number | null;
+            /** Rules Label */
+            rules_label?: string | null;
             /** Run No */
             run_no: string;
             status: components["schemas"]["RunStatus"];
@@ -2415,6 +2428,8 @@ export interface components {
             period: components["schemas"]["Period"];
             /** Period Label */
             period_label?: string | null;
+            /** Previous Run No */
+            previous_run_no?: string | null;
             project: components["schemas"]["ProjectRef"];
             reason?: components["schemas"]["CheckReason"] | null;
             /**
@@ -2424,6 +2439,8 @@ export interface components {
             reference_date: string;
             /** Revision */
             revision?: number | null;
+            /** Rules Label */
+            rules_label?: string | null;
             /** Run No */
             run_no: string;
             status: components["schemas"]["RunStatus"];

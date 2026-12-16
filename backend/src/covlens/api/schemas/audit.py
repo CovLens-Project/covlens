@@ -4,17 +4,19 @@ from uuid import UUID
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel
-from covlens.domain.types import RunStatus
+from covlens.domain.types import HistoryKind, RunStatus
 
 
 class HistoryItem(ApiModel):
     at: datetime
-    kind: str
+    kind: HistoryKind
     run_id: UUID | None = None
     run_no: str | None = None
     project_id: UUID | None = None
-    actor: str
+    actor: str  # user id or "agent"
     summary: str
+    actor_name: str | None = None
+    rule_version_label: str | None = None
 
 
 class AuditEvent(ApiModel):

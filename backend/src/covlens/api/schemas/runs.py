@@ -87,6 +87,9 @@ class RunSummary(ApiModel):
     # 1 for the first run of a period; each re-run of the same period adds one.
     revision: int | None = None
     next_test_date: date | None = None
+    # 분석 이력 table: the rule set the run pinned ("규칙 v2 (승인 6개)") and the run it re-ran.
+    rules_label: str | None = None
+    previous_run_no: str | None = None
 
 
 class ExcludedItem(ApiModel):
