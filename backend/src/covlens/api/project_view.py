@@ -32,6 +32,7 @@ from covlens.db.models.documents import (
 from covlens.db.models.findings import Finding
 from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run
+from covlens.db.models.runs import RunStep as RunStepRow
 from covlens.domain.types import (
     AssetType,
     CheckCycle,
@@ -119,7 +120,7 @@ async def _documents(db: AsyncSession, ids: list[UUID]) -> tuple[dict[UUID, int]
     return count, {pid: n for pid, n in rows.all()}
 
 
-async def _approval_progress(
+async def approval_progress(
     db: AsyncSession, ids: list[UUID]
 ) -> tuple[dict[UUID, tuple[int, int]], dict[UUID, tuple[int, int]]]:
     """(approved, total) of the newest rule per slot and newest mapping per metric (04 §2.4)."""
@@ -216,7 +217,7 @@ async def figures_for(
     if not ids:
         return {}
     doc_count, doc_ready = await _documents(db, ids)
-    rules, mappings = await _approval_progress(db, ids)
+    rules, mappings = await approval_progress(db, ids)
     actual_count, actual_date = await _actuals(db, ids)
     run_count = await _count_by_project(db, Run.project_id, Run.project_id.in_(ids))
     pending = await _count_by_project(
@@ -239,6 +240,47 @@ async def figures_for(
         )
         for pid in ids
     }
+
+
+async def latest_runs(db: AsyncSession, project_ids: list[UUID]) -> dict[UUID, LatestRunBrief]:
+    if not project_ids:
+        return {}
+    runs = (
+        await db.scalars(
+            select(Run)
+            .where(Run.project_id.in_(project_ids))
+            .ext(distinct_on(Run.project_id))
+            .order_by(Run.project_id, Run.created_at.desc(), Run.id.desc())
+        )
+    ).all()
+    # Runs have no updated_at column; the latest step activity is the best signal (04 §2.3).
+    touched = {
+        row.run_id: row.touched
+        for row in (
+            await db.execute(
+                select(
+                    RunStepRow.run_id,
+                    func.max(func.coalesce(RunStepRow.ended_at, RunStepRow.started_at)).label(
+                        "touched"
+                    ),
+                )
+                .where(RunStepRow.run_id.in_([r.id for r in runs]))
+                .group_by(RunStepRow.run_id)
+            )
+        ).all()
+    }
+    out: dict[UUID, LatestRunBrief] = {}
+    for run in runs:
+        updated = max(run.created_at, touched.get(run.id) or run.created_at)
+        out[run.project_id] = LatestRunBrief(
+            id=run.id,
+            run_no=run.run_no,
+            status=run.status,
+            period_start=run.period_start,
+            period_end=run.period_end,
+            updated_at=updated,
+        )
+    return out
 
 
 def summary_of(p: Project, latest: LatestRunBrief | None, f: ProjectFigures) -> ProjectSummary:

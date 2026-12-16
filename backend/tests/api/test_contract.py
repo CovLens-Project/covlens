@@ -94,6 +94,7 @@ IMPLEMENTED = {
     ("GET", "/runs/{rid}/findings"),
     ("GET", "/findings/{fid}"),
     ("GET", "/reports"),
+    ("GET", "/publications/{pubid}"),
 }
 STUBS = [e for e in P1_ENDPOINTS if e not in IMPLEMENTED]
 
