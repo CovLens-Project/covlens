@@ -1,4 +1,4 @@
-"""CASE data and the one stand-in the end-to-end tests need (`with_companions`).
+"""CASE data for the end-to-end tests.
 
 The fake LLM is scripted from the rules fixtures (`tests/fixtures/rules/*.yaml`) and the
 CASE JSON, so thresholds are typed in one place only.
@@ -9,14 +9,8 @@ import uuid
 from typing import Any
 
 import yaml
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from covlens.db.models import Clause, RuleVersion
-from covlens.graph.deps import get_sessions
-from covlens.graph.nodes import NodeFn, resolve_rules
-from covlens.graph.prep_inputs import TEXT_ROLES, run_input_versions
-from covlens.graph.state import RunState
 from covlens.ingest.actuals import save_actual_cod
 
 from . import mockdocs as m
@@ -36,17 +30,27 @@ def rules_fixture(name: str) -> dict[str, dict[str, Any]]:
 
 
 def script_vl(backend: ScriptedBackend) -> None:
-    """The model reads the minimum availability from SC4 (the fixture rule VL-R-MIN)."""
-    fixture = rules_fixture("case2_viking_availability.yaml")["VL-R-MIN"]
+    """The model reads the minimum and the target from the two VL slots (fixture rules
+    VL-R-MIN and VL-R-TARGET). The model assumption rule is made by code from the mapping."""
+    fixtures = rules_fixture("case2_viking_availability.yaml")
+    fixture, target = fixtures["VL-R-MIN"], fixtures["VL-R-TARGET"]
     backend.labels.update(
         {"SC4": "interconnector_availability", "SC5": "interconnector_availability"}
     )
-    backend.rules["availability_target"] = RuleScript(
+    backend.rules["availability_minimum"] = RuleScript(
         metric=fixture["metric"],
         comparator=">=",
         value=fixture["threshold"],
         quote=m.VL_QUOTE_MIN,
         formula_id=fixture["formula_id"],
+    )
+    backend.rules["availability_target"] = RuleScript(
+        metric=target["metric"],
+        comparator=">=",
+        value=target["threshold"],
+        unit="MWh",
+        quote=m.VL_QUOTE_TARGET,
+        formula_id=target["formula_id"],
     )
 
 
@@ -93,80 +97,6 @@ def add_vl_documents(
     return docs
 
 
-# --- the one stand-in ------------------------------------------------------------------------
-
-COMPANION_SLOTS = {
-    "VL-R-TARGET": "availability_target_gap",
-    "VL-R-MODEL": "availability_model_assumption",
-}
-
-
-def with_companions(*, status: dict[str, str] | None = None) -> NodeFn:
-    """`resolve_rules`, then the two companion rules of CASE-2 added by hand.
-
-    Why this node is not fully real: the VL config has one slot (`availability_target`), and
-    `resolve_rules` makes one rule per slot, so the real node gives the minimum-availability
-    rule only. `compare` needs three rules for the CASE-2 item (minimum, target gap, model
-    deviation) and the model rule has no clause to be read from. The rows come from
-    `tests/fixtures/rules/case2_viking_availability.yaml` with the fixture's own status.
-    See `test_gaps.py` for the strict xfail that records the gap.
-    """
-    overrides = status or {}
-    fixture = rules_fixture("case2_viking_availability.yaml")
-
-    async def node(state: RunState) -> dict[str, Any]:
-        update = await resolve_rules.run(state)
-        run_id, input_set = uuid.UUID(state["run_id"]), uuid.UUID(state["input_set_id"])
-        async with get_sessions()() as session, session.begin():
-            versions = await run_input_versions(session, run_id, input_set, TEXT_ROLES)
-            sc5 = await session.scalar(
-                select(Clause).where(
-                    Clause.document_version_id.in_([v.id for _, v in versions]),
-                    Clause.clause_no == "SC5",
-                )
-            )
-            added: list[str] = []
-            for rule_id, slot_key in COMPANION_SLOTS.items():
-                spec = fixture[rule_id]
-                row = await session.scalar(
-                    select(RuleVersion).where(
-                        RuleVersion.run_id == run_id,
-                        RuleVersion.input_set_id == input_set,
-                        RuleVersion.slot_key == slot_key,
-                    )
-                )
-                if row is None:
-                    cites_clause = rule_id == "VL-R-TARGET" and sc5 is not None
-                    row = RuleVersion(
-                        project_id=uuid.UUID(state["project_id"]),
-                        slot_key=slot_key,
-                        run_id=run_id,
-                        input_set_id=input_set,
-                        metric=spec["metric"],
-                        comparator=">=",
-                        threshold={
-                            "value": spec["threshold"],
-                            "unit": "MWh" if spec["comparison"] == "target_mwh" else "",
-                        },
-                        deductions=[],
-                        formula_id=spec["formula_id"],
-                        input_refs=[],
-                        evidence_ids=[f"clause:{sc5.document_version_id}:SC5"]
-                        if cites_clause and sc5 is not None
-                        else [],
-                        basis_clause_hashes=[sc5.text_hash] if cites_clause and sc5 else [],
-                        quote=None,
-                        status=overrides.get(rule_id, spec["status"]),
-                        author="mock_defaults",
-                    )
-                    session.add(row)
-                    await session.flush()
-                added.append(str(row.id))
-        return {**update, "rule_version_ids": [*update["rule_version_ids"], *added]}
-
-    return node
-
-
 # --- AT Solar --------------------------------------------------------------------------------
 
 PERIOD_AT = ("2019-10-01", "2019-12-31")
@@ -191,6 +121,7 @@ def script_at(backend: ScriptedBackend) -> None:
     backend.rules["cod_obligation"] = RuleScript(
         metric=cod["metric"], comparator="by_date", value=cod["threshold"],
         quote=m.AT_QUOTES["contract_cod"], formula_id=cod["formula_id"],
+        also_cites=("La penalidad por retraso se aplica",),
     )  # fmt: skip
     backend.rules["cod_termination_right"] = RuleScript(
         metric=end["metric"], comparator=">=", value=end["threshold"], unit="months",

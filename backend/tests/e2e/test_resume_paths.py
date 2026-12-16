@@ -13,7 +13,7 @@ from .harness import Pipe
 from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl
 from .scripted_llm import ScriptedBackend
 
-ITEM = "availability_target:availability_pct:vl.margin_to_min"
+ITEM = "availability_minimum:availability_pct:vl.margin_to_min"
 
 
 def project_with_documents(pipe: Pipe, **kwargs: Any) -> uuid.UUID:
@@ -64,7 +64,8 @@ async def test_supplement_waits_and_resumes_at_intake_with_the_new_material(
     margin = pipe.calc(run, "vl.margin_to_min", ITEM)
     assert margin["margin_mwh"] == f"{sensitivity['headroom_to_MAT_mwh']}.00"
     assert margin["full_outage_hours"] == str(sensitivity["headroom_full_outage_hours"])
-    assert pipe.findings(run)[ITEM]["reason_codes"] == ["MARGIN_BELOW_THRESHOLD"]
+    # The target rule is read too now: 80.96 % is also under the 93.4 % target.
+    assert pipe.findings(run)[ITEM]["reason_codes"] == ["MARGIN_BELOW_THRESHOLD", "BELOW_TARGET"]
 
     pipe.check_all(run)
     answer = pipe.decide(
@@ -104,7 +105,10 @@ async def test_supplement_waits_and_resumes_at_intake_with_the_new_material(
         pipe.calc(run, "vl.margin_to_min", ITEM)["margin_mwh"]
         == f"{computed['headroom_to_MAT_mwh']}.00"
     )
-    assert pipe.findings(run)[ITEM]["verdict"] == "normal"
+    # With the target rule read, CASE-2 gives caution (01 §6): the margin is fine, the total
+    # is below the 93.4 % target.
+    after = pipe.findings(run)[ITEM]
+    assert (after["verdict"], after["reason_codes"]) == ("caution", ["BELOW_TARGET"])
 
 
 async def test_choosing_a_version_resumes_at_intake_without_waiting(

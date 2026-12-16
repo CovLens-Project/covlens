@@ -6,15 +6,16 @@ reached through `covlens.llm.call`; the escalation task comes from the task tabl
 """
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.domain.config import ProjectConfig
 from covlens.domain.rule_checks import RuleError, conflict, validate_rule
-from covlens.graph.cross_references import load_cross_reference_findings
+from covlens.graph.cross_references import CrossReferenceFinding, load_cross_reference_findings
 from covlens.graph.rule_bundle import Bundle, SlotSpec
+from covlens.graph.xref_check import XrefChecker
 from covlens.llm import LlmContext, LlmError, call
 from covlens.llm.prep import MetricInfo
 from covlens.llm.rules import (
@@ -52,6 +53,9 @@ class SlotDraft:
     mismatched_refs: bool = False
     conflicting: bool = False
     failure: str | None = None  # error type name when a call failed with no draft
+    xref_findings: list[CrossReferenceFinding] = field(default_factory=list)
+    xref_by_model: bool = False  # the findings come from `check_xref`, not the ingest check
+    xref_unchecked: bool = False  # a `check_xref` call failed: the references stay unconfirmed
 
     @property
     def clean(self) -> bool:
@@ -98,12 +102,14 @@ class Extractor:
     session: AsyncSession
     ctx: LlmContext
     config: ProjectConfig
+    xref: XrefChecker | None = None
 
     def _slot_info(self, slot: SlotSpec) -> SlotInfo:
         return SlotInfo(
             slot_key=slot.slot_key,
             clause_type=slot.clause_type,
             expected_metric=slot.expected_metric,
+            expected_formula=slot.expected_formula,
             query=slot.query,
         )
 
@@ -177,8 +183,24 @@ class Extractor:
             return SlotDraft(None, task, errors, conflicting=conflicting, failure=failure)
 
         known_ids = [e for e in draft.evidence_ids if e in texts]
-        mismatched = bool(await load_cross_reference_findings(self.session, known_ids))
-        result = SlotDraft(draft, task, errors, mismatched_refs=mismatched, conflicting=conflicting)
+        code_findings = await load_cross_reference_findings(self.session, known_ids)
+        model_findings: list[CrossReferenceFinding] = []
+        unchecked = False
+        # D-43 (3): the model reads the references only of a draft that passed the code checks,
+        # and not when the code check already sent it to a person.
+        if self.xref is not None and not code_findings and not errors and not draft.ambiguous:
+            checked = await self.xref.check(self.session, self.ctx, known_ids)
+            model_findings, unchecked = checked.mismatches, checked.failed
+        result = SlotDraft(
+            draft,
+            task,
+            errors,
+            mismatched_refs=bool(code_findings),
+            conflicting=conflicting,
+            xref_findings=code_findings or model_findings,
+            xref_unchecked=unchecked,
+            xref_by_model=bool(model_findings),
+        )
         if not result.clean:
             result.interpretations = await self._interpretations(slot, bundle)
         return result

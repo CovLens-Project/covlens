@@ -12,7 +12,7 @@ from .harness import Pipe
 from .scenarios import PERIOD_2025, REFERENCE_2025, script_vl
 from .scripted_llm import ScriptedBackend
 
-ITEM = "availability_target:availability_pct:vl.margin_to_min"
+ITEM = "availability_minimum:availability_pct:vl.margin_to_min"
 
 
 def register_both_issues(pipe: Pipe, project):  # type: ignore[no-untyped-def]
@@ -100,6 +100,6 @@ async def test_case1_other_reference_date_picks_vl03_and_reuses_the_approved_rul
     rule = pipe.rows(
         "SELECT status, evidence_ids, supersedes_id FROM rule_versions WHERE run_id = :r", r=second
     )
-    assert [r[0] for r in rule] == ["reused"]
-    assert rule[0][2] is not None  # a copy of the approved rule of the first run
-    assert rule[0][1][0].startswith(f"clause:{vl03.version_id}:")  # now cites the VL-03 clause
+    assert [r[0] for r in rule] == ["reused", "reused"]  # the minimum and the target
+    assert all(r[2] is not None for r in rule)  # copies of the approved rules of the first run
+    assert all(r[1][0].startswith(f"clause:{vl03.version_id}:") for r in rule)  # VL-03 clauses

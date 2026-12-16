@@ -35,6 +35,7 @@ from covlens.domain.types import (
     Verdict,
 )
 from covlens.graph.intake_plan import plan_intake
+from covlens.graph.model_rules import AUTHOR_PREFIX as MODEL_RULE_AUTHOR_PREFIX
 from covlens.graph.review_core import ReviewFacts
 
 # A rule nobody approved yet. `human_revised` counts: a person wrote it, but approval into
@@ -72,6 +73,8 @@ async def unapproved_rules(session: AsyncSession, rule_ids: list[uuid.UUID]) -> 
             RuleVersion.status.in_(UNAPPROVED_STATUSES),
             ~approved,
             ~_rejected_request(RuleVersion.id),
+            # A model assumption rule follows its mapping; the mapping request asks (D-43 (2)).
+            ~RuleVersion.author.startswith(MODEL_RULE_AUTHOR_PREFIX),
         )
         .order_by(RuleVersion.created_at, RuleVersion.slot_key)
     )

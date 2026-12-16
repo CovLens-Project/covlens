@@ -11,7 +11,7 @@ meta:
 items:
   - id: RULE-01
     project: vl
-    slot_key: availability_target
+    slot_key: availability_minimum
     expected: {metric: availability_pct, comparison: min_ratio, threshold: "0.80", formula_id: vl.margin_to_min}
     evidence: [{doc: VL-10, version: "2025-07-11", clause: "SC4"}]
     demo: true

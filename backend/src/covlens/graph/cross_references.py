@@ -71,6 +71,21 @@ def find_cross_reference_findings(
     ]
 
 
+def draft_of(clause: Clause) -> ClauseDraft:
+    return ClauseDraft(
+        clause_no=clause.clause_no,
+        display_no="",
+        heading=clause.heading,
+        text=clause.text,
+        text_hash=clause.text_hash,
+        language=clause.language,
+        page_from=clause.page_from,
+        page_to=clause.page_to,
+        bbox=None,
+        needs_source_check=clause.needs_source_check,
+    )
+
+
 async def load_cross_reference_findings(
     session: AsyncSession, evidence_ids: Sequence[str]
 ) -> list[CrossReferenceFinding]:
@@ -100,18 +115,7 @@ async def load_cross_reference_findings(
             .scalars()
             .all()
         )
-        draft = ClauseDraft(
-            clause_no=clause.clause_no,
-            display_no="",
-            heading=clause.heading,
-            text=clause.text,
-            text_hash=clause.text_hash,
-            language=clause.language,
-            page_from=clause.page_from,
-            page_to=clause.page_to,
-            bbox=None,
-            needs_source_check=clause.needs_source_check,
-        )
+        draft = draft_of(clause)
         findings.extend(
             _finding(draft, ref.to_clause_no, ref.suggested_target or "", ref.check_note)
             for ref in refs

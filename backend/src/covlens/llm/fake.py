@@ -1,6 +1,7 @@
 """Fake LLM backend: fixed replies per task, scriptable failures. No network, no API key."""
 
 import datetime as dt
+import json
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 
@@ -96,6 +97,8 @@ FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
     ),
 }
 
+_DEFAULT_XREF = schemas.XrefCheck(checks=[schemas.XrefCheckItem(ref_id="x1", matches=True)])
+
 
 @dataclass
 class FakeReply:
@@ -133,9 +136,22 @@ class FakeBackend:
         output = reply.output
         if output is None and reply.stop_reason == "end_turn":
             output = FAKE_OUTPUTS[request.spec.schema]
+            if request.spec.schema is schemas.XrefCheck:
+                output = _all_match(request)
         return LlmResponse(
             output=output,
             model=reply.model or request.spec.model,
             stop_reason=reply.stop_reason,
             usage=reply.usage,
         )
+
+
+def _all_match(request: LlmRequest) -> schemas.XrefCheck:
+    """Every reference that was sent fits its target, so ids are always ones that were sent."""
+    try:
+        refs = json.loads(request.payload.input).get("references", [])
+    except (ValueError, AttributeError):
+        return _DEFAULT_XREF
+    return schemas.XrefCheck(
+        checks=[schemas.XrefCheckItem(ref_id=r["ref_id"], matches=True) for r in refs]
+    )

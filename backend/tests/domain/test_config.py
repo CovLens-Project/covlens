@@ -307,3 +307,23 @@ def test_profile_regex_must_compile(tmp_path: Path) -> None:
     data["clause_profiles"]["outline"][0]["regex"] = "(unclosed"  # type: ignore[index]
     with pytest.raises(ValidationError):
         _load_dict(tmp_path, data)
+
+
+def test_slot_formula_key_must_exist(tmp_path: Path) -> None:
+    data = _raw("vl")
+    data["slots"][0]["expected_formula"] = "no_such_formula"  # type: ignore[index]
+    with pytest.raises(ValueError, match="unknown formula key"):
+        _load_dict(tmp_path, data)
+
+
+def test_model_assumption_metric_must_be_a_metric_with_a_deviation_formula(
+    tmp_path: Path,
+) -> None:
+    data = _raw("vl")
+    data["model_assumption_metrics"] = ["no_such_metric"]
+    with pytest.raises(ValueError, match="unknown metric"):
+        _load_dict(tmp_path, data)
+    data = _raw("vl")
+    del data["formulas"]["model_deviation"]  # type: ignore[attr-defined]
+    with pytest.raises(ValueError, match="model_deviation"):
+        _load_dict(tmp_path, data)

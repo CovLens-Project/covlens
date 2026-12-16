@@ -6,7 +6,7 @@ from .harness import Pipe
 from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl
 from .scripted_llm import ScriptedBackend
 
-ITEM = "availability_target:availability_pct:vl.margin_to_min"
+ITEM = "availability_minimum:availability_pct:vl.margin_to_min"
 
 
 async def approve_and_publish(pipe: Pipe, run) -> None:  # type: ignore[no-untyped-def]
@@ -27,12 +27,16 @@ async def test_next_period_reuses_the_approved_rule_without_a_model_call(
     first = pipe.start_run(project, period=PERIOD_2025, reference_date=REFERENCE_2025)
     await pipe.pump()
     assert pipe.rows("SELECT status FROM rule_versions WHERE run_id = :r", r=first) == [
-        ("pending_approval",)
-    ]
+        ("pending_approval",),
+        ("pending_approval",),
+    ]  # the minimum and the target; no model file, so no model assumption rule
     await approve_and_publish(pipe, first)
     extractions = backend.count("extract_rule")
-    assert extractions == 1
-    approved = pipe.scalar("SELECT id FROM rule_versions WHERE run_id = :r", r=first)
+    assert extractions == 2  # one per VL slot
+    approved = {
+        row[0]: row[1]
+        for row in pipe.rows("SELECT slot_key, id FROM rule_versions WHERE run_id = :r", r=first)
+    }
 
     second = pipe.start_run(
         project, period=("2026-04-01", "2027-03-31"), reference_date="2026-06-30"
@@ -41,11 +45,15 @@ async def test_next_period_reuses_the_approved_rule_without_a_model_call(
     assert backend.count("extract_rule") == extractions  # not asked again
     assert backend.count("extract_rule_escalated") == 0
     rule = pipe.rows(
-        "SELECT status, supersedes_id, slot_key FROM rule_versions WHERE run_id = :r", r=second
+        "SELECT status, supersedes_id, slot_key FROM rule_versions WHERE run_id = :r "
+        "ORDER BY slot_key",
+        r=second,
     )
-    assert rule == [("reused", approved, "availability_target")]
+    assert rule == [
+        ("reused", approved[slot], slot) for slot in ("availability_minimum", "availability_target")
+    ]
     # Reuse is not approval again: the approval of the first run is the only one.
-    assert pipe.scalar("SELECT count(*) FROM approvals WHERE target_kind = 'rule'") == 1
+    assert pipe.scalar("SELECT count(*) FROM approvals WHERE target_kind = 'rule'") == 2
     assert "pending_approval" not in pipe.findings(second)[ITEM]["flags"]
     # The project does not publish by itself, so a person still looks (auto publish is off).
     assert pipe.status(second) == "waiting_review"

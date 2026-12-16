@@ -1,26 +1,17 @@
 """CASE-2 (Viking Link availability): upload, run, two reviews, an edited draft, publication.
 
 Real: API, queue, worker handler, every graph node, S3. Fake: LLM (scripted), embedder.
-One stand-in: `resolve_rules` also adds the two companion rules (`scenarios.with_companions`).
+Every rule of the item is made by the real node (two from the clauses, one from the mapping).
 """
 
 from decimal import Decimal
 
-import pytest
-
-from covlens.graph.nodes import NodeFn
-
 from . import mockdocs as m
 from .harness import Pipe
-from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl, with_companions
+from .scenarios import PERIOD_2025, REFERENCE_2025, add_vl_documents, script_vl
 from .scripted_llm import ScriptedBackend
 
-ITEM = "availability_target:availability_pct:vl.margin_to_min"
-
-
-@pytest.fixture
-def node_overrides() -> dict[str, NodeFn]:
-    return {"resolve_rules": with_companions()}
+ITEM = "availability_minimum:availability_pct:vl.margin_to_min"
 
 
 async def test_case2_runs_from_upload_to_publication(pipe: Pipe, backend: ScriptedBackend) -> None:

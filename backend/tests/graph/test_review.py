@@ -858,9 +858,11 @@ async def test_decisions_apply_once_and_audit_once(
 
 
 async def test_real_resolve_rules_uses_the_revised_rule_without_a_model_call(
-    migrated_engine: Engine, sessions: Sessions
+    monkeypatch: pytest.MonkeyPatch, migrated_engine: Engine, sessions: Sessions
 ) -> None:
+    from covlens.domain.config import load_project
     from covlens.graph.deps import NodeDeps
+    from covlens.graph.nodes import resolve_rules as real_resolve_rules
     from covlens.llm.calllog import InMemoryCallLog
     from covlens.llm.fake import FakeBackend
     from covlens.search.embedder import FakeEmbedder
@@ -877,6 +879,10 @@ async def test_real_resolve_rules_uses_the_revised_rule_without_a_model_call(
         migrated_engine, [[("SC4", TARGET, SLOT_TYPE), ("SC5", "Notices are written.", None)]]
     )
     await world.index(sessions)
+    # One slot, the one the revised rule sits in (the VL config has two on the same clause).
+    config = load_project("vl")
+    one = config.model_copy(update={"slots": [x for x in config.slots if x.slot_key == SLOT]})
+    monkeypatch.setattr(real_resolve_rules, "load_project", lambda _key: one)
     backend = FakeBackend()
     deps = NodeDeps(embedder=FakeEmbedder(), call_log=InMemoryCallLog(), llm_backend=backend)
     async with sessions() as s, s.begin():
