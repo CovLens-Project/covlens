@@ -13,7 +13,7 @@ import { labelFor } from "./labels";
 const MENU_ITEMS: readonly { href: string; key: string; roles?: readonly Role[] }[] = [
   { href: "/", key: "dashboard" },
   { href: "/projects", key: "assets" },
-  { href: "/runs/new", key: "quarterly_run" },
+  { href: "/runs", key: "quarterly_run" },
   { href: "/reviews", key: "reviews", roles: ["reviewer"] },
   { href: "/history", key: "history" },
   { href: "/reports", key: "reports" },

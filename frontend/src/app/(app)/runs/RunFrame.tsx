@@ -19,7 +19,7 @@ const p = (key: string) => labelFor("run_progress", key);
 // Run header shared by the progress, findings and review screens (wireframe v3 .qhead):
 // asset line, pinned inputs, and the four run steps.
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
-  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs/new" }, { label: `${run.project.name} · ${run.run_no}` }]);
+  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${run.run_no}` }]);
   const running = STILL_RUNNING.includes(run.status);
   const at = ORDER.indexOf(current);
   const step = (key: RunStepKey, label: string, icon: Step["icon"], href: string, sub?: ReactNode): Step => {

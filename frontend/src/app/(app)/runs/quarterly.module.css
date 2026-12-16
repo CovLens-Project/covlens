@@ -1,0 +1,18 @@
+/* Wireframe v3 "분기별 점검": heading + primary action, filter panel of small selects, two tables. */
+.page { margin: 0 auto; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); padding-top: var(--s2); }
+.head h1 { margin: 0 0 var(--s2); font-size: var(--fs-page-title); font-weight: var(--fw-title); letter-spacing: -1px; line-height: 1.35; }
+.sub { margin: 0; color: var(--muted); font-size: 17px; }
+.primary { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--primary-min-height); padding: 13px 26px; border: 1.25px solid var(--black); border-radius: var(--radius-control); background: var(--black); color: var(--on-black); font-size: 17px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.primary:hover { background: var(--bar2); }
+.panel { padding: var(--panel-padding); margin-bottom: 18px; border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.panel h2 { display: flex; align-items: baseline; gap: 9px; margin: 0 0 var(--s3); font-size: var(--fs-panel-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
+.panel h2 small { font-size: 14px; font-weight: 700; color: var(--muted); }
+.filter { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; }
+.filter label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 13px; }
+.filter select { appearance: none; height: 34px; min-height: 0; padding: 0 30px 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b6b67' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center / 11px 8px; color: var(--ink); font: inherit; font-size: 13px; }
+.asset { display: inline-flex; align-items: center; gap: var(--s2); }
+.tag { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sub); color: var(--ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.muted { color: var(--muted); }
+.btnSmall { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border: 1.25px solid var(--line2); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.btnSmall:hover { border-color: var(--ink); }

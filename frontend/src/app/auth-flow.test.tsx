@@ -116,7 +116,7 @@ describe("app layout (guard, menu, logout)", () => {
     setSession({ token: "t", user: MOCK_USERS.operator });
     render(wrap(<AppLayout>x</AppLayout>));
     const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(expect.arrayContaining(["/", "/projects", "/runs/new", "/history", "/reports"]));
+    expect(hrefs).toEqual(expect.arrayContaining(["/", "/projects", "/runs", "/history", "/reports"]));
   });
 
   it("logout clears token and user and goes to login", async () => {

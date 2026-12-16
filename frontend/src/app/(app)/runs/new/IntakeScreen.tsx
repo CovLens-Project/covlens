@@ -160,10 +160,11 @@ export function IntakeScreen() {
   const canSubmit = hasRole(session?.user.role, "operator");
   const [form, setForm] = useState<Form>({
     projectId: search.get("project_id") ?? "",
-    start: "",
-    end: "",
+    // A due check from the quarterly list arrives with its period filled in.
+    start: search.get("start") ?? "",
+    end: search.get("end") ?? "",
     tz: "UTC",
-    reference: "",
+    reference: search.get("reference") ?? search.get("end") ?? "",
   });
   const [step, setStep] = useState<1 | 2>(1);
   const [preview, setPreview] = useState<RunPreviewResponse | null>(null);
