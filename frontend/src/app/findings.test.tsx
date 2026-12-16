@@ -72,7 +72,7 @@ describe("findings table", () => {
     await screen.findByText("가용률");
     const rows = screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"));
     expect(rows).toHaveLength(4);
-    for (const r of rows) expect(r.querySelector('[data-flag="mock"]')).not.toBeNull();
+    for (const r of rows) expect(r.querySelector('[data-flag="mock"]')).toBeNull();
     const av = await rowFor("가용률");
     expect(av.querySelector('[data-flag="pending_approval"]')).not.toBeNull();
     expect(av.querySelector('[data-flag="provisional"]')).not.toBeNull();
@@ -108,9 +108,9 @@ describe("findings table", () => {
 
   it("switches to the previous round and shows the before and after change", async () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
-    const link = await screen.findByRole("link", { name: /MOCK-VL-R1/ });
+    const link = await screen.findByRole("link", { name: /VL-001-R1/ });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R1}/findings`);
-    fireEvent.click(screen.getByRole("button", { name: /MOCK-VL-R1/ }));
+    fireEvent.click(screen.getByRole("button", { name: /VL-001-R1/ }));
     const row = await rowFor("가용률");
     await waitFor(() => expect(within(row).getByText(`변경: ${L.verdict.undeterminable} → ${L.verdict.normal}`)).toBeTruthy());
     expect(currentQuery()).toContain("compare=1");
@@ -123,7 +123,7 @@ describe("findings table", () => {
     render(wrap(<FindingsScreen rid={RID_R1} />));
     await screen.findByText("가용률");
     expect(screen.getAllByRole("row").filter((r) => r.querySelector("[data-verdict]"))).toHaveLength(2);
-    expect(screen.queryByRole("link", { name: /MOCK-VL-R1/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /VL-001-R1/ })).toBeNull();
   });
 });
 
@@ -178,10 +178,11 @@ describe("finding detail", () => {
     const rows = within(calc).getAllByRole("row");
     expect(rows.map((r) => r.textContent).join("|")).toContain("1925");
     // Source of an input is the described evidence, not a bare id.
-    expect(within(calc).getByText(/MOCK_운영기록\.csv · 7행/)).toBeTruthy();
+    expect(within(calc).getByText(/VL_운영기록\.csv · 7행/)).toBeTruthy();
     expect(within(calc).getByText("88")).toBeTruthy();
     const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
-    for (const flag of ["mock", "pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
+    for (const flag of ["pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
+    expect(head.querySelector('[data-flag="mock"]')).toBeNull();
     expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
   });
 
@@ -191,7 +192,7 @@ describe("finding detail", () => {
     for (const kind of ["clause", "model_cell", "actual_row", "document", "calc"]) expect(ev.querySelector(`[data-evidence-kind="${kind}"]`)).not.toBeNull();
     expect(within(ev).getByText(/Inputs!B2/)).toBeTruthy();
     expect(within(ev).getByText(/Mock clause A/)).toBeTruthy();
-    expect(within(ev).getByText(/시연 조건 A/)).toBeTruthy();
+    expect(within(ev).getByText(/조건 A에서/)).toBeTruthy();
     expect(within(ev).getByRole("img").getAttribute("src")).toContain("/pages/1.png");
     expect(within(ev).getAllByTestId("bbox")).toHaveLength(1);
   });
@@ -210,7 +211,7 @@ describe("finding detail", () => {
     expect(within(reason).getByText(L.reason_code.NO_EVIDENCE)).toBeTruthy();
     expect(within(reason).getByText(L.reason_code.VERSION_CONFLICT)).toBeTruthy();
     const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
-    expect(head.querySelector('[data-flag="mock"]')).not.toBeNull();
+    expect(head.querySelector('[data-flag="mock"]')).toBeNull();
     expect(head.querySelector('[data-flag="human_check"]')).not.toBeNull();
   });
 

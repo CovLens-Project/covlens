@@ -35,18 +35,17 @@ afterEach(() => {
   window.sessionStorage.clear();
 });
 
-async function fillStep1(pid: string, mode: "public" | "mock" = "public") {
+async function fillStep1(pid: string) {
   const project = await screen.findByLabelText(L.run_intake.field_project);
   await screen.findByRole("option", { name: /Viking/ });
   fireEvent.change(project, { target: { value: pid } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_start), { target: { value: "2030-04-01" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_end), { target: { value: "2030-06-30" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_reference_date), { target: { value: "2030-06-30" } });
-  if (mode === "mock") fireEvent.click(screen.getByLabelText(L.run_mode.mock));
 }
 
-async function toStep2(pid: string, mode: "public" | "mock" = "public") {
-  await fillStep1(pid, mode);
+async function toStep2(pid: string) {
+  await fillStep1(pid);
   fireEvent.click(screen.getByRole("button", { name: L.run_intake.next }));
   await screen.findByRole("button", { name: L.run_intake.submit });
 }
@@ -63,18 +62,8 @@ describe("intake two steps", () => {
     expect(screen.getByText(L.run_intake.invalid_period)).toBeTruthy();
   });
 
-  it("shows the mock-defaults option only for the mock mode, with its scope explained", async () => {
-    render(wrap(<IntakeScreen />));
-    await screen.findByLabelText(L.run_intake.field_project);
-    expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
-    fireEvent.click(screen.getByLabelText(L.run_mode.mock));
-    expect(screen.getByLabelText(L.run_intake.mock_defaults)).toBeTruthy();
-    expect(screen.getByText(L.run_intake.mock_defaults_help)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(L.run_mode.public));
-    expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
-  });
-
-  it("sends apply_mock_defaults only for a mock run", async () => {
+  // One intake flow (2026-12-16): no run-mode choice or mock-defaults option on screen.
+  it("offers no run-mode choice and sends a public run without mock defaults", async () => {
     const bodies: { mode: string; apply_mock_defaults: boolean }[] = [];
     server.use(
       http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, async ({ request }) => {
@@ -83,18 +72,19 @@ describe("intake two steps", () => {
       }),
     );
     render(wrap(<IntakeScreen />));
-    await fillStep1(PID_VL, "mock");
-    fireEvent.click(screen.getByLabelText(L.run_intake.mock_defaults));
+    await fillStep1(PID_VL);
+    expect(screen.queryByText(L.run_intake.field_mode)).toBeNull();
+    expect(screen.queryByLabelText(L.run_intake.mock_defaults)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.run_intake.next }));
     await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ mode: "mock", apply_mock_defaults: true });
+    expect(bodies[0]).toMatchObject({ mode: "public", apply_mock_defaults: false });
   });
 
-  it("step 2 lists selected versions with the mock badge and the excluded version with its reason", async () => {
+  it("step 2 lists selected versions without a mock badge and the excluded version with its reason", async () => {
     render(wrap(<IntakeScreen />));
-    await toStep2(PID_VL, "mock");
-    expect(screen.getByText("MOCK_조건서.pdf", { selector: "td" })).toBeTruthy();
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    await toStep2(PID_VL);
+    expect(screen.getByText("VL_조건서.pdf", { selector: "td" })).toBeTruthy();
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const ex = screen.getByRole("region", { name: L.run_intake.exclusions_title });
     expect(within(ex).getByText(new RegExp(L.exclusion_reason.superseded))).toBeTruthy();
     expect(screen.queryByRole("region", { name: L.run_intake.missing_title })).toBeNull();
@@ -135,7 +125,7 @@ describe("intake two steps", () => {
     const rid = "90000000-0000-4000-8000-0000000000ff";
     server.use(
       http.post(`${MOCK_API_BASE}/v1/runs`, async () => {
-        return HttpResponse.json({ existing: true, run: { id: rid, run_no: "MOCK-RUN-EX" } }, { status: 200 });
+        return HttpResponse.json({ existing: true, run: { id: rid, run_no: "RUN-EX" } }, { status: 200 });
       }),
     );
     render(wrap(<IntakeScreen />));
@@ -188,7 +178,7 @@ describe("run progress", () => {
     // The first poll has all three branches running at once.
     expect(Array.from(group.querySelectorAll("[data-status]")).every((n) => n.getAttribute("data-status") === "running")).toBe(true);
     expect(screen.getByText(L.run_node.compare)).toBeTruthy();
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
   it("polls until waiting_review, shows work/reuse and the next-action, then stops polling", async () => {
@@ -214,7 +204,7 @@ describe("run progress", () => {
       http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => {
         calls += 1;
         return HttpResponse.json({
-          id: "r1", run_no: "MOCK-RUN-F", project: { id: PID_VL, code: "MOCK-VL", name: "모의 Viking Link" }, mode: "mock", is_mock: true,
+          id: "r1", run_no: "RUN-F", project: { id: PID_VL, code: "VL-001", name: "Viking Link" }, mode: "mock", is_mock: true,
           period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", status: "failed", counts: {},
           created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", apply_mock_defaults: false, steps: [], inputs: [], exclusions: [], missing: [],
           warnings: [{ code: "NODE_FAILED", message: "모의 실패 사유" }],
@@ -232,7 +222,7 @@ describe("run progress", () => {
     server.use(
       http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () =>
         HttpResponse.json({
-          id: "r2", run_no: "MOCK-RUN-S", project: { id: PID_VL, code: "MOCK-VL", name: "모의 Viking Link" }, mode: "public", is_mock: false,
+          id: "r2", run_no: "RUN-S", project: { id: PID_VL, code: "VL-001", name: "Viking Link" }, mode: "public", is_mock: false,
           period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", status: "waiting_supplement", counts: {},
           created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", apply_mock_defaults: false, steps: [], inputs: [], exclusions: [], missing: [], warnings: [],
         }),

@@ -19,11 +19,11 @@ const fid = (n: number) => `b0000000-0000-4000-8000-${String(n).padStart(12, "0"
 const clauseEvidence: Evidence = {
   kind: "clause",
   evidence_id: "clause:mock-a",
-  document_title: "MOCK_조건서.pdf",
-  version_label: "모의 v1",
-  clause_no: "모의 조건 A",
+  document_title: "VL_조건서.pdf",
+  version_label: "v1",
+  clause_no: "조건 A",
   excerpt: "Mock clause A. Minimum availability for the sample quarter is 87%.",
-  translation_ko: "시연 조건 A에서 해당 분기의 가용률은 87% 이상이다.",
+  translation_ko: "조건 A에서 해당 분기의 가용률은 87% 이상이다.",
   translation_status: "done",
   page: 1,
   page_image_url: `${S3}/covlens/pages/1.png`,
@@ -34,8 +34,8 @@ const clauseEvidence: Evidence = {
 const clauseNoImage: Evidence = {
   ...clauseEvidence,
   evidence_id: "clause:mock-b",
-  document_title: "MOCK_인가문서.pdf",
-  clause_no: "모의 조건 B",
+  document_title: "VL_인가문서.pdf",
+  clause_no: "조건 B",
   excerpt: "Mock clause B. The start date shall be confirmed by the operator.",
   translation_ko: null,
   translation_status: "pending",
@@ -43,9 +43,9 @@ const clauseNoImage: Evidence = {
   bbox: null,
   source_url: "https://mock-source.example/license",
 };
-const cellEvidence: Evidence = { kind: "model_cell", evidence_id: "cell:mock", sheet: "Inputs", cell: "B2", value: 89, is_mock: true, model_version: "모의 v1" };
-const rowEvidence: Evidence = { kind: "actual_row", evidence_id: "row:mock-7", document_title: "MOCK_운영기록.csv", row: 7, is_mock: true };
-const docEvidence: Evidence = { kind: "document", evidence_id: "doc:mock", document_title: "MOCK_운영기록.csv", role: "actuals", is_mock: true };
+const cellEvidence: Evidence = { kind: "model_cell", evidence_id: "cell:mock", sheet: "Inputs", cell: "B2", value: 89, is_mock: true, model_version: "v1" };
+const rowEvidence: Evidence = { kind: "actual_row", evidence_id: "row:mock-7", document_title: "VL_운영기록.csv", row: 7, is_mock: true };
+const docEvidence: Evidence = { kind: "document", evidence_id: "doc:mock", document_title: "VL_운영기록.csv", role: "actuals", is_mock: true };
 const calcEvidence: Evidence = { kind: "calc", evidence_id: "calc:mock-av", formula_id: "mock.availability.v1", result: 88 };
 
 const availabilityCalc = {
@@ -234,7 +234,7 @@ export { VERDICTS };
 export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<string, RunDetail> {
   const project = PROJECTS.find((p) => p.id === PID_VL);
   const common = {
-    project: { id: PID_VL, code: project?.code ?? "MOCK-VL", name: project?.name ?? "모의 Viking Link" },
+    project: { id: PID_VL, code: project?.code ?? "VL-001", name: project?.name ?? "Viking Link" },
     mode: "mock" as const,
     is_mock: true,
     reference_date: "2030-06-30",
@@ -249,8 +249,8 @@ export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<strin
     missing: [],
     warnings: [],
   };
-  const first: RunDetail = { ...common, id: RID_R1, run_no: "MOCK-VL-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1 };
-  const second: RunDetail = { ...common, id: RID_R2, run_no: "MOCK-VL-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2 };
+  const first: RunDetail = { ...common, id: RID_R1, run_no: "VL-001-R1", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R1), parent_run_id: null, input_set_id: ISET_R1 };
+  const second: RunDetail = { ...common, id: RID_R2, run_no: "VL-001-R2", period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, counts: countsOf(ISET_R2), parent_run_id: RID_R1, input_set_id: ISET_R2 };
   return new Map([
     [RID_R1, first],
     [RID_R2, second],

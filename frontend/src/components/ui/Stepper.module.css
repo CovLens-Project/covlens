@@ -1,68 +1,66 @@
-/* Captures 04 and 39: 46px black icon squares joined by a line, current item on a grey card with a ring. */
+/* Wireframe v3 run steps (.ssteps): black rounded squares joined by a line, current item on a grey card with a ring. */
 .stepper { margin: 0; }
-.list { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 0; padding: 0; list-style: none; }
+.list { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .step { position: relative; }
-/* connector runs from this box's centre to the next one's, behind the boxes */
+/* connector runs from this square's right edge to the next square, behind the cards */
 .step:not(:last-child)::after {
   content: "";
   position: absolute;
-  top: 27px; /* box top (4px) + half the 46px box */
-  left: 50%;
-  width: 100%;
-  border-top: 2px solid var(--line2);
+  top: 29px; /* card padding 6px + half the 46px square */
+  left: calc(50% + 31px);
+  width: calc(100% - 54px);
+  height: 2px;
+  background: var(--line2);
   z-index: 0;
 }
-.done:not(:last-child)::after { border-top-color: var(--ink); }
+.done:not(:last-child)::after { background: var(--ink); }
 .link {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  margin: 0 auto;
-  padding: 4px var(--s3) var(--s3);
-  border-radius: var(--radius-panel);
+  gap: 3px;
+  padding: 6px 4px 8px;
+  border-radius: var(--radius-card);
   color: var(--ink);
+  text-align: center;
   text-decoration: none;
-  transition: background var(--dur-fast) var(--ease);
 }
-a.link:hover { background: var(--sub); }
-.current .link { width: 100%; background: #f0f0ee; } /* capture 04: current card is a shade darker than --sub */
+a.link:hover .box { transform: translateY(-2px); }
+.current .link { background: var(--sub); }
 .box {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   width: 46px;
   height: 46px;
-  margin-bottom: var(--s2);
-  border-radius: var(--radius-control);
+  border-radius: 11px;
   background: var(--black);
   color: var(--on-black);
+  transition: transform var(--dur-fast) var(--ease);
 }
 .current .box { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--black); }
-.num { position: absolute; top: 3px; left: 5px; font-size: 12px; font-weight: 800; line-height: 1; }
+.num { position: absolute; top: 2px; left: 5px; color: var(--on-black-2); font-size: 10px; font-weight: 800; line-height: 1.6; }
 .tick {
   position: absolute;
   top: -6px;
   right: -6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--black);
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--black);
   border-radius: 50%;
   background: var(--surface);
   color: var(--black);
 }
-.label { font-weight: 700; text-align: center; line-height: 1.35; }
-.sub { color: var(--muted); font-size: 13.5px; text-align: center; }
-.locked .box { background: #c9c9c5; color: var(--surface); }
-.locked .label, .locked .sub { color: var(--muted); }
+.label { font-size: 14px; font-weight: 700; line-height: 1.65; }
+.sub { color: var(--muted); font-size: 11.5px; line-height: 1.35; word-break: keep-all; }
+.locked .box { opacity: 0.22; }
+.locked .label { color: var(--muted); }
 .locked .link { cursor: not-allowed; }
 @media (max-width: 720px) {
-  .list { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); row-gap: var(--s3); }
+  .list { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); row-gap: var(--s3); }
   .step::after { display: none; }
 }

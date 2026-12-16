@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@covlens/contracts";
-import { Badge, MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../../../../components/ui";
+import { MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../../projects.module.css";
@@ -63,7 +63,7 @@ function RulesTable({ pid, status }: { pid: string; status: RuleStatus | "" }) {
       render: (x) => (
         <span className={styles.row}>
           <RuleStatusBadge status={x.status} />
-          {x.is_mock ? <Badge flag="mock" /> : null}
+         
         </span>
       ),
     },
@@ -89,7 +89,7 @@ function MappingsTable({ pid }: { pid: string }) {
       render: (x) => (
         <span className={styles.row}>
           <MappingStatusBadge status={x.status} />
-          {x.is_mock ? <Badge flag="mock" /> : null}
+         
         </span>
       ),
     },

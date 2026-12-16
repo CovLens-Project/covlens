@@ -34,7 +34,7 @@ export function allChecked(rid: string): boolean {
 export function checkAll(rid: string, by: string): void {
   for (const i of checklistOf(rid)) {
     i.status = "agreed";
-    i.note = "모의 확인";
+    i.note = "확인 완료";
     i.checked_by = by;
     i.checked_at = "2030-07-01T10:00:00Z";
   }
@@ -58,8 +58,8 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       id: id(1),
       kind: "rule",
       target_id: RULES[0]?.id ?? "",
-      title: "모의 가용률 규칙",
-      why: "모의 규칙이 아직 승인되지 않았습니다.",
+      title: "가용률 규칙",
+      why: "규칙이 아직 승인되지 않았습니다.",
       options: [],
       status: "open",
       evidence,
@@ -69,8 +69,8 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       id: id(2),
       kind: "mapping",
       target_id: "mapping:mock-availability",
-      title: "모의 모델 매핑",
-      why: "모의 모델 셀 Inputs!B2의 매핑이 확인되지 않았습니다.",
+      title: "모델 매핑",
+      why: "모델 셀 Inputs!B2의 매핑이 확인되지 않았습니다.",
       options: [],
       status: "open",
       evidence: [],
@@ -80,8 +80,8 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       id: id(3),
       kind: "interpretation",
       target_id: "interpretation:mock-cod",
-      title: "모의 상업운전개시일 해석",
-      why: "조항이 두 가지로 읽혀 모의 해석을 골라야 합니다.",
+      title: "상업운전개시일 해석",
+      why: "조항이 두 가지로 읽혀 해석을 골라야 합니다.",
       options: [
         { value: "A", label: "해석 A · 시험 완료일", preview: { verdict: "suspected_breach" } },
         { value: "B", label: "해석 B · 계통 연결일", preview: { verdict: "normal" } },

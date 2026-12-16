@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { components } from "@covlens/contracts";
-import { Badge, Button } from "../../../../components/ui";
+import { Button } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { ApiError, api } from "../../../../lib/api";
 import { useSession } from "../../../../lib/auth";
@@ -14,23 +14,21 @@ import { hasRole } from "../../../../lib/roles";
 import styles from "../runs.module.css";
 
 type RunRequest = components["schemas"]["RunRequest"];
-type RunMode = components["schemas"]["RunMode"];
 type RunPreviewResponse = components["schemas"]["RunPreviewResponse"];
 type RunDetail = components["schemas"]["RunDetail"];
 
 const t = (key: string) => labelFor("run_intake", key);
-const MODES: readonly RunMode[] = ["public", "mock"];
 
-type Form = { projectId: string; start: string; end: string; tz: string; reference: string; mode: RunMode; applyMockDefaults: boolean };
+type Form = { projectId: string; start: string; end: string; tz: string; reference: string };
 
 function toRequest(f: Form): RunRequest {
   return {
     project_id: f.projectId,
     period: { start: f.start, end: f.end, tz: f.tz },
     reference_date: f.reference,
-    mode: f.mode,
-    // The option only exists for mock runs (03 §2.2), so a public run never sends it as true.
-    apply_mock_defaults: f.mode === "mock" && f.applyMockDefaults,
+    // One intake flow for every run: the screen offers no run-mode choice (product decision 2026-12-16).
+    mode: "public",
+    apply_mock_defaults: false,
   };
 }
 
@@ -64,10 +62,7 @@ function SidePanel({ form, projectName, onFix }: { form: Form; projectName: stri
         <dd>{form.start !== "" && form.end !== "" ? `${form.start} ~ ${form.end}` : "-"}</dd>
         <dt>{t("side_reference")}</dt>
         <dd>{form.reference === "" ? "-" : form.reference}</dd>
-        <dt>{t("side_mode")}</dt>
-        <dd>{labelFor("run_mode", form.mode)}</dd>
       </dl>
-      {form.mode === "mock" ? <Badge flag="mock" /> : null}
     </aside>
   );
 }
@@ -92,7 +87,7 @@ function PreviewView({ preview, pid }: { preview: RunPreviewResponse; pid: strin
                 <tr key={`${i.role}-${i.sha256}`}>
                   <td>{roleLabel(i.role)}</td>
                   <td>
-                    {i.title} {i.is_mock ? <Badge flag="mock" /> : null}
+                    {i.title}
                   </td>
                   <td>{i.version_label}</td>
                   <td>{i.sha256.slice(0, 8)}</td>
@@ -172,8 +167,6 @@ export function IntakeScreen() {
     end: "",
     tz: "UTC",
     reference: "",
-    mode: "public",
-    applyMockDefaults: false,
   });
   const [step, setStep] = useState<1 | 2>(1);
   const [preview, setPreview] = useState<RunPreviewResponse | null>(null);
@@ -204,24 +197,22 @@ export function IntakeScreen() {
   return (
     <div className={styles.page}>
       <section className={styles.panel}>
-        <div className={styles.head}>
-          <h1 className={styles.title}>{t("title")}</h1>
-          <ol className={styles.steps} aria-label={t("title")}>
+        <h1 className={styles.panelTitle}>{t("title")}</h1>
+        <ol className={styles.steps} aria-label={t("title")}>
             <li className={step === 1 ? styles.stepOn : styles.stepOff} aria-current={step === 1 ? "step" : undefined}>
               <span className={styles.stepNum} aria-hidden="true">
-                1
+                1.
               </span>
               {t("step1")}
             </li>
             <li className={step === 2 ? styles.stepOn : styles.stepOff} aria-current={step === 2 ? "step" : undefined}>
               <span className={styles.stepNum} aria-hidden="true">
-                2
+                2.
               </span>
               {t("step2")}
             </li>
           </ol>
-        </div>
-        <div className={styles.layout}>
+        <div className={step === 2 ? styles.layout : undefined}>
           <div>
             {step === 1 ? (
               <form
@@ -230,6 +221,7 @@ export function IntakeScreen() {
                   if (step1Ready) previewMutation.mutate();
                 }}
               >
+                <div className={styles.grid2}>
                 <label className={styles.field}>
                   {t("field_project")}
                   <select value={form.projectId} onChange={(e) => set({ projectId: e.target.value })}>
@@ -241,7 +233,10 @@ export function IntakeScreen() {
                     ))}
                   </select>
                 </label>
-                <div className={styles.grid3}>
+                  <label className={styles.field}>
+                    {t("field_tz")}
+                    <input type="text" value={form.tz} onChange={(e) => set({ tz: e.target.value })} />
+                  </label>
                   <label className={styles.field}>
                     {t("field_period_start")}
                     <input type="date" value={form.start} onChange={(e) => set({ start: e.target.value })} />
@@ -250,43 +245,15 @@ export function IntakeScreen() {
                     {t("field_period_end")}
                     <input type="date" value={form.end} onChange={(e) => set({ end: e.target.value })} />
                   </label>
-                  <label className={styles.field}>
-                    {t("field_tz")}
-                    <input type="text" value={form.tz} onChange={(e) => set({ tz: e.target.value })} />
-                  </label>
+                <label className={styles.field}>
+                  {t("field_reference_date")}
+                  <input type="date" value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
+                </label>
                 </div>
                 {periodInvalid ? (
                   <p role="alert" className={styles.error}>
                     {t("invalid_period")}
                   </p>
-                ) : null}
-                <label className={styles.field}>
-                  {t("field_reference_date")}
-                  <input type="date" value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
-                </label>
-                <fieldset className={`${styles.field} ${styles.fieldset}`}>
-                  <legend>{t("field_mode")}</legend>
-                  <div className={styles.segment}>
-                    {MODES.map((m) => (
-                      <label key={m} className={form.mode === m ? styles.segmentOn : undefined}>
-                        <input
-                          type="radio"
-                          name="mode"
-                          checked={form.mode === m}
-                          onChange={() => set({ mode: m, applyMockDefaults: m === "mock" ? form.applyMockDefaults : false })}
-                        />{" "}
-                        {labelFor("run_mode", m)}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {form.mode === "mock" ? (
-                  <div className={styles.notice}>
-                    <label>
-                      <input type="checkbox" checked={form.applyMockDefaults} onChange={(e) => set({ applyMockDefaults: e.target.checked })} /> {t("mock_defaults")}
-                    </label>
-                    <p className={styles.help}>{t("mock_defaults_help")}</p>
-                  </div>
                 ) : null}
                 {previewMutation.isError ? (
                   <p role="alert" className={styles.error}>
@@ -298,7 +265,7 @@ export function IntakeScreen() {
                     <span aria-hidden="true">‹</span> {t("back")}
                   </Link>
                   <Button kind="primary" type="submit" disabled={!step1Ready || previewMutation.isPending}>
-                    {previewMutation.isPending ? t("checking") : t("next")}
+                    {previewMutation.isPending ? t("checking") : <>{t("next")} <span aria-hidden="true">→</span></>}
                   </Button>
                 </div>
               </form>
@@ -333,7 +300,7 @@ export function IntakeScreen() {
               </div>
             )}
           </div>
-          <SidePanel form={form} projectName={projectName} onFix={step === 2 ? () => setStep(1) : undefined} />
+          {step === 2 ? <SidePanel form={form} projectName={projectName} onFix={() => setStep(1)} /> : null}
         </div>
       </section>
     </div>

@@ -13,9 +13,16 @@ describe("Badge", () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  it.each(Object.entries(LABELS_KO.flag))("flag %s shows its label", (code, text) => {
+  const SHOWN_FLAGS = Object.entries(LABELS_KO.flag).filter(([code]) => code !== "mock");
+
+  it.each(SHOWN_FLAGS)("flag %s shows its label", (code, text) => {
     render(<Badge flag={code as Flag} />);
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it("draws nothing for the mock flag", () => {
+    const { container } = render(<Badge flag="mock" />);
+    expect(container.innerHTML).toBe("");
   });
 
   it("throws on an unknown code instead of rendering blank", () => {
@@ -24,12 +31,13 @@ describe("Badge", () => {
     spy.mockRestore();
   });
 
-  it("FlagBadges renders every flag it is given", () => {
+  it("FlagBadges renders every flag it is given except mock", () => {
     const all = Object.keys(LABELS_KO.flag) as Flag[];
-    render(<FlagBadges flags={all} />);
-    for (const text of Object.values(LABELS_KO.flag)) {
+    const { container } = render(<FlagBadges flags={all} />);
+    for (const [, text] of SHOWN_FLAGS) {
       expect(screen.getByText(text)).toBeTruthy();
     }
+    expect(container.querySelector('[data-flag="mock"]')).toBeNull();
   });
 });
 
@@ -143,14 +151,16 @@ describe("labelFor shell groups", () => {
 });
 
 describe("Badge in a table", () => {
-  it("keeps the label but drops the pill for neutral verdicts only", () => {
+  it("keeps the label but drops the pill for undeterminable only", () => {
     render(
       <>
+        <Badge verdict="undeterminable" inTable />
         <Badge verdict="normal" inTable />
         <Badge verdict="suspected_breach" inTable />
       </>,
     );
-    expect(screen.getByText(LABELS_KO.verdict.normal).className).toMatch(/dot/);
+    expect(screen.getByText(LABELS_KO.verdict.undeterminable).className).toMatch(/dot/);
+    expect(screen.getByText(LABELS_KO.verdict.normal).className).not.toMatch(/dot/);
     expect(screen.getByText(LABELS_KO.verdict.suspected_breach).className).not.toMatch(/dot/);
   });
 });

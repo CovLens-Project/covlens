@@ -25,7 +25,6 @@ type Form = {
   validFrom: string;
   validTo: string;
   language: string;
-  isMock: boolean;
   redistributable: boolean;
   note: string;
 };
@@ -39,7 +38,6 @@ const EMPTY: Form = {
   validFrom: "",
   validTo: "",
   language: "en",
-  isMock: false,
   redistributable: false,
   note: "",
 };
@@ -116,7 +114,8 @@ export function UploadDialog({ pid, folders, onClose }: { pid: string; folders: 
           valid_from: form.validFrom === "" ? null : form.validFrom,
           valid_to: form.validTo === "" ? null : form.validTo,
           language: form.language,
-          is_mock: form.isMock,
+          // One upload flow: no mock/real choice on screen (product decision 2026-12-16).
+          is_mock: false,
           redistributable: form.redistributable,
           note: form.note.trim() === "" ? null : form.note.trim(),
         },
@@ -191,16 +190,12 @@ export function UploadDialog({ pid, folders, onClose }: { pid: string; folders: 
           </Field>
         </div>
         <label className={styles.field}>
-          <input type="checkbox" checked={form.isMock} onChange={(e) => set("isMock", e.target.checked)} /> {t("is_mock")}
-        </label>
-        <label className={styles.field}>
           <input type="checkbox" checked={form.redistributable} onChange={(e) => set("redistributable", e.target.checked)} /> {t("redistributable")}
         </label>
         <Field label={t("note")}>
           <textarea value={form.note} onChange={(e) => set("note", e.target.value)} />
         </Field>
       </fieldset>
-      <p className={styles.muted}>{t("mock_notice")}</p>
       {phase === "uploading" ? (
         <div role="status">
           {fill(t("step_uploading"), { percent })}

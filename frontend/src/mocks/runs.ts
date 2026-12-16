@@ -12,9 +12,9 @@ type RunInput = components["schemas"]["RunInput"];
 
 const sha = (c: string) => c.repeat(64);
 
-const INPUT_CONTRACT: RunInput = { role: "contract", title: "MOCK_조건서.pdf", version_label: "모의 v1", is_mock: true, sha256: sha("a") };
-const INPUT_MODEL: RunInput = { role: "model", title: "MOCK_모델.xlsx", version_label: "모의 v1", is_mock: true, sha256: sha("b") };
-const INPUT_ACTUALS: RunInput = { role: "actuals", title: "MOCK_운영기록.csv", version_label: "모의 v1", is_mock: true, sha256: sha("c") };
+const INPUT_CONTRACT: RunInput = { role: "contract", title: "VL_조건서.pdf", version_label: "v1", is_mock: true, sha256: sha("a") };
+const INPUT_MODEL: RunInput = { role: "model", title: "VL_모델.xlsx", version_label: "v1", is_mock: true, sha256: sha("b") };
+const INPUT_ACTUALS: RunInput = { role: "actuals", title: "VL_운영기록.csv", version_label: "v1", is_mock: true, sha256: sha("c") };
 
 // Invented scenarios per project so every preview state is reachable in the mock deployment:
 // VL is the normal case with one excluded version, AT has a gap and a version conflict, EMPTY has nothing.
@@ -22,7 +22,7 @@ export function previewFor(req: RunRequest): RunPreviewResponse {
   if (req.project_id === PID_VL) {
     return {
       inputs: [INPUT_CONTRACT, INPUT_MODEL, INPUT_ACTUALS],
-      exclusions: [{ title: "MOCK_조건서.pdf", version_label: "모의 v0", reason: "superseded" }],
+      exclusions: [{ title: "VL_조건서.pdf", version_label: "v0", reason: "superseded" }],
       missing: [],
       version_conflicts: [],
       warnings: [],
@@ -31,7 +31,7 @@ export function previewFor(req: RunRequest): RunPreviewResponse {
   if (req.project_id === PID_AT) {
     return {
       inputs: [INPUT_CONTRACT, INPUT_MODEL],
-      exclusions: [{ title: "MOCK_운영기록.csv", version_label: "모의 v2", reason: "not_valid_on_reference_date" }],
+      exclusions: [{ title: "VL_운영기록.csv", version_label: "v2", reason: "not_valid_on_reference_date" }],
       missing: ["actuals"],
       version_conflicts: [{ role: "contract", candidate_version_ids: ["40000000-0000-4000-8000-0000000000c1", "40000000-0000-4000-8000-0000000000c2"] }],
       warnings: [{ code: "FEW_INPUTS", message: "운영 실적이 없어 관련 항목은 판단 불가로 이어집니다." }],
@@ -121,8 +121,8 @@ export function createRun(req: RunRequest): { run: RunDetail; existing: boolean 
   const now = "2030-10-01T09:00:00Z";
   const run: RunDetail = {
     id,
-    run_no: `MOCK-RUN-${String(runs.size + 1).padStart(3, "0")}`,
-    project: { id: req.project_id, code: project?.code ?? "MOCK", name: project?.name ?? "모의 사업" },
+    run_no: `RUN-${String(runs.size + 1).padStart(3, "0")}`,
+    project: { id: req.project_id, code: project?.code ?? "VL-001", name: project?.name ?? "사업" },
     mode: req.mode,
     is_mock: req.mode === "mock",
     period: req.period,

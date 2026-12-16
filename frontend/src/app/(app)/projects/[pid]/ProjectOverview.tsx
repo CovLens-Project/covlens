@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { fill } from "../../../../lib/format";
 import { ProjectFrame, useProject } from "./ProjectHeader";
@@ -43,7 +42,7 @@ function Overview({ pid }: { pid: string }) {
             {run ? (
               <>
                 {run.run_no} · {labelFor("run_status", run.status)}
-                {run.is_mock ? <Badge flag="mock" /> : null}
+               
                 <span className={styles.muted}>
                   {t("period")} {run.period_start} ~ {run.period_end}
                 </span>

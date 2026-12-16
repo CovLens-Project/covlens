@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Badge, Icon, Table, type Column } from "../../../components/ui";
+import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill } from "../../../lib/format";
@@ -41,7 +41,6 @@ const COLUMNS: readonly Column<ProjectSummary>[] = [
       ) : (
         <span className={styles.row}>
           {p.latest_run.run_no} · {labelFor("run_status", p.latest_run.status)}
-          {p.latest_run.is_mock ? <Badge flag="mock" /> : null}
         </span>
       ),
   },

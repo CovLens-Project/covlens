@@ -47,11 +47,11 @@ afterEach(() => {
 describe("project list and overview", () => {
   it("lists projects with code, language and the mock badge on the latest run", async () => {
     render(wrap(<ProjectList />));
-    expect(await screen.findByText("모의 Viking Link")).toBeTruthy();
-    expect(screen.getByText("MOCK-VL")).toBeTruthy();
+    expect(await screen.findByText("Viking Link")).toBeTruthy();
+    expect(screen.getByText("VL-001")).toBeTruthy();
     expect(screen.getByText(L.projects.no_run)).toBeTruthy();
-    expect(screen.getByText(L.flag.mock)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "모의 Viking Link" }).getAttribute("href")).toBe(`/projects/${PID_VL}`);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
+    expect(screen.getByRole("link", { name: "Viking Link" }).getAttribute("href")).toBe(`/projects/${PID_VL}`);
   });
 
   it("shows the empty text for an empty list and the ApiError message on failure", async () => {
@@ -78,27 +78,27 @@ describe("project list and overview", () => {
 describe("documents tab", () => {
   it("changes the URL and the list when a folder is picked", async () => {
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    expect(await screen.findByText("모의_VL_모델.xlsx")).toBeTruthy();
+    expect(await screen.findByText("VL_모델.xlsx")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /재무모델/ }));
-    expect(await screen.findByText("모의_VL_모델.xlsx")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText("모의_VL_조건서.pdf")).toBeNull());
+    expect(await screen.findByText("VL_모델.xlsx")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("VL_조건서.pdf")).toBeNull());
     expect(currentQuery()).toBe("folder=%EC%9E%AC%EB%AC%B4%EB%AA%A8%EB%8D%B8");
   });
 
   it("filters by search term through the URL", async () => {
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    await screen.findByText("모의_VL_모델.xlsx");
+    await screen.findByText("VL_모델.xlsx");
     fireEvent.change(screen.getByRole("searchbox", { name: L.documents.search_label }), { target: { value: "운영기록" } });
     fireEvent.click(screen.getByRole("button", { name: L.documents.search_button }));
-    expect(await screen.findByText("모의_VL_운영기록.csv")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText("모의_VL_모델.xlsx")).toBeNull());
+    expect(await screen.findByText("VL_운영기록.csv")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("VL_모델.xlsx")).toBeNull());
     expect(currentQuery()).toContain("q=");
   });
 
   it("shows role, ingest status and the mock badge per document", async () => {
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    const row = (await screen.findByText("모의_VL_누락증빙.pdf")).closest("tr")!;
-    expect(within(row).getByText(L.flag.mock)).toBeTruthy();
+    const row = (await screen.findByText("VL_누락증빙.pdf")).closest("tr")!;
+    expect(row.querySelector('[data-flag="mock"]')).toBeNull();
     expect(within(row).getByText(L.ingest_status.failed)).toBeTruthy();
     expect(within(row).getByText(L.document_role.reference)).toBeTruthy();
   });
@@ -114,7 +114,7 @@ describe("documents tab", () => {
     cleanup();
     clearSession();
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    await screen.findByText("모의_VL_모델.xlsx");
+    await screen.findByText("VL_모델.xlsx");
     expect(screen.queryByRole("button", { name: L.documents.upload_button })).toBeNull();
   });
 
@@ -139,7 +139,7 @@ function fillForm(over: { title?: string } = {}) {
   fireEvent.change(screen.getByLabelText(field(L.upload.folder)), { target: { value: "계약·규제" } });
   fireEvent.change(screen.getByLabelText(field(L.upload.role)), { target: { value: "contract" } });
   fireEvent.change(screen.getByLabelText(field(L.upload.doc_title)), { target: { value: over.title ?? "모의 업로드 문서" } });
-  fireEvent.change(screen.getByLabelText(field(L.upload.version_label)), { target: { value: "모의 v2" } });
+  fireEvent.change(screen.getByLabelText(field(L.upload.version_label)), { target: { value: "v2" } });
 }
 
 const submitButton = () => screen.getByRole("button", { name: L.upload.submit }) as HTMLButtonElement;
@@ -197,7 +197,7 @@ describe("upload", () => {
       http.get(`${MOCK_API_BASE}/v1/documents/:did`, ({ params }) => {
         const vid = "80000000-0000-4000-8000-000000000001";
         const v = {
-          id: vid, document_id: String(params.did), version_label: "모의 v2", valid_from: null, valid_to: null, language: "en",
+          id: vid, document_id: String(params.did), version_label: "v2", valid_from: null, valid_to: null, language: "en",
           is_mock: false, redistributable: false, sha256: "2".repeat(64), size: 1, mime: "application/pdf",
           ingest_status: "failed", text_extractable: false, note: null, created_at: "2030-01-03T00:00:00Z",
         } as const;
@@ -224,26 +224,26 @@ describe("document detail", () => {
   it("switches between source, Korean and side-by-side views through the URL", async () => {
     open("?view=source");
     expect(await screen.findByText(/Minimum availability for the sample quarter/)).toBeTruthy();
-    expect(screen.queryByText(/시연 조건 A에서/)).toBeNull();
+    expect(screen.queryByText(/조건 A에서/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_ko }));
-    expect(await screen.findByText(/시연 조건 A에서/)).toBeTruthy();
+    expect(await screen.findByText(/조건 A에서/)).toBeTruthy();
     expect(currentQuery()).toContain("view=ko");
     expect(screen.queryByText(/Minimum availability for the sample quarter/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_both }));
     expect(await screen.findByText(/Minimum availability for the sample quarter/)).toBeTruthy();
-    expect(screen.getByText(/시연 조건 A에서/)).toBeTruthy();
+    expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(currentQuery()).toContain("view=both");
   });
 
   it("always marks Korean text as machine translation", async () => {
     open("?view=ko");
-    await screen.findByText(/시연 조건 A에서/);
+    await screen.findByText(/조건 A에서/);
     expect(screen.getAllByText(`[${L.clause_view.machine_translation}]`).length).toBeGreaterThanOrEqual(2);
   });
 
   it("shows pending, check_failed (with notes) and failed translation states, falling back to the source", async () => {
     open("?view=ko");
-    await screen.findByText(/시연 조건 A에서/);
+    await screen.findByText(/조건 A에서/);
     const b = document.querySelector('[data-clause="B"]')!;
     expect(within(b as HTMLElement).getByText(L.translation_status.check_failed)).toBeTruthy();
     expect(within(b as HTMLElement).getByText("mock check: number mismatch")).toBeTruthy();
@@ -263,7 +263,7 @@ describe("document detail", () => {
     expect(within(b).getByText(new RegExp(L.clause_view.ref_broken))).toBeTruthy();
     const c = document.querySelector('[data-clause="C"]') as HTMLElement;
     expect(within(c).getByText(new RegExp(L.clause_view.ref_mismatch))).toBeTruthy();
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const source = screen.getByRole("link", { name: L.documents.source_link });
     expect(source.getAttribute("target")).toBe("_blank");
     expect(document.querySelector("a[download]")).toBeNull();

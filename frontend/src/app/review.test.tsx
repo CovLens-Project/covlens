@@ -49,13 +49,13 @@ describe("checklist", () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await itemCard("가용률");
     await waitFor(() => expect(card.querySelector('[data-flag="pending_approval"]')).not.toBeNull());
-    expect(card.querySelector('[data-flag="mock"]')).not.toBeNull();
+    expect(card.querySelector('[data-flag="mock"]')).toBeNull();
     expect(card.querySelector('[data-flag="provisional"]')).not.toBeNull();
     const outage = await itemCard("제외 정전 승인");
     expect(outage.querySelector('[data-flag="human_check"]')).not.toBeNull();
     expect(screen.getByText(`확인 0/4`)).toBeTruthy();
     // The run header carries the mock mark too.
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(1);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
   it("links to the findings table and to each detail", async () => {
@@ -150,12 +150,12 @@ function captureDecisions() {
 describe("decisions", () => {
   it("shows requests with the mock mark and blocks every action until a reason is written", async () => {
     await openDecisions();
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
-    expect(screen.getByText(/모의 가용률 규칙/, { selector: "strong" })).toBeTruthy();
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
+    expect(screen.getByText(/가용률 규칙/, { selector: "strong" })).toBeTruthy();
     for (const a of ["approve", "revise", "reject", "supplement", "reject_run"] as const) {
       pickAction(a);
-      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "approve" ? "radio" : "checkbox", { name: /모의 가용률 규칙/ })[0]!);
-      if (a === "approve") fireEvent.click(screen.getByRole("radio", { name: /모의 가용률 규칙/ }));
+      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "approve" ? "radio" : "checkbox", { name: /가용률 규칙/ })[0]!);
+      if (a === "approve") fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
       if (a === "supplement") fireEvent.click(screen.getByRole("checkbox", { name: L.document_role.actuals }));
       expect(submitBtn().disabled).toBe(true);
       expect(screen.getByText(L.review.reason_required)).toBeTruthy();
@@ -169,7 +169,7 @@ describe("decisions", () => {
     await openDecisions();
     const sent = captureDecisions();
     pickAction("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /모의 상업운전개시일 해석/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /상업운전개시일 해석/ }));
     expect(screen.getByText(L.review.option_required)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /해석 B/ }));
     fireEvent.change(reasonBox(), { target: { value: "모의 사유" } });
@@ -186,8 +186,8 @@ describe("decisions", () => {
     const sent = captureDecisions();
     pickAction("revise");
     expect(screen.queryByRole("checkbox", { name: /해석/ })).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: /모의 가용률 규칙/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /모의 모델 매핑/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /가용률 규칙/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /모델 매핑/ }));
     fireEvent.change(reasonBox(), { target: { value: "모의 수정 사유" } });
     fireEvent.click(submitBtn());
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: L.review.confirm_submit }));
@@ -210,7 +210,7 @@ describe("decisions", () => {
       return b;
     };
     pickAction("reject");
-    fireEvent.click(screen.getByRole("checkbox", { name: /모의 모델 매핑/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /모델 매핑/ }));
     fireEvent.change(reasonBox(), { target: { value: "모의 반려" } });
     expect(await send()).toMatchObject({ decisions: [{ action: "reject", reason: "모의 반려", payload: {} }] });
 
@@ -232,7 +232,7 @@ describe("decisions", () => {
     render(wrap(<DecisionScreen rid={RID_R2} />));
     expect(await screen.findByText(new RegExp(L.review.locked))).toBeTruthy();
     expect(submitBtn().disabled).toBe(true);
-    expect(screen.getAllByText(L.flag.mock).length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
   it("shows the lock message when the server answers 409", async () => {

@@ -65,7 +65,7 @@ function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
       {e.kind === "model_cell" ? ` · ${show(e.value)}` : ""}
       {e.kind === "model_cell" && e.model_version ? ` · ${fill(t("model_version"), { version: e.model_version })}` : ""}
       {e.kind === "calc" ? ` · ${show(e.result)}` : ""}
-      {"is_mock" in e && e.is_mock ? <> <Badge flag="mock" /></> : null}
+     
     </p>
   );
   if (e.kind !== "clause") return <li className={styles.evidence} data-evidence-kind={e.kind}>{head}</li>;

@@ -13,13 +13,14 @@
   max-height: 100%;
   overflow: auto;
   padding: var(--s5);
+  border: 1.25px solid var(--line);
   background: var(--surface);
-  border-radius: var(--radius-panel);
+  border-radius: 12px;
   box-shadow: var(--shadow-dialog);
 }
 .panel:focus { outline: none; }
 .narrow { max-width: var(--dialog-narrow); }
 .wide { max-width: var(--dialog-wide); }
-.title { margin: 0 0 var(--s3); font-size: var(--fs-panel-title); font-weight: var(--fw-title); }
+.title { margin: 0 0 var(--s3); padding-bottom: var(--s3); border-bottom: 1.25px solid var(--line); font-size: var(--fs-panel-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
 .body { margin-bottom: var(--s5); }
-.actions { display: flex; justify-content: flex-end; gap: var(--row-gap); }
+.actions { display: flex; justify-content: flex-end; gap: var(--s2); padding-top: var(--s3); border-top: 1.25px solid var(--line); }

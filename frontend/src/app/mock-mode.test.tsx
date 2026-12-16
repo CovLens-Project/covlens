@@ -15,27 +15,26 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("mock mode markings", () => {
-  it("shows neither the banner nor the accounts when mocking is off", async () => {
+describe("mock mode", () => {
+  it("does not show the accounts when mocking is off", async () => {
     render(wrap(<LoginPage />));
-    render(<AppShell>x</AppShell>);
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText(LABELS_KO.mock_mode.banner)).toBeNull();
+    expect(screen.queryByText(LABELS_KO.mock_mode.accounts_title)).toBeNull();
     expect(screen.queryByText(MOCK_USERS.operator.email)).toBeNull();
   });
 
-  it("shows the banner on the login screen and the accounts from MOCK_USERS when enabled", async () => {
+  it("shows the accounts from MOCK_USERS on the login screen when enabled", async () => {
     vi.stubEnv("NEXT_PUBLIC_API_MOCKING", "enabled");
     render(wrap(<LoginPage />));
-    expect(screen.getByText(LABELS_KO.mock_mode.banner)).toBeTruthy();
     expect(await screen.findByText(MOCK_USERS.operator.email)).toBeTruthy();
     expect(screen.getByText(MOCK_USERS.reviewer.email)).toBeTruthy();
     expect(screen.getByText(new RegExp(MOCK_PASSWORD))).toBeTruthy();
   });
 
-  it("shows the banner in the app shell when enabled", () => {
+  // Screens carry no mock wording, even in mock mode; the mock state lives only in the data.
+  it("puts no mock wording in the app shell when enabled", () => {
     vi.stubEnv("NEXT_PUBLIC_API_MOCKING", "enabled");
-    render(<AppShell>x</AppShell>);
-    expect(screen.getByText(LABELS_KO.mock_mode.banner)).toBeTruthy();
+    const { container } = render(<AppShell>x</AppShell>);
+    expect(container.textContent).not.toMatch(/모의/);
   });
 });

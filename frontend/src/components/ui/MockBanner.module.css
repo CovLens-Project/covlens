@@ -1,4 +1,0 @@
-.banner { padding: var(--s2) var(--s6); background: var(--black); color: var(--on-black); border-bottom: 1px solid var(--bar2); font-size: 14px; font-weight: 700; text-align: center; }
-.accounts { margin: 0 0 var(--s4); padding: var(--s3); border: 1px dashed var(--line2); border-radius: var(--radius-control); font-size: 14px; }
-.accounts ul { margin: var(--s1) 0; padding-left: var(--s4); }
-.accounts p { margin: 0; }

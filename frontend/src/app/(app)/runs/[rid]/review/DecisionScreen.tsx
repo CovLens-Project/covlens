@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { DecisionAction, components } from "@covlens/contracts";
 import { LABELS_KO } from "@covlens/contracts";
-import { Badge, Button, Dialog } from "../../../../../components/ui";
+import { Button, Dialog } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
@@ -105,11 +105,10 @@ export function DecisionScreen({ rid }: { rid: string }) {
           <section className={runStyles.panel}>
             <div className={runStyles.head}>
               <h1 className={styles.heading}>
-                {t("decide_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span> {run.data.is_mock ? <Badge flag="mock" /> : null}
+                {t("decide_title")} <span className={runStyles.muted}>{run.data.project.name} · {run.data.run_no}</span>
               </h1>
               <span>{labelFor("run_status", run.data.status)}</span>
             </div>
-            {run.data.is_mock ? <p className={runStyles.muted}>{t("mock_note")}</p> : null}
             {locked ? (
               <p className={runStyles.warn} role="status">
                 {t("locked")}{" "}

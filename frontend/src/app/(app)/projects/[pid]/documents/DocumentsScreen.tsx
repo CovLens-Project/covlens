@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { components } from "@covlens/contracts";
-import { Badge, Button, Icon, Table, type Column } from "../../../../../components/ui";
+import { Button, Icon, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
@@ -64,7 +64,7 @@ export function DocumentsScreen({ pid }: { pid: string }) {
           <Link className={styles.link} href={`/projects/${pid}/documents/${d.id}`}>
             {d.title}
           </Link>
-          {d.is_mock ? <Badge flag="mock" /> : null}
+         
         </span>
       ),
     },
