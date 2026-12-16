@@ -19,7 +19,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 from pydantic import BaseModel, ValidationError
 
-from covlens.ingest.docx_numbering import DocxNumbering
+from covlens.ingest.docx_numbering import DocxNumbering, already_numbered
 from covlens.storage.s3 import ObjectNotFound, S3Storage
 
 logger = logging.getLogger(__name__)
@@ -192,7 +192,7 @@ def _docx_paragraph_texts(parent: Any, document: Any, numbering: DocxNumbering) 
             text = Paragraph(child, document).text
             # Count every paragraph, blank ones too: Word numbers them as well.
             label = numbering.label(child)
-            if label is not None and text.strip() and not text.lstrip().startswith(label):
+            if label is not None and text.strip() and not already_numbered(text, label):
                 text = f"{label} {text}"
             yield text
         elif child.tag == qn("w:tbl"):

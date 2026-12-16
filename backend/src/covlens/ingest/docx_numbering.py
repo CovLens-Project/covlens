@@ -4,10 +4,13 @@ Contract text keeps its clause numbers in numbering.xml, not in the paragraph
 text, so plain text extraction loses them (ECMA-376 17.9).
 """
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from docx.oxml.ns import qn
+
+logger = logging.getLogger(__name__)
 
 _ROMAN = (
     (1000, "m"),
@@ -47,6 +50,26 @@ class _NumDef:
     start_overrides: dict[int, int] = field(default_factory=dict)
 
 
+def already_numbered(text: str, label: str) -> bool:
+    """True when the text already begins with this number as a separate token.
+
+    `1` must not match `10 días` or `1.5 ...`, so what follows has to be the end,
+    whitespace or punctuation (a trailing dot in the label needs whitespace).
+    """
+    stripped = text.lstrip()
+    if not stripped.startswith(label):
+        return False
+    rest = stripped[len(label) :]
+    if not rest:
+        return True
+    nxt = rest[0]
+    if nxt.isspace():
+        return True
+    if label.endswith("."):
+        return False
+    return not (nxt.isalnum() or nxt == ".")
+
+
 def _val(element: Any, tag: str) -> str | None:
     child = element.find(qn(tag))
     return None if child is None else child.get(qn("w:val"))
@@ -83,7 +106,9 @@ class DocxNumbering:
         self._abstract: dict[str, dict[int, _Level]] = {}
         self._nums: dict[str, _NumDef] = {}
         self._styles: dict[str, _StyleNumbering] = {}
+        # Word counts per abstractNum: numIds sharing one continue each other (17.9.15).
         self._counters: dict[str, dict[int, int]] = {}
+        self._seen_nums: set[str] = set()
         if numbering is not None:
             self._read_numbering(numbering)
         if styles is not None:
@@ -151,6 +176,10 @@ class DocxNumbering:
         direct_ilvl = None if direct is None else _int_or_none(_val(direct, "w:ilvl"))
         if direct_id == "0":
             return None
+        raw_ilvl = None if direct is None else _val(direct, "w:ilvl")
+        if raw_ilvl is not None and direct_ilvl is None:
+            logger.debug("numbering: non-integer ilvl %r ignored", raw_ilvl)
+            return None
 
         chain = self._style_chain(None if ppr is None else _val(ppr, "w:pStyle"))
         style_id: str | None = None
@@ -165,6 +194,7 @@ class DocxNumbering:
             return None
         definition = self._nums.get(num_id)
         if definition is None:
+            logger.debug("numbering: numId %s has no w:num definition", num_id)
             return None
         ilvl = direct_ilvl
         if ilvl is None:
@@ -182,12 +212,25 @@ class DocxNumbering:
         definition = self._nums[num_id]
         levels = self._abstract.get(definition.abstract_id, {})
         if ilvl not in levels:
+            logger.debug(
+                "numbering: abstractNum %s has no level %s (numId %s)",
+                definition.abstract_id,
+                ilvl,
+                num_id,
+            )
             return None
 
         def start_of(level: int) -> int:
             return definition.start_overrides.get(level, levels[level].start)
 
-        counters = self._counters.setdefault(num_id, {})
+        counters = self._counters.setdefault(definition.abstract_id, {})
+        if num_id not in self._seen_nums:
+            self._seen_nums.add(num_id)
+            # First use of a numId with startOverride restarts that level and below.
+            for level_no, start in sorted(definition.start_overrides.items()):
+                for deeper in [k for k in counters if k > level_no]:
+                    del counters[deeper]
+                counters[level_no] = start if level_no < ilvl else start - 1
         counters[ilvl] = counters[ilvl] + 1 if ilvl in counters else start_of(ilvl)
         for deeper in [k for k in counters if k > ilvl]:
             del counters[deeper]

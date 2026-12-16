@@ -1,6 +1,8 @@
 import io
+import logging
 
 import docx
+import pytest
 from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.text.paragraph import Paragraph
@@ -132,7 +134,7 @@ def test_numbers_are_restored_with_levels_restarts_and_lists() -> None:
         "1. MOCK lista uno",
         "(a) MOCK lista sub",
         "5. MOCK otra lista",
-        "2. MOCK lista dos",
+        "6. MOCK lista dos",
         "MOCK vineta",
         "MOCK cero",
     ]
@@ -164,3 +166,98 @@ def test_missing_numbering_part_is_tolerated() -> None:
     document.save(buf)
     texts = [b.text for b in extract_text(buf.getvalue(), DOCX_MIME).pages[0].blocks]
     assert texts == ["MOCK plain"]
+
+
+def _texts(document: docx.document.Document) -> list[str]:
+    buf = io.BytesIO()
+    document.save(buf)
+    return [b.text for b in extract_text(buf.getvalue(), DOCX_MIME).pages[0].blocks]
+
+
+def _doc_with(abstracts: dict[str, list[str]], nums: dict[str, tuple[str, str]]):  # type: ignore[no-untyped-def]
+    document = docx.Document()
+    root = document.part.numbering_part.element
+    for child in list(root):
+        root.remove(child)
+    for abstract_id, levels in abstracts.items():
+        root.append(
+            parse_xml(
+                f'<w:abstractNum {nsdecls("w")} w:abstractNumId="{abstract_id}">'
+                f"{''.join(levels)}</w:abstractNum>"
+            )
+        )
+    for num_id, (abstract_id, extra) in nums.items():
+        root.append(
+            parse_xml(
+                f'<w:num {nsdecls("w")} w:numId="{num_id}">'
+                f'<w:abstractNumId w:val="{abstract_id}"/>{extra}</w:num>'
+            )
+        )
+    return document
+
+
+_ABS = {"1": [_lvl(0, "decimal", "%1."), _lvl(1, "lowerLetter", "(%2)")]}
+
+
+def test_numids_sharing_an_abstract_num_continue_counting() -> None:
+    document = _doc_with(_ABS, {"1": ("1", ""), "2": ("1", "")})
+    _direct_num(document.add_paragraph("MOCK a"), "1", 0)
+    _direct_num(document.add_paragraph("MOCK b"), "2", 0)
+    _direct_num(document.add_paragraph("MOCK c"), "1", 0)
+    assert _texts(document) == ["1. MOCK a", "2. MOCK b", "3. MOCK c"]
+
+
+def test_start_override_restarts_level_and_below_on_first_use() -> None:
+    override = '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>'
+    document = _doc_with(_ABS, {"1": ("1", ""), "2": ("1", override)})
+    _direct_num(document.add_paragraph("MOCK a"), "1", 0)
+    _direct_num(document.add_paragraph("MOCK b"), "1", 0)
+    _direct_num(document.add_paragraph("MOCK sub"), "1", 1)
+    _direct_num(document.add_paragraph("MOCK c"), "2", 0)
+    _direct_num(document.add_paragraph("MOCK d"), "2", 0)
+    _direct_num(document.add_paragraph("MOCK sub2"), "2", 1)
+    _direct_num(document.add_paragraph("MOCK e"), "1", 0)
+    assert _texts(document) == [
+        "1. MOCK a",
+        "2. MOCK b",
+        "(a) MOCK sub",
+        "1. MOCK c",
+        "2. MOCK d",
+        "(a) MOCK sub2",
+        "3. MOCK e",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("label", "text", "expected"),
+    [
+        ("1", "10 días de plazo", "1 10 días de plazo"),
+        ("7", "7.1 MOCK texto", "7 7.1 MOCK texto"),
+        ("1.", "1.5 MOCK texto", "1. 1.5 MOCK texto"),
+        ("1", "1 MOCK ya", "1 MOCK ya"),
+        ("1.", "1. MOCK ya", "1. MOCK ya"),
+    ],
+)
+def test_already_numbered_requires_a_token_boundary(label: str, text: str, expected: str) -> None:
+    fmt = label if label.endswith(".") else label
+    abstracts = {"1": [_lvl(0, "decimal", fmt.replace("1", "%1").replace("7", "%1"))]}
+    document = _doc_with(abstracts, {"1": ("1", "")})
+    if label == "7":
+        override = '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="7"/></w:lvlOverride>'
+        document = _doc_with(abstracts, {"1": ("1", override)})
+    _direct_num(document.add_paragraph(text), "1", 0)
+    assert _texts(document) == [expected]
+
+
+def test_broken_references_give_no_number_and_log_debug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    document = _doc_with(_ABS, {"1": ("1", ""), "3": ("99", "")})
+    _direct_num(document.add_paragraph("MOCK no num"), "42", 0)
+    _direct_num(document.add_paragraph("MOCK no abstract"), "3", 0)
+    _direct_num(document.add_paragraph("MOCK bad ilvl"), "1")
+    document.paragraphs[2]._p.pPr.numPr.insert(0, parse_xml(f'<w:ilvl {nsdecls("w")} w:val="x"/>'))
+    with caplog.at_level(logging.DEBUG, logger="covlens.ingest.docx_numbering"):
+        texts = _texts(document)
+    assert texts == ["MOCK no num", "MOCK no abstract", "MOCK bad ilvl"]
+    assert len(caplog.records) == 3
