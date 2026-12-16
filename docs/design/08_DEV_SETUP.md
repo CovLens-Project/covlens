@@ -69,7 +69,7 @@ make lint && make test
 
 ### 저장소 설정 (GitHub에서 한 번)
 
-- `main` 브랜치 보호: PR 필수, CI 네 작업 통과 필수, 1명 이상 승인, force push 금지, squash 병합만
+- `main` 브랜치 보호: PR 필수, CI 네 작업 통과 필수, force push 금지, squash 병합만. 무료 비공개 저장소라 GitHub 설정으로는 걸 수 없어(12-16 확인) 규칙으로 지킨다(`docs/work/IMPLEMENTATION_PLAN.md` §2). 병합은 Verifier·CI 통과 뒤 Orchestrator가 자동으로 한다
 - 시크릿·변수: 배포는 H 트랙에서 설정(`DEPLOY_ENABLED`, `AWS_ROLE_ARN`, `AWS_REGION`). 그 전까지 배포 워크플로는 실행되지 않는다.
 - Vercel: 프로젝트 루트 `frontend`, 환경 변수 `NEXT_PUBLIC_API_BASE_URL`
 

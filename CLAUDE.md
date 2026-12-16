@@ -109,7 +109,7 @@ make up          # 로컬 postgres + minio + api + worker
 - 제목은 커밋 제목과 같은 형식(`feat(graph): D-04 add resolve_rules node`).
 - 설명은 `.github/pull_request_template.md`를 채운다: 작업 ID, 한 일, 완료 기준 확인표(07 문서의 항목 그대로), 검증 명령과 결과, 설계와 다르게 한 것(없으면 "없음"), 스크린샷(화면 변경 시).
 - CI(`lint`, `test`, `contracts-check`)가 모두 통과해야 한다.
-- Verifier 점검(오케스트레이션 시)과 사람 리뷰 1명 이상을 거쳐야 합친다. 병합은 squash로 하고 제목이 그대로 `main` 커밋이 된다.
+- 오케스트레이션 중에는 Verifier 통과와 CI 통과를 확인한 뒤 Orchestrator가 자동으로 squash 병합한다. 설계 변경(`09_DECISIONS.md`), `.claude/`·`.github/`·`CLAUDE.md`, 배포 설정을 건드린 PR은 사람이 병합한다(조건은 `/orchestrate` skill의 "자동 병합"). 병합은 squash로 하고 제목이 그대로 `main` 커밋이 된다.
 - 변경이 400줄을 넘으면 나눌 수 있는지 먼저 본다.
 
 ### 이슈 라벨
