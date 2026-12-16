@@ -129,3 +129,54 @@ def test_unsupported_extension_raises_from_ingest(
     key = upload(b"not a document", "MOCK_a.png")
     with pytest.raises(UnsupportedFormat):
         ingest_text(ingest_storage, key)
+
+
+def test_lines_keep_per_line_indent(mock_pdf_lines: bytes) -> None:
+    page = extract_text(mock_pdf_lines, PDF_MIME).pages[0]
+    block = next(b for b in page.blocks if any(line.text.startswith("(b)") for line in b.lines))
+    x0_by_prefix = {line.text[:3]: line.bbox[0] for line in block.lines}
+    # Both lines sit in one block, so only the line list keeps the indent difference.
+    assert x0_by_prefix["(b)"] == pytest.approx(90, abs=1.0)
+    assert x0_by_prefix["(c)"] == pytest.approx(72, abs=1.0)
+
+
+def test_lines_keep_bold_and_size_per_line(mock_pdf_lines: bytes) -> None:
+    page = extract_text(mock_pdf_lines, PDF_MIME).pages[0]
+    lines = {line.text[:3]: line for b in page.blocks for line in b.lines}
+    heading, body = lines["MOC"], lines["(a)"]
+    # Heading and body line share a block, which is why block-level cues are not enough.
+    block = next(b for b in page.blocks if any(line.text.startswith("MOC") for line in b.lines))
+    assert any(line.text.startswith("(a)") for line in block.lines)
+    assert heading.bold is True and body.bold is False
+    assert heading.font_size == pytest.approx(14, abs=0.1)
+    assert body.font_size == pytest.approx(10, abs=0.1)
+    assert heading.font is not None and heading.font != body.font
+    restored = TextExtraction.from_json(extract_text(mock_pdf_lines, PDF_MIME).to_json())
+    assert restored.pages[0].blocks[0].lines
+
+
+def test_broken_cache_is_rebuilt_and_overwritten(
+    ingest_storage: S3Storage,
+    upload,  # type: ignore[no-untyped-def]
+    mock_pdf: bytes,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    key = upload(mock_pdf, "MOCK_a.pdf")
+    derived = derived_text_key(sha256_hex(mock_pdf))
+    ingest_storage.put_bytes(derived, b"{not json", "application/json")
+    with caplog.at_level("WARNING"):
+        result = ingest_text(ingest_storage, key)
+    assert result.outcome == "work"
+    assert "unreadable derived text" in caplog.text
+    assert TextExtraction.from_json(ingest_storage.read_bytes(derived)) == result.extraction
+    assert ingest_text(ingest_storage, key).outcome == "reuse"
+
+
+def test_docx_table_cells_keep_body_order(mock_docx_table: bytes) -> None:
+    result = extract_text(mock_docx_table, DOCX_MIME)
+    assert [b.text for b in result.pages[0].blocks] == [
+        "MOCK before table",
+        "MOCK cell one",
+        "MOCK cell two",
+        "MOCK after table",
+    ]

@@ -92,3 +92,34 @@ def upload(ingest_storage: S3Storage, keys: list[str]):  # type: ignore[no-untyp
         return key
 
     return _upload
+
+
+@pytest.fixture
+def mock_pdf_lines() -> bytes:
+    """One page: a bold 14pt heading merged with a body line, and two lines at x0 90 and 72.
+
+    MuPDF merges a line into the previous block when its indent does not grow, so the
+    indented line comes first and the outdented one follows in the same block.
+    """
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_text((72, 100), "MOCK Clause 5 Heading", fontsize=14, fontname="hebo")
+    page.insert_text((72, 114), "(a) body mock line under heading", fontsize=10, fontname="helv")
+    page.insert_text((90, 300), "(b) indented mock sub-item text", fontsize=10, fontname="helv")
+    page.insert_text((72, 312), "(c) outdented mock item text", fontsize=10, fontname="helv")
+    data: bytes = doc.tobytes()
+    doc.close()
+    return data
+
+
+@pytest.fixture
+def mock_docx_table() -> bytes:
+    document = docx.Document()
+    document.add_paragraph("MOCK before table")
+    table = document.add_table(rows=1, cols=2)
+    table.cell(0, 0).text = "MOCK cell one"
+    table.cell(0, 1).text = "MOCK cell two"
+    document.add_paragraph("MOCK after table")
+    buf = io.BytesIO()
+    document.save(buf)
+    return buf.getvalue()

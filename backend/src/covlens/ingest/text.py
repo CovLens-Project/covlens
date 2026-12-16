@@ -9,12 +9,14 @@ import hashlib
 import io
 import logging
 import posixpath
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import docx
 import pymupdf
+from docx.oxml.ns import qn
+from docx.text.paragraph import Paragraph
 from pydantic import BaseModel, ValidationError
 
 from covlens.storage.s3 import ObjectNotFound, S3Storage
@@ -22,6 +24,7 @@ from covlens.storage.s3 import ObjectNotFound, S3Storage
 logger = logging.getLogger(__name__)
 
 # Bump when extraction output changes; cached text.json with another version is not reused.
+# TextBlock gained `lines` before any cache existed, so the version stays 1.
 TEXT_FORMAT_VERSION = 1
 
 PDF_MIME = "application/pdf"
@@ -44,12 +47,24 @@ class UnsupportedFormat(Exception):
         self.mime = mime
 
 
+class TextLine(BaseModel):
+    """One visual line. B-02 splits clauses on per-line indent and bold headings (03 §4.2)."""
+
+    text: str
+    bbox: tuple[float, float, float, float]
+    font_size: float
+    bold: bool  # every span of the line is bold
+    font: str | None = None  # name of the first span's font
+
+
 class TextBlock(BaseModel):
     text: str
     # PDF user-space coordinates [x0, y0, x1, y1]; None for DOCX, which has no geometry.
     bbox: tuple[float, float, float, float] | None = None
     font_size: float | None = None
     bold: bool | None = None
+    # Block-level values above merge lines, so line cues live here. Empty for DOCX.
+    lines: list[TextLine] = []
 
 
 class PageText(BaseModel):
@@ -118,6 +133,7 @@ def _extract_pdf(data: bytes) -> list[PageText]:
                 if block.get("type") != 0:  # 0 is text; images carry no text layer
                     continue
                 spans = [s for line in block["lines"] for s in line["spans"]]
+                lines = _pdf_lines(block["lines"])
                 text = "\n".join(
                     "".join(s["text"] for s in line["spans"]) for line in block["lines"]
                 ).strip()
@@ -130,6 +146,7 @@ def _extract_pdf(data: bytes) -> list[PageText]:
                         bbox=(x0, y0, x1, y1),
                         font_size=max(s["size"] for s in spans),
                         bold=all(bool(s["flags"] & _BOLD_FLAG) for s in spans),
+                        lines=lines,
                     )
                 )
             chars = sum(len("".join(b.text.split())) for b in blocks)
@@ -145,9 +162,46 @@ def _extract_pdf(data: bytes) -> list[PageText]:
     return pages
 
 
+def _pdf_lines(raw_lines: list[Any]) -> list[TextLine]:
+    lines: list[TextLine] = []
+    for line in raw_lines:
+        spans = [s for s in line["spans"] if s["text"].strip()]
+        text = "".join(s["text"] for s in line["spans"]).strip()
+        if not text or not spans:
+            continue
+        x0, y0, x1, y1 = line["bbox"]
+        lines.append(
+            TextLine(
+                text=text,
+                bbox=(x0, y0, x1, y1),
+                font_size=max(s["size"] for s in spans),
+                bold=all(bool(s["flags"] & _BOLD_FLAG) for s in spans),
+                font=spans[0].get("font"),
+            )
+        )
+    return lines
+
+
+def _docx_paragraph_texts(parent: Any, document: Any) -> Iterator[str]:
+    # Walk body children in order so table cells stay between the paragraphs around them.
+    # Cells are read from w:tc directly: python-docx repeats a merged cell in row.cells.
+    # Headers and footers are out of scope: clauses live in the body.
+    for child in parent.iterchildren():
+        if child.tag == qn("w:p"):
+            yield Paragraph(child, document).text
+        elif child.tag == qn("w:tbl"):
+            for row in child.iterchildren(qn("w:tr")):
+                for cell in row.iterchildren(qn("w:tc")):
+                    yield from _docx_paragraph_texts(cell, document)
+
+
 def _extract_docx(data: bytes) -> list[PageText]:
     document = docx.Document(io.BytesIO(data))
-    blocks = [TextBlock(text=p.text) for p in document.paragraphs if p.text.strip()]
+    blocks = [
+        TextBlock(text=t)
+        for t in _docx_paragraph_texts(document.element.body, document)
+        if t.strip()
+    ]
     chars = sum(len("".join(b.text.split())) for b in blocks)
     return [PageText(number=1, text_extractable=chars >= MIN_TEXT_CHARS_PER_PAGE, blocks=blocks)]
 
