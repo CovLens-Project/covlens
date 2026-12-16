@@ -296,3 +296,10 @@
 - **근거.** 05 §2.5, 03 §2.3, D-39 (6). 확인 시각 칸을 추가하려면 마이그레이션이 필요해 이번에는 감사 이력을 원본으로 썼다.
 - **후속.** 결정 대상(규칙·매핑 행)이 실제로 있는지 확인하는 422 추가(Verifier 참고). `graph.nodes.compare._clause_evidence`를 공개 이름으로 바꾸기. 문서 새 판 등록 시 `waiting_review` 실행을 무효화하는 기능(03 §2.3)은 아직 없다. 이 기능을 만들 때 `waiting_supplement`는 예외로 둔다. 새 오류 코드의 화면 라벨.
 - **관련.** 05 §2.5, 03 §2.3, 07 F-04, D-39.
+
+## D-42. 초안 편집은 새 버전, 발행은 최신 버전과 발행 요청을 쓴다
+
+- **결정.** (1) `PUT /runs/{rid}/report-draft`는 기존 행을 덮지 않고 새 `report_drafts` 버전을 만든다. 이때 `edited_by`를 채우고 다시 검증한다. 문제가 있어도 저장한다. (2) `publish_gate`와 `publish`는 상태의 `draft_id`를 시작점으로 삼고, 같은 input set의 최신 버전을 검사하고 발행한다. 재진입 키와 consumed 기록은 상태의 `draft_id`를 그대로 쓴다. (3) API 요청 모양은 `sentences[].evidence_ids`(근거 id 목록)이고, 응답은 근거 객체로 풀어서 준다. 저장 모양과 API 모양의 변환은 `api/report_view.py` 한 곳에 둔다. (4) 발행 의견과 후속 조치는 `ResumePayload.publish_request`(route `publish`에서만 허용)로 그래프에 넘긴다. `publish`는 발행 행과 같은 트랜잭션에서 후속 조치 행(`source=manual`)과 발행 시 스냅숏을 만든다. 자동 발행에는 후속 조치가 없다. (5) 의견은 발행 묶음 JSON의 `review_comment`에만 저장한다. `GET /publications/{id}`는 S3 묶음에서 이 값을 읽는다. 묶음이 없으면 None으로 둔다. (6) 감사 data에는 id, 버전, 건수만 남기고 문장과 의견 본문은 넣지 않는다.
+- **근거.** 05 §2.6, D-35(후속 조치는 발행이 만든다), D-40. 편집 이력을 남기기 위해 버전을 새로 만든다. 마이그레이션 없이 의견을 보존하는 방법을 골랐다.
+- **후속.** 조회 빈도가 높아지면 `publications.review_comment` 칸을 추가하는 마이그레이션. 후속 조치 스냅숏의 판정 이름과 원인 메모 보강(F-06, 화면 52). 오류 코드 `REPORT_DRAFT_NOT_FOUND`·`RUN_NOT_WAITING_PUBLISH`·`DRAFT_HAS_ISSUES`의 화면 라벨(D-41 후속과 함께).
+- **관련.** 05 §2.6, 03 §2.4·§4.8, 07 F-05, D-35, D-40, D-41.
