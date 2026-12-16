@@ -7,13 +7,13 @@ from typing import Any
 from sqlalchemy import CheckConstraint, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from covlens.db.base import Base, IdMixin, fk, flag, in_check, jsonb, text_array, values_of
-from covlens.domain.types import JobKind, RunMode, RunStatus, StepStatus
+from covlens.db.base import Base, IdMixin, fk, in_check, jsonb, text_array, values_of
+from covlens.domain.types import JobKind, RunStatus, StepStatus
 
 JOB_STATUSES = ("queued", "running", "done", "failed")
-EXCLUSION_REASONS = ("not_valid_on_reference_date", "mock_in_public_run", "superseded")
+EXCLUSION_REASONS = ("not_valid_on_reference_date", "superseded")
 MARKET_PROVIDERS = ("elexon",)
-# SR-02: at most one active run per project, mode and period.
+# SR-02: at most one active run per project and period.
 ACTIVE_RUN_STATUSES = (
     RunStatus.QUEUED,
     RunStatus.RUNNING,
@@ -27,12 +27,10 @@ _ACTIVE_PREDICATE = "status IN (" + ", ".join(f"'{s.value}'" for s in ACTIVE_RUN
 class Run(IdMixin, Base):
     __tablename__ = "runs"
     __table_args__ = (
-        in_check("mode", values_of(RunMode)),
         in_check("status", values_of(RunStatus)),
         Index(
-            "uq_runs_active_project_mode_period",
+            "uq_runs_active_project_period",
             "project_id",
-            "mode",
             "period_start",
             "period_end",
             unique=True,
@@ -42,8 +40,6 @@ class Run(IdMixin, Base):
 
     project_id: Mapped[uuid.UUID] = fk("projects", index=True)
     run_no: Mapped[str]
-    mode: Mapped[str]
-    apply_mock_defaults: Mapped[bool] = flag()
     period_start: Mapped[dt.date]
     period_end: Mapped[dt.date]
     tz: Mapped[str]

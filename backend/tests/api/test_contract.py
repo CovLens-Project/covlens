@@ -50,7 +50,9 @@ RUN_BODY = {
     "project_id": RID,
     "period": {"start": "2025-04-01", "end": "2026-03-31"},
     "reference_date": "2025-12-31",
+    # Fields removed by D-32 that clients may still send; they must not cause a 422.
     "mode": "mock",
+    "apply_mock_defaults": True,
 }
 BODIES: dict[tuple[str, str], dict[str, object]] = {
     ("POST", "/auth/login"): {"email": "a@b.c", "password": "x"},

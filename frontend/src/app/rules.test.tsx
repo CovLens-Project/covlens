@@ -113,12 +113,11 @@ describe("rule detail", () => {
     expect(within(panel).getAllByRole("listitem").length).toBe(2);
   });
 
-  it("run_approved: this-run-only note with the mock badge and the run scope", async () => {
+  it("run_approved: this-run-only note without a mock badge", async () => {
     open(RID_RUN_APPROVED);
     expect(await screen.findByText(L.rules.run_approved_note)).toBeTruthy();
     expect(screen.getAllByText(L.rule_status.run_approved).length).toBeGreaterThan(0);
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
-    expect(within(screen.getByRole("region", { name: L.rules.approvals_title })).getByText(new RegExp(L.approval_scope.run))).toBeTruthy();
   });
 
   it("human_revised: label and the revoked reason of the earlier approval", async () => {

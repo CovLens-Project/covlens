@@ -41,34 +41,27 @@ def project_id(conn: Connection) -> uuid.UUID:
 
 
 def new_run(
-    conn: Connection, project_id: uuid.UUID, user_id: uuid.UUID, *, mode: str = "public",
+    conn: Connection, project_id: uuid.UUID, user_id: uuid.UUID, *,
     status: str = "queued",
 ) -> uuid.UUID:  # fmt: skip
     return insert(
-        conn, "runs", project_id=project_id, run_no=f"VL-{uuid.uuid4().hex[:6]}", mode=mode,
+        conn, "runs", project_id=project_id, run_no=f"VL-{uuid.uuid4().hex[:6]}",
         period_start=PERIOD[0], period_end=PERIOD[1], tz="UTC", reference_date=PERIOD[1],
         status=status, missing=[], requested_by=user_id,
     )  # fmt: skip
 
 
-def test_active_run_unique_per_project_mode_period(
+def test_active_run_unique_per_project_period(
     conn: Connection, project_id: uuid.UUID, user_id: uuid.UUID
 ) -> None:
     first = new_run(conn, project_id, user_id)
     violates(
         conn,
         lambda: new_run(conn, project_id, user_id, status="running"),
-        "uq_runs_active_project_mode_period",
+        "uq_runs_active_project_period",
     )
     conn.execute(text("UPDATE runs SET status = 'published' WHERE id = :i"), {"i": first})
     new_run(conn, project_id, user_id)  # a finished run frees the slot
-
-
-def test_public_and_mock_runs_can_be_active_together(
-    conn: Connection, project_id: uuid.UUID, user_id: uuid.UUID
-) -> None:
-    new_run(conn, project_id, user_id, mode="public")
-    new_run(conn, project_id, user_id, mode="mock")
 
 
 def test_inactive_runs_do_not_conflict(
@@ -84,12 +77,6 @@ def test_run_status_must_be_known(
     violates(
         conn, lambda: new_run(conn, project_id, user_id, status="done"), "ck_runs_status_valid"
     )
-
-
-def test_run_mode_must_be_known(
-    conn: Connection, project_id: uuid.UUID, user_id: uuid.UUID
-) -> None:
-    violates(conn, lambda: new_run(conn, project_id, user_id, mode="demo"), "ck_runs_mode_valid")
 
 
 @pytest.mark.parametrize("reason", ["", "   ", "\n\t "])
@@ -165,7 +152,7 @@ def test_finding_flags_and_verdict_are_checked(
     run_id = new_run(conn, project_id, user_id)
     base: dict[str, Any] = {
         "run_id": run_id, "input_set_id": uuid.uuid4(), "item_key": "k", "stage": 1,
-        "verdict": "normal", "reason_codes": [], "flags": ["mock"], "evidence": "[]",
+        "verdict": "normal", "reason_codes": [], "flags": ["human_check"], "evidence": "[]",
     }  # fmt: skip
     insert(conn, "findings", **base)
     violates(conn, lambda: insert(conn, "findings", **{**base, "verdict": "bad"}))

@@ -98,7 +98,6 @@ def _judge_input(
     *,
     as_of: date,
     period_end: date | None,
-    uses_mock: bool,
     missing_inputs: list[str] | None = None,
     interpretation_unresolved: bool = False,
     compliance: Literal["met", "not_met", "not_applicable"] = "not_applicable",
@@ -122,7 +121,6 @@ def _judge_input(
         alert_policy_version=config.alert_policy_version,
         as_of=as_of,
         period_end=period_end,
-        uses_mock=uses_mock or any(r.mock for r in relied_on),
         **measures,
     )
 
@@ -205,7 +203,6 @@ def run_availability(
         rules,
         as_of=effective_as_of,
         period_end=date.fromisoformat(case["relevant_year"]["end"]),
-        uses_mock=bool(case["inputs"]["fin_model"].get("mock")),
         compliance=compliance,
         margin_ratio=margin_mwh / mpa,
         deviation_ratio=deviation_mwh / model_mwh,
@@ -262,7 +259,6 @@ def run_cod(case: dict[str, Any], rules: RuleSet) -> ItemOutcome:
         rules,
         as_of=as_of,
         period_end=date.fromisoformat(case["period_checked"]["end"]),
-        uses_mock=True,  # actual COD comes from the mock commissioning confirmation
         compliance=compliance,
     )
     return ItemOutcome(
@@ -273,11 +269,7 @@ def run_cod(case: dict[str, Any], rules: RuleSet) -> ItemOutcome:
     )
 
 
-def run_unevaluable(
-    rules: RuleSet, *, missing_inputs: list[str], as_of: date, uses_mock: bool = False
-) -> ItemOutcome:
+def run_unevaluable(rules: RuleSet, *, missing_inputs: list[str], as_of: date) -> ItemOutcome:
     """An item whose inputs are missing: no calc runs, judge returns undeterminable."""
-    judge_input = _judge_input(
-        rules, as_of=as_of, period_end=None, uses_mock=uses_mock, missing_inputs=missing_inputs
-    )
+    judge_input = _judge_input(rules, as_of=as_of, period_end=None, missing_inputs=missing_inputs)
     return ItemOutcome(judge_input=judge_input, result=judge(judge_input))

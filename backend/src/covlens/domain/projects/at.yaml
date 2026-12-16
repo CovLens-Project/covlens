@@ -48,20 +48,6 @@ alert_policy:                   # D-23: date comparison, no margin or deviation 
 factor_tree: []                 # no documented decomposition for COD delay
 cause_dictionary: []            # no documented cause entries yet
 
-mock_defaults:
-  - key: model_planned_cod
-    slot_key: cod_obligation
-    mock: true
-    cell: Assumptions!C6        # CASE-3 inputs.fin_model, mock
-    value: "2019-06-30"
-    source: CASE-3 inputs.fin_model
-  - key: signed_contract_cod
-    slot_key: cod_obligation
-    mock: true
-    cell: null
-    value: "2019-06-30"         # CASE-3 expected.contract_cod, from MOCK_at_signed_ppa_terms.json
-    source: CASE-3 expected.contract_cod
-
 clause_patterns:
   - name: clausula
     lang: es

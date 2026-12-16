@@ -85,15 +85,6 @@ class CauseEntry(_Strict):
     name_ko: str
 
 
-class MockDefault(_Strict):
-    key: str
-    slot_key: str
-    mock: Literal[True]  # rule 3: a mock default can never be unmarked
-    cell: str | None
-    value: str
-    source: str
-
-
 def ascii_digits(regex: str) -> str:
     """Rewrite `\\d` as ASCII `0-9`, in or out of a character class.
 
@@ -222,7 +213,6 @@ class ProjectConfig(_Strict):
     factor_tree: list[FactorTree]
     cause_dictionary: list[CauseEntry]
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None
-    mock_defaults: list[MockDefault]
     clause_patterns: list[ClausePattern]
     definition_patterns: list[DefinitionPattern] = []
 

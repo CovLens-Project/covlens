@@ -12,7 +12,7 @@ type Row = { role: DocumentRole; verdict: Verdict; flags: Flag[] };
 const ROWS: Row[] = [
   { role: "contract", verdict: "normal", flags: [] },
   { role: "model", verdict: "caution", flags: ["provisional"] },
-  { role: "actuals", verdict: "suspected_breach", flags: ["mock", "human_check"] },
+  { role: "actuals", verdict: "suspected_breach", flags: ["human_check"] },
 ];
 const COLUMNS: Column<Row>[] = [
   { key: "role", header: "role", render: (r) => LABELS_KO.document_role[r.role] },
@@ -57,7 +57,7 @@ export function UiOverview() {
         onConfirm={() => setOpen(false)}
         onCancel={() => setOpen(false)}
       >
-        <Badge flag="mock" />
+        <Badge flag="human_check" />
       </Dialog>
     </>
   );

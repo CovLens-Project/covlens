@@ -34,7 +34,6 @@ class ReportDraft(ApiModel):
     run_id: UUID
     input_set_id: UUID
     version: int
-    is_mock: bool
     sections: list[ReportSection]
     validation: ReportValidation
     edited_by: UUID | None = None
@@ -52,7 +51,6 @@ class ReportListItem(ApiModel):
     run_id: UUID
     run_no: str
     project_id: UUID
-    is_mock: bool
     version: int | None = None
     published: bool
     publication_id: UUID | None = None
@@ -70,7 +68,6 @@ class Publication(ApiModel):
     id: UUID
     run_id: UUID
     version: int
-    is_mock: bool
     published_by: str  # user id or "auto" (05 §2.6)
     published_at: datetime
     verdict_table: list[dict[str, object]]

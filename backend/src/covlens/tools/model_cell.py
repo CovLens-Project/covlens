@@ -99,8 +99,7 @@ def get_model_cell(session: Session, input_set_id: uuid.UUID, metric: str) -> Ce
             document_version_id=version.id, version_label=version.version_label,
             mapping_status=rows[0][0].status,
         )  # fmt: skip
-    # Prefer a durable approval over a run-scoped one, then the newest.
-    approved.sort(key=lambda r: r[0].status != "approved")
+    # Rows are newest first: the newest approved mapping wins.
     mapping, cell = approved[0]
 
     value: Decimal | dt.date | None = None

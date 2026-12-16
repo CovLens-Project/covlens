@@ -27,8 +27,6 @@ def merge_prep(left: dict[str, PrepResult], right: dict[str, PrepResult]) -> dic
 class RunState(TypedDict):
     run_id: str
     project_id: str
-    mode: Literal["public", "mock"]
-    apply_mock_defaults: bool
     reference_date: str  # ISO date
     period: dict[str, Any]  # start, end, tz
     input_set_id: str

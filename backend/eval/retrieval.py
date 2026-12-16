@@ -69,10 +69,9 @@ def _violations(
     hits: list[ClauseHit],
     item: RetrievalItem,
     resolver: Resolver,
-    allowed_mock: bool,
     scope_ids: set[uuid.UUID] | None,
 ) -> list[str]:
-    """Checks the SQL filter from outside: project, date validity, scope and mock use."""
+    """Checks the SQL filter from outside: project, date validity, and scope."""
     out: list[str] = []
     for h in hits:
         v = resolver.version(h.document_version_id)
@@ -82,8 +81,6 @@ def _violations(
             out.append(f"{h.clause_no}: other project {v.project}")
         if item.as_of is not None and not v.valid_on(item.as_of):
             out.append(f"{h.clause_no}: version {v.label} not valid on {item.as_of}")
-        if v.is_mock and not allowed_mock:
-            out.append(f"{h.clause_no}: mock version {v.label} in a non-mock query")
     return out
 
 
@@ -137,13 +134,11 @@ async def run_query(
     if not evaluable:
         return outcome
     project_versions = [v for v in versions if v.project == item.project]
-    allow_mock = outcome.mock
     str_groups = [{str(c) for c in g} for g in groups]
     whole_project = ClauseFilter(
         project_id=project_versions[0].project_id,
         document_version_ids=[v.version_id for v in project_versions],
         reference_date=item.as_of,
-        include_mock=allow_mock,
     )
     scope_ids = {v.version_id for v in scope_versions} if scope_versions else None
     flt = (
@@ -174,7 +169,7 @@ async def run_query(
             ],
             first_rank=first_expected_rank(str_groups, ranked),
             satisfied=is_satisfied(item.match, str_groups, ranked),
-            filter_violations=_violations(hits, item, resolver, allow_mock, scope_ids),
+            filter_violations=_violations(hits, item, resolver, scope_ids),
         )
     if not scope_ids:
         # Nothing narrower than the project was asked: the reference equals the main result.

@@ -10,7 +10,7 @@ from covlens.llm import schemas
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 
 # One fixed reply per output schema. E-02 filled the prep tasks, E-03 the rule tasks,
-# E-04 the explain tasks. Explain replies keep the mock marker (rule 3).
+# E-04 the explain tasks.
 FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
     schemas.ClauseLabels: schemas.ClauseLabels(
         labels=[schemas.ClauseLabel(clause_id="c1", label="not_applicable", confidence="high")]
