@@ -10,7 +10,7 @@ Next.js(App Router) 화면. Vercel에 배포한다(루트 디렉터리 `frontend
 
 ## Vercel 배포
 
-- 프로젝트 설정: Root Directory `frontend`. 프레임워크·설치 명령은 자동 감지. `vercel.json`의 `ignoreCommand`가 frontend·packages·lockfile이 안 바뀐 커밋의 빌드를 건너뛴다.
+- 프로젝트 설정: Root Directory `frontend`. 프레임워크·설치 명령은 자동 감지. `vercel.json`의 `ignoreCommand`가 frontend·packages·lockfile이 안 바뀐 커밋의 빌드를 건너뛴다. 이전 커밋이 없는 클론(첫 배포, 얕은 클론)에서는 항상 빌드한다.
 - 백엔드가 생기기 전까지: 환경 변수 `NEXT_PUBLIC_API_MOCKING=enabled`. 브라우저에서 MSW 목 서버가 뜨고 모든 화면 상단에 모의 데이터 띠가 보인다. 로그인 화면에 목 계정이 안내된다.
 - 백엔드 연결 뒤: `NEXT_PUBLIC_API_MOCKING`을 지우고 `NEXT_PUBLIC_API_BASE_URL`에 API 주소를 넣는다. 변수가 없으면 목 코드는 번들에 들어가지 않는다(`public/mockServiceWorker.js`는 정적 파일이라 배포되지만 등록되지 않는다).
 
