@@ -64,7 +64,11 @@ def test_cache_breakpoint_on_system_when_no_fixed_context() -> None:
 async def test_sdk_backend_end_to_end_with_fake_client(log) -> None:  # type: ignore[no-untyped-def]
     client, messages = fake_sdk_client(
         sdk_message(
-            text='{"quote": "q", "evidence_ids": [], "formula_id": null, "ambiguous": false}',
+            text=(
+                '{"slot_key": "s", "metric": "m", "comparator": ">=", '
+                '"threshold": {"value": "1"}, "quote": "q", "evidence_ids": ["c1"], '
+                '"formula_id": null, "ambiguous": false}'
+            ),
             model="claude-sonnet-5-5",
             input_tokens=1000,
             output_tokens=200,
@@ -82,7 +86,15 @@ async def test_sdk_backend_end_to_end_with_fake_client(log) -> None:  # type: ig
 
 
 async def test_sdk_backend_fallback_response_model_is_recorded(log) -> None:  # type: ignore[no-untyped-def]
-    client, _ = fake_sdk_client(sdk_message(text="{}", model="claude-haiku-5-5"))
+    client, _ = fake_sdk_client(
+        sdk_message(
+            text=(
+                '{"slot_key": "s", "metric": "m", "comparator": ">=", '
+                '"threshold": {"value": "1"}, "quote": "q", "evidence_ids": ["c1"]}'
+            ),
+            model="claude-haiku-5-5",
+        )
+    )
     ctx = LlmContext(log=log, backend=AnthropicBackend(client))
     await call("extract_rule_escalated", LlmPayload("x"), ctx=ctx)
     assert log.records[0].requested_model == "claude-sonnet-5-5"

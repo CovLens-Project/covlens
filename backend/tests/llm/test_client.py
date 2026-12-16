@@ -7,10 +7,28 @@ import pytest
 from covlens.llm import LlmFailed, LlmPayload, LlmRefused, call
 from covlens.llm.backend import Usage
 from covlens.llm.fake import FakeReply
-from covlens.llm.schemas import RuleDraft
+from covlens.llm.schemas import RuleDraft, Threshold
 from covlens.llm.tasks import HAIKU, SONNET
 
 SECRET_TEXT = "CONFIDENTIAL-CLAUSE-TEXT-7731"
+
+
+def _draft(quote: str, evidence_ids: list[str] | None = None) -> RuleDraft:
+    # E-03 made these fields required; the client tests only care about the call path.
+    return RuleDraft(
+        slot_key="s",
+        metric="m",
+        comparator=">=",
+        threshold=Threshold(value="1"),
+        quote=quote,
+        evidence_ids=evidence_ids or ["c1"],
+    )
+
+
+_DRAFT_JSON = (
+    '{"slot_key": "s", "metric": "m", "comparator": ">=", "threshold": {"value": "1"}, '
+    '"quote": "q", "evidence_ids": ["c9"]}'
+)
 
 
 async def test_ok_call_returns_validated_model_and_logs_one_row(make_ctx, log) -> None:  # type: ignore[no-untyped-def]
@@ -53,7 +71,7 @@ async def test_refusal_on_haiku_task_without_escalation_needs_human(make_ctx, fa
 
 
 async def test_refusal_content_is_not_read(make_ctx, fake) -> None:  # type: ignore[no-untyped-def]
-    fake.queue("extract_rule", FakeReply.refusal(output=RuleDraft(quote="should be ignored")))
+    fake.queue("extract_rule", FakeReply.refusal(output=_draft("should be ignored")))
     with pytest.raises(LlmRefused):
         await call("extract_rule", LlmPayload("x"), ctx=make_ctx())
 
@@ -78,7 +96,7 @@ async def test_schema_mismatch_is_a_failure_with_signal(make_ctx, fake, log) -> 
 
 
 async def test_json_string_output_is_validated(make_ctx, fake) -> None:  # type: ignore[no-untyped-def]
-    fake.queue("extract_rule", FakeReply(output='{"quote": "q", "evidence_ids": ["c9"]}'))
+    fake.queue("extract_rule", FakeReply(output=_DRAFT_JSON))
     out = await call("extract_rule", LlmPayload("x"), ctx=make_ctx())
     assert isinstance(out, RuleDraft) and out.evidence_ids == ["c9"]
 
@@ -133,7 +151,7 @@ async def test_long_prompt_uses_haiku_higher_rates(make_ctx, fake, log) -> None:
 
 
 async def test_record_holds_no_prompt_or_response_text(make_ctx, fake, log) -> None:  # type: ignore[no-untyped-def]
-    fake.queue("extract_rule", FakeReply(output=RuleDraft(quote="RESPONSE-TEXT-9912")))
+    fake.queue("extract_rule", FakeReply(output=_draft("RESPONSE-TEXT-9912")))
     await call("extract_rule", LlmPayload(SECRET_TEXT, fixed_context="CTX-5521"), ctx=make_ctx())
     dumped = log.records[0].model_dump_json()
     for text in (SECRET_TEXT, "CTX-5521", "RESPONSE-TEXT-9912"):

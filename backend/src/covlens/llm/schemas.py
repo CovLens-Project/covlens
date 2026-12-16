@@ -1,6 +1,6 @@
 """LLM output schemas (03 §6).
 
-Prep-stage shapes are final (E-02). Rule and explain tasks (E-03, E-04) keep minimal
+Prep-stage (E-02) and rule (E-03) shapes are final. Explain tasks (E-04) keep minimal
 shapes with defaults until they land.
 """
 
@@ -79,21 +79,68 @@ class MappingProposals(LlmOutput):
     proposals: list[MappingProposal] = Field(default_factory=list)
 
 
+# Minimal set from 02: level checks, a range, and a deadline. Anything else is `ambiguous`.
+Comparator = Literal[">=", "<=", ">", "<", "==", "between", "by_date"]
+
+
+class Threshold(LlmOutput):
+    """Reference value as written in the quote.
+
+    The one place a model-written number is allowed (E-03): `value` and `upper` are strings
+    copied from the quote, and code rejects the rule unless the same number is inside the
+    quote (03 §4.5 `validate`). They never feed a calculation without that check (rule 1).
+    """
+
+    value: str = Field(min_length=1)
+    # Second bound for `between`; None otherwise.
+    upper: str | None = None
+    # Unit or scale as written ("%", "months", "MW"); empty when the quote gives none.
+    unit: str = ""
+
+
+class Deduction(LlmOutput):
+    """Something the clause excludes or allows, e.g. a permitted outage."""
+
+    label: str
+    # Korean explanation for the reviewer.
+    description: str
+
+
 class RuleDraft(LlmOutput):
-    quote: str = ""
-    evidence_ids: list[str] = Field(default_factory=list)
+    slot_key: str
+    metric: str
+    comparator: Comparator
+    threshold: Threshold
+    period: str | None = None
+    deductions: list[Deduction] = Field(default_factory=list)
+    # Short Korean description of what follows when the rule is not met.
+    consequence: str | None = None
     formula_id: str | None = None
+    input_refs: list[str] = Field(default_factory=list)
+    # Verbatim copy from one of the evidence texts; code checks the position.
+    quote: str = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
     ambiguous: bool = False
+    # Korean reason; required when `ambiguous` (checked by code so a retry can carry feedback).
+    ambiguity_note: str = ""
 
 
 class Interpretation(LlmOutput):
+    """One reading of an ambiguous clause (01, 05 "two readings"). Core RuleDraft fields only."""
+
     label: str
-    summary: str = ""
-    evidence_ids: list[str] = Field(default_factory=list)
+    # Korean description; matches RuleInterpretation.description in the API contract.
+    description: str
+    metric: str
+    comparator: Comparator
+    threshold: Threshold
+    deductions: list[Deduction] = Field(default_factory=list)
+    formula_id: str | None = None
+    evidence_ids: list[str] = Field(min_length=1)
 
 
 class InterpretationSet(LlmOutput):
-    interpretations: list[Interpretation] = Field(default_factory=list)
+    interpretations: list[Interpretation] = Field(min_length=2)
 
 
 class Hypothesis(LlmOutput):

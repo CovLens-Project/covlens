@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from covlens.llm import schemas
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 
-# One fixed reply per output schema. E-02 filled the prep tasks; E-03 and E-04 do the rest.
+# One fixed reply per output schema. E-02 filled the prep tasks, E-03 the rule tasks;
+# E-04 does the rest.
 FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
     schemas.ClauseLabels: schemas.ClauseLabels(
         labels=[schemas.ClauseLabel(clause_id="c1", label="not_applicable", confidence="high")]
@@ -22,8 +23,41 @@ FAKE_OUTPUTS: dict[type[BaseModel], BaseModel] = {
             schemas.MappingProposal(metric_key="availability_pct", row_index=0, reason="모의 제안")
         ]
     ),
-    schemas.RuleDraft: schemas.RuleDraft(quote="mock quote", evidence_ids=["c1"]),
-    schemas.InterpretationSet: schemas.InterpretationSet(),
+    schemas.RuleDraft: schemas.RuleDraft(
+        slot_key="availability_target",
+        metric="availability_pct",
+        comparator=">=",
+        threshold=schemas.Threshold(value="93.4", unit="%"),
+        period="annual",
+        deductions=[schemas.Deduction(label="permitted_outage", description="모의 허용 정전")],
+        consequence="모의 결과 설명",
+        formula_id="vl.availability",
+        input_refs=["availability_pct"],
+        quote="mock quote: availability of at least 93.4%",
+        evidence_ids=["c1"],
+    ),
+    schemas.InterpretationSet: schemas.InterpretationSet(
+        interpretations=[
+            schemas.Interpretation(
+                label="모의 해석 A",
+                description="모의: 허용 정전을 제외하고 계산한다.",
+                metric="availability_pct",
+                comparator=">=",
+                threshold=schemas.Threshold(value="93.4", unit="%"),
+                formula_id="vl.availability",
+                evidence_ids=["c1"],
+            ),
+            schemas.Interpretation(
+                label="모의 해석 B",
+                description="모의: 허용 정전을 포함해 계산한다.",
+                metric="availability_pct",
+                comparator=">=",
+                threshold=schemas.Threshold(value="93.4", unit="%"),
+                formula_id="vl.availability",
+                evidence_ids=["c1"],
+            ),
+        ]
+    ),
     schemas.HypothesisSet: schemas.HypothesisSet(),
     schemas.QuestionSet: schemas.QuestionSet(),
     schemas.DraftParagraphs: schemas.DraftParagraphs(paragraphs=["모의 문단"]),
