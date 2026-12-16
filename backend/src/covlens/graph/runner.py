@@ -20,8 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from covlens.db.models import Run
 from covlens.domain.types import RunStatus
 from covlens.graph.build import NeedsReview, always_review, build_graph
+from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import NodeFn
-from covlens.graph.nodes.intake import SESSION_FACTORY_KEY
 from covlens.graph.state import ResumePayload, RunState
 from covlens.graph.steps import StepRecorder
 from covlens.settings import get_settings
@@ -58,8 +58,10 @@ class GraphRunner:
         needs_review: NeedsReview = always_review,
         node_overrides: dict[str, NodeFn] | None = None,
         prep_retry_interval: float = 0.5,
+        deps: NodeDeps | None = None,
     ) -> None:
         self._sessions = sessions
+        self._deps = deps or NodeDeps()
         self._recorder = StepRecorder(sessions)
         self._graph = build_graph(
             checkpointer,
@@ -70,8 +72,14 @@ class GraphRunner:
         )
 
     def _config(self, run_id: uuid.UUID) -> Any:
-        # `session_factory` is for intake, which reads it with `get_config()`.
-        return {"configurable": {"thread_id": str(run_id), SESSION_FACTORY_KEY: self._sessions}}
+        # Nodes read the session factory and the deps with `get_config()`.
+        return {
+            "configurable": {
+                "thread_id": str(run_id),
+                SESSION_FACTORY_KEY: self._sessions,
+                DEPS_KEY: self._deps,
+            }
+        }
 
     async def _initial_state(self, run_id: uuid.UUID) -> RunState:
         async with self._sessions() as session:
@@ -152,6 +160,7 @@ async def open_runner(
     needs_review: NeedsReview = always_review,
     node_overrides: dict[str, NodeFn] | None = None,
     prep_retry_interval: float = 0.5,
+    deps: NodeDeps | None = None,
 ) -> AsyncIterator[GraphRunner]:
     conninfo = checkpoint_conninfo(database_url or get_settings().database_url)
     # A pool, not one connection: a dropped connection is replaced instead of killing
@@ -176,6 +185,7 @@ async def open_runner(
             needs_review=needs_review,
             node_overrides=node_overrides,
             prep_retry_interval=prep_retry_interval,
+            deps=deps,
         )
     finally:
         await pool.close()

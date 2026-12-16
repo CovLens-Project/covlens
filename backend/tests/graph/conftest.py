@@ -11,8 +11,9 @@ from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from covlens.db.session import make_async_engine, make_async_session_factory, make_sync_engine
-from covlens.graph.nodes import NodeFn
+from covlens.graph.nodes import PREP_KEYS, NodeFn
 from covlens.graph.runner import GraphRunner, open_runner
+from covlens.graph.state import PrepResult, RunState
 from db.conftest import get_test_database_url, reset_schema, upgrade
 
 
@@ -62,6 +63,22 @@ def run_id(migrated_engine: Engine) -> uuid.UUID:
         ).scalar_one()
 
 
+async def _empty_prep(key: str, state: RunState) -> dict[str, Any]:
+    result: PrepResult = {"status": "ok", "reason": None, "work": 0, "reuse": 0}
+    return {"prep": {key: result}}
+
+
+def _stub(key: str) -> NodeFn:
+    async def node(state: RunState) -> dict[str, Any]:
+        return await _empty_prep(key, state)
+
+    return node
+
+
+# Graph-level tests that are not about the prep branches run them as empty branches: the real
+# ones need S3 and an embedder, and are tested in test_prep.py.
+EMPTY_PREP: dict[str, NodeFn] = {node: _stub(key) for node, key in PREP_KEYS.items()}
+
 RunnerFactory = Callable[..., AbstractAsyncContextManager[GraphRunner]]
 
 
@@ -82,7 +99,9 @@ def new_runner(migrated_engine: Engine) -> RunnerFactory:
             if needs_review is not None:
                 kwargs["needs_review"] = needs_review
             async with open_runner(
-                make_async_session_factory(engine), node_overrides=node_overrides, **kwargs
+                make_async_session_factory(engine),
+                node_overrides={**EMPTY_PREP, **(node_overrides or {})},
+                **kwargs,
             ) as runner:
                 yield runner
         finally:
