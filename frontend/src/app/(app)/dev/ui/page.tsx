@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { UiOverview } from "../../../components/ui/UiOverview";
+import { UiOverview } from "../../../../components/ui/UiOverview";
 
 // Component overview for development only; not reachable in production builds.
 export default function DevUiPage() {

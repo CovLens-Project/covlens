@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import { AppShell } from "../components/ui";
+import { labelFor } from "../components/ui/labels";
 import "../styles/global.css";
+import { Providers } from "./providers";
 
 export const metadata = {
-  title: "CovLens",
-  description: "계약·약정 모니터링 AI Agent",
+  title: labelFor("shell", "brand"),
+  description: labelFor("shell", "tagline"),
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ko">
       <body>
-        <AppShell>{children}</AppShell>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
