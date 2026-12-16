@@ -100,7 +100,7 @@ def _asset(db: Session, code: str, **over: Any) -> Project:
 def _rule(db: Session, project: Project, run: Run, slot: str) -> RuleVersion:
     row = RuleVersion(
         project_id=project.id, slot_key=slot, run_id=run.id, input_set_id=ISET, metric="m",
-        comparator=">=", threshold={}, formula_id="f", input_refs={}, evidence_ids=[],
+        comparator=">=", threshold={}, formula_id="f", input_refs=[], evidence_ids=[],
         basis_clause_hashes=[], status="pending_approval", author="user:x",
     )  # fmt: skip
     db.add(row)

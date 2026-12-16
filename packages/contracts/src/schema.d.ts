@@ -2128,9 +2128,7 @@ export interface components {
              */
             id: string;
             /** Input Refs */
-            input_refs?: {
-                [key: string]: unknown;
-            };
+            input_refs?: string[];
             /** Interpretations */
             interpretations?: components["schemas"]["RuleInterpretation"][] | null;
             /** Is Mock */

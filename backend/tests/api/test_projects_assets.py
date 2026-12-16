@@ -93,7 +93,7 @@ def _version(
 def _rule(db: Session, project: Project, run: Run, slot: str) -> RuleVersion:
     rule = RuleVersion(
         project_id=project.id, slot_key=slot, run_id=run.id, input_set_id=uuid.uuid4(),
-        metric="m", comparator=">=", threshold={}, formula_id="f", input_refs={},
+        metric="m", comparator=">=", threshold={}, formula_id="f", input_refs=[],
         evidence_ids=[], basis_clause_hashes=[], status="pending_approval", author="user:x",
     )  # fmt: skip
     db.add(rule)

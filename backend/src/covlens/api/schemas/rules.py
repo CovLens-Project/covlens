@@ -38,7 +38,8 @@ class RuleVersionOut(ApiModel):
 
 
 class RuleVersionDetail(RuleVersionOut):
-    input_refs: dict[str, object] = Field(default_factory=dict)
+    # Metric keys the rule reads, as `RuleDraft.input_refs` writes them (D-04).
+    input_refs: list[str] = Field(default_factory=list)
     evidence: list[Evidence] = Field(default_factory=list)
     interpretations: list[RuleInterpretation] | None = None
     supersedes_id: UUID | None = None
