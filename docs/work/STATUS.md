@@ -6,9 +6,9 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | --- | --- | --- | --- |
 | S-01 | done | initial commit | 저장소 골격 |
 | C-01 | done | PR #4 (d2e6112) | |
-| C-02 | ready | | |
-| C-03 | ready | | |
-| C-04 | ready | | |
+| C-02 | in-review | feat/C-02-at-formulas · PR #8 | 검증 통과, CI 뒤 자동 병합 |
+| C-03 | in-review | feat/C-03-judge · PR #9 | 검증 통과, CI 뒤 자동 병합 |
+| C-04 | in-review | feat/C-04-project-config · PR #10 | 검증 통과, CI 뒤 자동 병합 |
 | C-05 | todo | | C-01~C-04 |
 | A-01 | done | PR #3, lint 후속 PR #7 | |
 | A-02 | todo | | A-01 |
