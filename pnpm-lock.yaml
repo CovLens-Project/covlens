@@ -12,7 +12,7 @@ importers:
     dependencies:
       '@covlens/contracts':
         specifier: workspace:*
-        version: link:../../packages/contracts
+        version: link:../packages/contracts
       '@tanstack/react-query':
         specifier: ^5.59.0
         version: 5.108.7(@types/react@19.3.4)(react@19.3.1)

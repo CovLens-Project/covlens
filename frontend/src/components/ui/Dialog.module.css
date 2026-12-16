@@ -1,0 +1,25 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s5);
+  background: var(--scrim);
+}
+.panel {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--s5);
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-dialog);
+}
+.panel:focus { outline: none; }
+.narrow { max-width: var(--dialog-narrow); }
+.wide { max-width: var(--dialog-wide); }
+.title { margin: 0 0 var(--s3); font-size: var(--fs-panel-title); font-weight: var(--fw-title); }
+.body { margin-bottom: var(--s5); }
+.actions { display: flex; justify-content: flex-end; gap: var(--row-gap); }

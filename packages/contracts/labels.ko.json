@@ -139,5 +139,20 @@
     "MATERIAL_DEVIATION": "모델 대비 중요 괴리",
     "MODEL_MISMATCH": "모델 반영 불일치",
     "BELOW_TARGET": "목표 미달"
+  },
+  "nav": {
+    "dashboard": "대시보드",
+    "assets": "투자자산 관리",
+    "quarterly_run": "분기별 점검",
+    "reviews": "검토 업무",
+    "history": "분석 이력",
+    "reports": "보고서"
+  },
+  "shell": {
+    "brand": "CovLens",
+    "tagline": "계약·약정 모니터링 AI Agent",
+    "crumbs_label": "경로",
+    "menu_label": "주 메뉴",
+    "skip_to_content": "본문으로 건너뛰기"
   }
 }

@@ -1,0 +1,20 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* no 10 doc value; keeps the pill readable at body size */
+  padding: 0 var(--s3);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.plain { color: var(--ink); }
+.muted { color: var(--muted); }
+.caution { background: var(--caution-bg); color: var(--caution-fg); border-color: var(--caution-line); }
+.breach { background: var(--breach-bg); color: var(--breach-fg); border-color: var(--breach-line); }
+.mismatch { background: var(--mismatch-bg); color: var(--mismatch-fg); border-color: var(--mismatch-line); }
+.decision { background: var(--decision-bg); color: var(--decision-fg); border-color: var(--decision-line); }
