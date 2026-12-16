@@ -8,7 +8,7 @@ from sqlalchemy import CheckConstraint, Index, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from covlens.db.base import Base, IdMixin, fk, in_check, jsonb, text_array, values_of
-from covlens.domain.types import JobKind, RunStatus, StepStatus
+from covlens.domain.types import CheckReason, JobKind, RunStatus, StepStatus
 
 JOB_STATUSES = ("queued", "running", "done", "failed")
 EXCLUSION_REASONS = ("not_valid_on_reference_date", "superseded")
@@ -28,6 +28,7 @@ class Run(IdMixin, Base):
     __tablename__ = "runs"
     __table_args__ = (
         in_check("status", values_of(RunStatus)),
+        in_check("reason", values_of(CheckReason)),
         Index(
             "uq_runs_active_project_period",
             "project_id",
@@ -50,6 +51,8 @@ class Run(IdMixin, Base):
     missing: Mapped[list[str]] = text_array()
     requested_by: Mapped[uuid.UUID] = fk("users")
     parent_run_id: Mapped[uuid.UUID | None] = fk("runs", nullable=True)
+    # Why the check was started. NULL until the intake API records it (05 §2.4).
+    reason: Mapped[str | None]
 
 
 class RunInput(IdMixin, Base):
