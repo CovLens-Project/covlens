@@ -118,6 +118,56 @@ def test_agreeing_references_are_not_flagged() -> None:
     assert not any(r.mismatch for r in refs)
 
 
+def test_title_only_target_with_matching_children_is_consistent() -> None:
+    # I-44 XREF-03: the cited clause is a bare title; its sub-items hold the content.
+    clauses = [
+        draft("7.1(f)", "7.1(f)", "MOCK. The security deposit is returned under clause 18."),
+        draft("Anexo III", "Anexo III", "MOCK. The security deposit follows clause 19.1(a)."),
+        draft("18", "18", ""),
+        draft("18.1", "18.1", "MOCK. The security deposit is returned after final acceptance."),
+        draft("19.1(a)", "19.1(a)", "MOCK. The security deposit amount is fixed in the annex."),
+    ]
+    refs = check_reference_consistency(link_references(clauses), clauses)
+    ref = by_pair(refs)[("7.1(f)", "18")]
+    assert ref.mismatch is False
+    assert ref.suggested_target is None
+
+
+def test_suggestion_is_a_sibling_even_when_other_clauses_are_longer() -> None:
+    clauses = case3_mock()
+    clauses.append(
+        draft(
+            "cláusula 10.1(d)",
+            "10.1(d)",
+            "MOCK. La penalidad por retraso en la fecha COD, el retraso del pago, el retraso "
+            "de la entrega, la garantía, el mantenimiento y el contrato se rigen por esta "
+            "cláusula con muchos otros términos de la operación comercial del proyecto.",
+        )
+    )
+    clauses.append(
+        draft("cláusula 12", "12", "MOCK. La penalidad por retraso en la fecha COD aplica.")
+    )
+    refs = check_reference_consistency(link_references(clauses), clauses)
+    flagged = by_pair(refs)[("7.1(d)", "10.1(k)")]
+    assert flagged.mismatch is True
+    assert flagged.suggested_target == "10.1(l)"
+
+
+def test_definition_keys_and_other_articles_are_not_suggested() -> None:
+    clauses = case3_mock()
+    clauses = [c for c in clauses if c.clause_no != "10.1(l)"]
+    # Peers cite a definition key and another article; neither may be proposed.
+    clauses.append(
+        draft("1.1:Penalidad", "1.1:Penalidad", "MOCK. penalidad por retraso fecha COD retraso.")
+    )
+    clauses.append(
+        draft("Anexo IV", "Anexo IV", "MOCK. La penalidad por retraso se rige por la cláusula 1.1.")
+    )
+    refs = check_reference_consistency(link_references(clauses), clauses)
+    assert not any(r.suggested_target in {"1.1:Penalidad", "1.1"} for r in refs)
+    assert not any(r.mismatch for r in refs)
+
+
 # --- linking ------------------------------------------------------------------------------
 
 

@@ -5,6 +5,7 @@ what is here is deterministic and explainable, and stays silent when it cannot t
 """
 
 import logging
+import math
 import re
 import unicodedata
 import uuid
@@ -21,6 +22,7 @@ from covlens.ingest.clauses import (
     normalize_clause_no,
     special_condition_of,
 )
+from covlens.search.chunks import HEADING_ONLY_MAX_EXTRA_CHARS, _parent_key
 
 logger = logging.getLogger(__name__)
 
@@ -366,6 +368,66 @@ def link_references(clauses: Sequence[ClauseDraft]) -> list[ResolvedRef]:
     return resolved
 
 
+def _is_title_only(clause: ClauseDraft) -> bool:
+    # Same criterion as D-31 (`search.chunks._is_heading_only`): nothing beyond the heading.
+    heading = clause.heading.strip()
+    rest = clause.text.strip().replace(heading, "", 1) if heading else clause.text.strip()
+    return len("".join(rest.split())) <= HEADING_ONLY_MAX_EXTRA_CHARS
+
+
+def _article_root(key: str) -> str:
+    return re.split(r"[.(:]", key, maxsplit=1)[0]
+
+
+def _evidence_keywords(clauses: Sequence[ClauseDraft]) -> dict[str, set[str]]:
+    """Keywords of each clause body. A title-only clause (D-31) takes its direct children's
+    bodies too: its own text is just a heading, so overlap with it would always be empty (I-44).
+    """
+    keys = {c.clause_no for c in clauses}
+    by_parent: dict[str, list[ClauseDraft]] = {}
+    for clause in clauses:
+        parent = _parent_key(clause.clause_no, keys)
+        if parent is not None:
+            by_parent.setdefault(parent, []).append(clause)
+    result: dict[str, set[str]] = {}
+    for clause in clauses:
+        words = _keywords(clause.text)
+        if _is_title_only(clause):
+            for child in by_parent.get(clause.clause_no, []):
+                words |= _keywords(child.text)
+        result[clause.clause_no] = words
+    return result
+
+
+def _alternative_scopes(target: str, keys: set[str]) -> list[list[str]]:
+    """Where a better target may be, narrowest first (D-33, I-44): siblings under the same
+    parent as the cited clause ("10.1(k)" -> "10.1(*)"), then the other sub-items of the same
+    article. Definition keys ("1.1:term") and clauses of other articles are never candidates:
+    a whole-document search is drawn to long clauses and common words.
+    """
+    parent = _parent_key(target, keys)
+    siblings = (
+        sorted(k for k in keys if k != target and _parent_key(k, keys) == parent)
+        if parent is not None
+        else []
+    )
+    root = _article_root(target)
+    same_article = sorted(
+        k for k in keys if k != target and k not in siblings and _article_root(k) == root
+    )
+    scopes = [siblings, same_article]
+    return [[k for k in scope if ":" not in k] for scope in scopes]
+
+
+def _overlap_score(own: set[str], body: set[str]) -> float:
+    """Shared keywords divided by the square root of the body's keyword count, so a long
+    clause does not win just by containing more words (D-33, I-44).
+    """
+    if not body:
+        return 0.0
+    return len(own & body) / math.sqrt(len(body))
+
+
 def check_reference_consistency(
     refs: Sequence[ResolvedRef], clauses: Sequence[ClauseDraft]
 ) -> list[ResolvedRef]:
@@ -374,13 +436,16 @@ def check_reference_consistency(
     A reference R (in clause F, citing target T) is marked `mismatch` only when all hold:
     1. A peer reference from another clause has a sentence sharing at least two keywords
        with R's sentence (same subject) and cites a different clause A.
-    2. R's sentence shares more keywords with the body of A than with the body of T
-       (the content is actually where the peers point).
-    3. At least as many peers cite A as cite T (R's side is not the majority).
+    2. A lies in T's siblings, or else in the same article as T (`_alternative_scopes`); the
+       narrowest scope that holds a qualifying A is used.
+    3. R's sentence overlaps A's body more than T's body, with overlap normalized by body
+       length (`_overlap_score`); a title-only clause counts its children's bodies.
+    4. At least as many peers cite A as cite T (R's side is not the majority).
     Otherwise nothing is flagged: without evidence the code does not guess (03 §4.2).
     `suggested_target` is A, `check_note` records the counts.
     """
-    body_keywords = {c.clause_no: _keywords(c.text) for c in clauses}
+    body_keywords = _evidence_keywords(clauses)
+    keys = {c.clause_no for c in clauses}
     eligible = [r.kind == "cross_ref" and not r.broken and r.resolved_no is not None for r in refs]
     sentence_keywords = [_keywords(r.sentence) for r in refs]
 
@@ -399,23 +464,27 @@ def check_reference_consistency(
             if len(own_keywords & sentence_keywords[p_index]) >= _MIN_SHARED_KEYWORDS:
                 peers[peer.resolved_no] = peers.get(peer.resolved_no, 0) + 1
 
-        own_overlap = len(own_keywords & body_keywords.get(ref.resolved_no, set()))
-        best: tuple[int, int, str] | None = None  # (overlap, peer count, clause_no)
-        for alt, count in peers.items():
-            if alt == ref.resolved_no or alt == ref.from_clause_no:
-                continue
-            overlap = len(own_keywords & body_keywords.get(alt, set()))
-            # R itself counts for its own target.
-            if overlap <= own_overlap or count < peers.get(ref.resolved_no, 0) + 1:
-                continue
-            if best is None or (overlap, count) > best[:2]:
-                best = (overlap, count, alt)
+        own_score = _overlap_score(own_keywords, body_keywords.get(ref.resolved_no, set()))
+        best: tuple[float, int, str] | None = None  # (score, peer count, clause_no)
+        for scope in _alternative_scopes(ref.resolved_no, keys):
+            for alt in scope:
+                count = peers.get(alt, 0)
+                if alt == ref.from_clause_no:
+                    continue
+                score = _overlap_score(own_keywords, body_keywords.get(alt, set()))
+                # R itself counts for its own target.
+                if score <= own_score or count < peers.get(ref.resolved_no, 0) + 1:
+                    continue
+                if best is None or (score, count) > best[:2]:
+                    best = (score, count, alt)
+            if best is not None:
+                break
         if best is None:
             checked.append(ref)
             continue
-        overlap, count, alt = best
+        score, count, alt = best
         note = (
-            f"cites_other_clause_than_peers; content_overlap {own_overlap} vs {overlap}; "
+            f"cites_other_clause_than_peers; content_overlap {own_score:.2f} vs {score:.2f}; "
             f"peers_for_suggested {count}"
         )
         if ref.check_note:
