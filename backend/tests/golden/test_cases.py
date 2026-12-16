@@ -1,74 +1,257 @@
-"""CASE-1~3 golden tests (01_REQUIREMENTS §6, task C-05).
+"""CASE-1~3 golden tests: every row of 01_REQUIREMENTS §6 (task C-05).
 
-The skeleton only checks that the fixtures are present and carry the expected numbers, so the
-later tasks (C-01..C-05) have a fixed target. They replace the xfail markers below one by one.
+Rows that `calc` and `judge` can reproduce run through harness.py. Rows that need a node that
+does not exist yet are strict xfails that spell out the expected values and name the task that
+will make them pass; when that task lands the xfail fails strictly and must be turned into a test.
 """
 
-import json
+from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
-from covlens.domain.formulas import calc
+import pytest
+from harness import load_case, load_rules, run_availability, run_cod, run_unevaluable
 
-FIXTURES = Path(__file__).parents[1] / "fixtures" / "cases"
+from covlens.domain.reason_codes import ReasonCode as R
+from covlens.domain.types import Flag, Verdict
+
+CASE1 = "case1_registration.json"
+CASE2 = "case2_viking_availability.json"
+CASE3 = "case3_atsolar_cod.json"
+VARIANT = "mock_variant_case2_all_normal.json"
 
 
-def load(name: str) -> dict:  # type: ignore[type-arg]
-    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+def case2_deducted() -> set[str]:
+    return {t["outage_id"] for t in load_case(CASE2)["expected"]["treatment"] if t["deducted"]}
+
+
+# --- CASE-1 -------------------------------------------------------------------------------
+
+
+@pytest.mark.xfail(strict=True, reason="D-02: intake (version selection) does not exist yet")
+def test_case1_version_for_2025_12_31_is_vl10() -> None:
+    from covlens.graph.nodes.intake import select_versions
+
+    case = load_case(CASE1)
+    selection = select_versions(case["registered_documents"], as_of=date(2025, 12, 31))
+    assert selection.selected == [case["expected"]["selected_legal_version"]]  # VL-10
+    assert [e.file for e in selection.excluded] == [  # VL-03: amended version is in force
+        case["expected"]["excluded_versions"][0]["file"]
+    ]
+
+
+@pytest.mark.xfail(strict=True, reason="D-02: intake (version selection) does not exist yet")
+def test_case1_version_for_2025_06_30_is_vl03() -> None:
+    from covlens.graph.nodes.intake import select_versions
+
+    case = load_case(CASE1)
+    alt = case["expected"]["alt_check"]
+    selection = select_versions(
+        case["registered_documents"], as_of=date.fromisoformat(alt["as_of"])
+    )
+    assert selection.selected == [alt["selected_legal_version"]]  # VL-03
+
+
+def test_case1_missing_inputs_make_availability_undeterminable() -> None:
+    case = load_case(CASE1)
+    rules = load_rules("case1_viking_availability.yaml")
+    outcome = run_unevaluable(
+        rules,
+        missing_inputs=case["expected"]["missing"],  # fin_model, actuals, approvals
+        as_of=date.fromisoformat(case["as_of"]),
+    )
+    assert case["expected"]["item_status"] == "판단 불가"
+    assert outcome.result.verdict == Verdict.UNDETERMINABLE
+    assert outcome.result.reason_codes == [R.MISSING_INPUT]
+    assert outcome.judge_input.missing_inputs == ["fin_model", "actuals", "approvals"]
+
+
+# --- CASE-2 -------------------------------------------------------------------------------
 
 
 def test_case2_fixture_has_expected_inputs() -> None:
-    case = load("case2_viking_availability.json")
+    case = load_case(CASE2)
     assert case["case_id"] == "CASE-2"
     assert case["as_of"] == "2025-12-31"
     assert case["inputs"]["fin_model"]["cell"] == "Assumptions!C8"
 
 
-def test_case3_fixture_present() -> None:
-    assert load("case3_atsolar_cod.json")["case_id"] == "CASE-3"
-
-
-def test_case2_availability_86_71_percent() -> None:
-    case = load("case2_viking_availability.json")
-    params = case["licence_parameters"]
-    deducted = {t["outage_id"] for t in case["expected"]["treatment"] if t["deducted"]}
-    av = calc(
-        "vl.availability",
-        1,
-        {
-            "rated_capacity_mw": params["rated_capacity_mw"],
-            "hours_in_relevant_year": params["hours_per_relevant_year"],
-            "outages": [
-                {
-                    "outage_id": o["outage_id"],
-                    "outage_mwh": o["outage_mwh"],
-                    "deducted": o["outage_id"] in deducted,
-                }
-                for o in case["outages"]
-            ],
-        },
+def test_case2_outage_and_actual_availability() -> None:
+    case = load_case(CASE2)
+    out = run_availability(
+        case, load_rules("case2_viking_availability.yaml"), deducted=case2_deducted()
     )
-    margin = calc(
-        "vl.margin_to_min",
-        1,
-        {
-            "actual_availability_mwh": av.result["actual_availability_mwh"],
-            "max_possible_availability_mwh": av.intermediates["max_possible_availability_mwh"],
-            "minimum_ratio": "0.80",
-            "rated_capacity_mw": params["rated_capacity_mw"],
-        },
-    )
+    av = out.calcs["availability"]
+    assert av.intermediates["sum_io_mwh"] == 1631000
+    assert av.result["actual_availability_mwh"] == 10641400
     assert av.result["availability_pct"] == Decimal("86.71")
-    assert margin.result["margin_mwh"] == 823480
+
+
+def test_case2_margin_to_minimum() -> None:
+    case = load_case(CASE2)
+    out = run_availability(
+        case, load_rules("case2_viking_availability.yaml"), deducted=case2_deducted()
+    )
+    margin = out.calcs["margin"].result
+    assert margin["margin_mwh"] == 823480
+    assert margin["full_outage_hours"] == Decimal("588.2")  # about 588 hours
+
+
+def test_case2_consistency_and_deviation() -> None:
+    case = load_case(CASE2)
+    out = run_availability(
+        case, load_rules("case2_viking_availability.yaml"), deducted=case2_deducted()
+    )
+    assert out.judge_input.consistency_mismatch is True  # model 95.0% != target 93.4%
+    deviation = out.calcs["model_deviation"].result
+    assert deviation["deviation_mwh"] == -1017380
+    assert deviation["model_mwh"] == 11658780
+
+
+def test_case2_verdict_caution_with_two_reasons() -> None:
+    case = load_case(CASE2)
+    out = run_availability(
+        case, load_rules("case2_viking_availability.yaml"), deducted=case2_deducted()
+    )
+    assert out.result.verdict == Verdict.CAUTION
+    assert out.result.reason_codes == [R.MODEL_MISMATCH, R.BELOW_TARGET]
+    # Provisional (as_of before the end of the relevant year); inputs include mock values.
+    assert set(out.result.flags) == {Flag.PROVISIONAL, Flag.MOCK}
+
+
+def test_case2_rerun_without_approval_document() -> None:
+    case = load_case(CASE2)
+    sens = case["expected"]["sensitivities"]["if_OUT_02_approval_missing"]
+    out = run_availability(case, load_rules("case2_viking_availability.yaml"), deducted=set())
+    assert out.calcs["availability"].result["availability_pct"] == Decimal("80.96")
+    assert out.calcs["margin"].result["margin_mwh"] == sens["headroom_to_MAT_mwh"] == 117880
+    assert out.calcs["margin"].result["full_outage_hours"] == Decimal("84.2")
+    # Thresholds come from the project config (D-23): headroom 117880 / 12272400 = 0.96% crosses
+    # the margin one, and the gap to the model grows to -14.8%, past the deviation one.
+    assert out.result.verdict == Verdict.CAUTION
+    assert out.result.reason_codes == [
+        R.MARGIN_BELOW_THRESHOLD,
+        R.MATERIAL_DEVIATION,
+        R.MODEL_MISMATCH,
+        R.BELOW_TARGET,
+    ]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="D-04: resolve_rules/compare must raise the OUT-2025-03 human-check request"
+)
+def test_case2_out_2025_03_is_undeterminable_with_human_check() -> None:
+    # The Exceptional Event needs an Authority decision and there is only an operator notice.
+    # Expected: the sub-item is undeterminable, flagged human_check, and OUT-2025-03 stays in
+    # sum_io (not deducted). The node must produce this from the documents, not from this test.
+    from covlens.graph.nodes.compare import run_outage_treatment
+
+    case = load_case(CASE2)
+    treatment = run_outage_treatment(case, outage_id="OUT-2025-03")
+    assert treatment.result.verdict == Verdict.UNDETERMINABLE
+    assert Flag.HUMAN_CHECK in treatment.result.flags
+    assert treatment.deducted is False
+
+
+# --- CASE-3 -------------------------------------------------------------------------------
+
+
+def test_case3_fixture_present() -> None:
+    assert load_case(CASE3)["case_id"] == "CASE-3"
 
 
 def test_case3_cod_delay_152_days() -> None:
-    case = load("case3_atsolar_cod.json")
+    case = load_case(CASE3)
+    out = run_cod(case, load_rules("case3_atsolar_cod.yaml"))
     expected = case["expected"]
-    r = calc(
-        "at.cod_delay_days",
-        1,
-        {"contract_cod": expected["contract_cod"], "actual_cod": expected["actual_cod"]},
+    assert expected["contract_cod"] == "2019-06-30"
+    assert expected["actual_cod"] == "2019-11-29"
+    assert out.calcs["delay"].result["delay_days"] == 152 == expected["delay_days"]
+
+
+def test_case3_cod_is_suspected_breach() -> None:
+    out = run_cod(load_case(CASE3), load_rules("case3_atsolar_cod.yaml"))
+    assert out.result.verdict == Verdict.SUSPECTED_BREACH
+    assert out.result.reason_codes == [R.COMPLIANCE_NOT_MET]
+    # The 7.1(d) cross-reference note does not block the COD verdict (01 §6, 03 §4.6).
+    assert Flag.HUMAN_CHECK not in out.result.flags
+    assert out.notes == ["AT-R-XREF-7-1-D"]
+
+
+def test_case3_deadlines() -> None:
+    out = run_cod(load_case(CASE3), load_rules("case3_atsolar_cod.yaml"))
+    termination = out.calcs["termination"].result
+    assert termination["termination_request_from"] == date(2020, 6, 30)
+    assert termination["reached"] is False  # not elapsed at as_of 2019-12-31
+    assert out.calcs["change_limit"].result["latest_changed_cod"] == date(2022, 6, 30)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "delay_cause_evidence",  # Evento Extraordinario / Caso Fortuito / Fuerza Mayor
+        "signed_contract_original",  # only a mock summary exists
+    ],
+)
+def test_case3_unprovable_items_are_undeterminable(missing: str) -> None:
+    case = load_case(CASE3)
+    assert len(case["expected"]["undetermined"]) == 2
+    out = run_unevaluable(
+        load_rules("case3_atsolar_cod.yaml"),
+        missing_inputs=[missing],
+        as_of=date.fromisoformat(case["as_of"]),
+        uses_mock=True,
     )
-    assert r.result["delay_days"] == 152
-    assert r.result["delay_days"] == expected["delay_days"]
+    assert out.result.verdict == Verdict.UNDETERMINABLE
+    assert out.result.reason_codes == [R.MISSING_INPUT]
+
+
+@pytest.mark.xfail(
+    strict=True, reason="D-04: resolve_rules must detect the 7.1(d) -> 10.1(k) cross-reference"
+)
+def test_case3_cross_reference_needs_human_check() -> None:
+    # 7.1(d) cites cláusula 10.1(k) (guarantee breach is a default) but the penalty text is in
+    # 10.1(l); Anexo III also cites 10.1(l). Expected: a review request of kind
+    # `interpretation` on 7.1(d), action "사람 확인", COD verdict untouched.
+    from covlens.graph.nodes.resolve_rules import find_cross_reference_findings
+
+    finding = load_case(CASE3)["expected"]["cross_reference_finding"]
+    found = find_cross_reference_findings(project="at", clause="7.1(d)")
+    assert [f.written_reference for f in found] == [finding["written_reference"]]
+    assert found[0].suggested_reference == "cláusula 10.1(l)"
+    assert found[0].needs_human is True
+
+
+# --- Auto-publish case (mock variant of CASE-2) ---------------------------------------------
+
+
+def test_mock_variant_all_normal_while_period_open() -> None:
+    # MOCK VARIANT: not a dataset case. Model assumption equals target, only OUT-2025-01 occurs.
+    case = load_case(VARIANT)
+    assert case["is_mock_variant"] is True
+    rules = load_rules("mock_variant_case2_all_normal.yaml")
+    out = run_availability(case, rules, deducted=set(case["expected"]["deducted_outage_ids"]))
+    assert out.calcs["availability"].result["actual_availability_mwh"] == 11817400
+    assert out.calcs["margin"].result["margin_mwh"] == case["expected"]["headroom_to_MAT_mwh"]
+    assert out.result.verdict == Verdict.NORMAL
+    assert out.result.reason_codes == []
+    assert set(out.result.flags) == {Flag.PROVISIONAL, Flag.MOCK}
+
+
+def test_mock_variant_flags_follow_the_reference_date() -> None:
+    case = load_case(VARIANT)
+    rules = load_rules("mock_variant_case2_all_normal.yaml")
+    out = run_availability(case, rules, deducted=set(), as_of=date(2026, 3, 31))
+    assert out.result.verdict == Verdict.NORMAL
+    assert out.result.reason_codes == []
+    assert out.result.flags == [Flag.MOCK]  # period closed: no provisional flag; mock stays
+
+
+def test_alert_thresholds_come_from_project_config() -> None:
+    from covlens.domain.config import load_project
+
+    case = load_case(CASE2)
+    out = run_availability(case, load_rules("case2_viking_availability.yaml"), deducted=set())
+    policy = load_project("vl").alert_policy
+    assert out.judge_input.margin_caution_ratio == policy.margin_caution_ratio
+    assert out.judge_input.material_deviation_ratio == policy.material_deviation_ratio
+    assert out.judge_input.alert_policy_version == load_project("vl").alert_policy_version

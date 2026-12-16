@@ -1,0 +1,46 @@
+# Approved-rule fixture for CASE-3 (01 §6). Values come from the CASE-3 JSON only
+# (expected.contract_cod, clause_checks 7.1(e) 12 months and 7.1(f) 3 years).
+case_id: CASE-3
+project: at
+rules:
+  - rule_id: AT-R-CONTRACT-COD
+    slot_key: cod_obligation
+    evidence_ids: [EV-AT-SIGNED-TERMS-COD]
+    metric: contract_cod
+    comparison: date_not_after
+    threshold: "2019-06-30"       # expected.contract_cod, from the mock signed terms
+    formula_id: at.cod_delay_days
+    formula_version: 1
+    status: run_approved
+    mock: true
+  - rule_id: AT-R-TERMINATION
+    slot_key: cod_termination_right
+    evidence_ids: [EV-AT-CL-7-1-E]
+    metric: termination_right_date
+    comparison: months_after_cod
+    threshold: "12"               # clause_checks 7.1(e): 12 months after the contract COD
+    formula_id: at.termination_right_date
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: AT-R-CHANGE-LIMIT
+    slot_key: cod_change_limit
+    evidence_ids: [EV-AT-CL-7-1-F]
+    metric: cod_change_limit
+    comparison: max_years
+    threshold: "3"                # clause_checks 7.1(f): at most 3 years
+    formula_id: at.cod_change_limit
+    formula_version: 1
+    status: reused
+    mock: false
+  - rule_id: AT-R-XREF-7-1-D
+    slot_key: cod_obligation
+    evidence_ids: [EV-AT-CL-7-1-D]
+    metric: contract_cod
+    comparison: cross_reference_check   # 7.1(d) cites 10.1(k); the text is in 10.1(l)
+    threshold: null
+    formula_id: null
+    formula_version: null
+    status: needs_human
+    mock: false
+    affects_verdict: false        # a rule-check note: it does not block the COD verdict
