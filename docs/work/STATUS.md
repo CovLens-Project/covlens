@@ -47,7 +47,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-02 | done | PR #19 (4534889) | F-01, G-01 |
 | G-03 | done | PR #26 (a8ec22d) | G-02. 목 서버로 먼저 |
 | G-04 | done | PR #31 (801fc94) | G-02 |
-| G-05 | in-review | PR #36 | G-02 |
+| G-05 | done | #36 | G-02 |
 | G-06 | todo | | G-05 |
 | G-07 | todo | | G-06 |
 | G-08 | todo | | G-07 |
