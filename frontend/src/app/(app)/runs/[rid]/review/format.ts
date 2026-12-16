@@ -8,13 +8,39 @@ export const t = (key: string) => labelFor("review", key);
 
 export const ACTIONS: readonly DecisionAction[] = ["approve", "revise", "reject", "supplement", "reject_run"];
 
-// 05 §2.5: revise and reject apply to rules and mappings only.
-const RULE_KINDS: readonly ReviewRequestOut["kind"][] = ["rule", "mapping"];
+// D-41 / review_apply.ALLOWED_DECISIONS: approve skips missing_type, revise applies to rules and
+// interpretations, reject to rules, interpretations and mappings.
+const APPROVABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation", "version_conflict"];
+const REVISABLE: readonly ReviewRequestOut["kind"][] = ["rule", "interpretation"];
+const REJECTABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation"];
 
 export function targetsFor(action: DecisionAction, requests: readonly ReviewRequestOut[]): ReviewRequestOut[] {
-  if (action === "approve") return [...requests];
-  if (action === "revise" || action === "reject") return requests.filter((r) => RULE_KINDS.includes(r.kind));
-  return [];
+  const kinds = action === "approve" ? APPROVABLE : action === "revise" ? REVISABLE : action === "reject" ? REJECTABLE : [];
+  return requests.filter((r) => r.status === "pending" && kinds.includes(r.kind));
+}
+
+export const REVISION_FIELDS = ["metric", "comparator", "threshold", "period", "consequence", "formula_id"] as const;
+export type RevisionField = (typeof REVISION_FIELDS)[number];
+export type Revision = Record<RevisionField, string>;
+export const EMPTY_REVISION: Revision = { metric: "", comparator: "", threshold: "", period: "", consequence: "", formula_id: "" };
+
+// The RuleRevision payload: only the filled fields (empty ones would be rejected as "empty").
+function revisionPayload(rev: Revision): { payload: Record<string, unknown> } | { error: string } {
+  const payload: Record<string, unknown> = {};
+  for (const f of REVISION_FIELDS) {
+    const v = rev[f].trim();
+    if (v === "") continue;
+    if (f === "threshold") {
+      try {
+        const parsed: unknown = JSON.parse(v);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { error: "threshold_invalid" };
+        payload[f] = parsed;
+      } catch {
+        return { error: "threshold_invalid" };
+      }
+    } else payload[f] = v;
+  }
+  return Object.keys(payload).length === 0 ? { error: "revise_required" } : { payload };
 }
 
 // Approving an interpretation or a version conflict carries the chosen option as payload (05 §2.5).
@@ -30,6 +56,7 @@ export type DecisionForm = {
   targets: readonly string[];
   option: string;
   supplements: readonly string[];
+  revision?: Revision;
 };
 
 // Returns the missing-input message key, or the decisions to send.
@@ -46,6 +73,12 @@ export function buildDecisions(form: DecisionForm, requests: readonly ReviewRequ
   const chosen = requests.filter((r) => form.targets.includes(r.id));
   if (chosen.length === 0) return { error: "target_required" };
   const req = chosen[0]!;
+  if (action === "revise") {
+    const rev = revisionPayload(form.revision ?? EMPTY_REVISION);
+    if ("error" in rev) return rev;
+    if (reason === "") return { error: "reason_required" };
+    return { decisions: [{ request_id: req.id, action, reason, payload: rev.payload }] };
+  }
   if (action === "approve" && req.options.length > 0 && !req.options.some((o) => o.value === form.option)) return { error: "option_required" };
   if (reason === "") return { error: "reason_required" };
   if (action === "approve") return { decisions: [{ request_id: req.id, action, reason, payload: approvePayload(req, form.option) }] };

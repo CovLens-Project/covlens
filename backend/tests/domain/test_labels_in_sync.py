@@ -38,6 +38,12 @@ NON_ENUM_SECTIONS = {
     "review",
     "dashboard",
     "draft_issue",  # a Literal, checked below
+    "api_error",
+    "invalid_decision_reason",
+    "audit_event",
+    "report_edit",
+    "publication",
+    "audit",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.

@@ -2,14 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Verdict, components } from "@covlens/contracts";
 import { Badge, Button, Dialog } from "../../../../../components/ui";
 import { ApiError, api } from "../../../../../lib/api";
+import { errorText } from "../../../../../lib/errors";
 import { fill } from "../../../../../lib/format";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { t } from "./format";
+import { IssueList } from "../report/IssueList";
+import { issuesFromDetails } from "../report/draftIssues";
 
 type RunDetail = components["schemas"]["RunDetail"];
 type ReportDraft = components["schemas"]["ReportDraft"];
@@ -87,6 +91,7 @@ export function ReportSummary({ run }: { run: RunDetail }) {
 // Waiting to publish: reviewer opinion, follow-ups, then 승인 및 내부 발행 (wireframe v3 review()).
 export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: boolean }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const draft = useReportDraft(run);
   const [comment, setComment] = useState("");
   const [follow, setFollow] = useState<FollowUp[]>([]);
@@ -100,13 +105,22 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
           follow_ups: follow.filter((f) => f.item.trim() !== "").map((f) => ({ item: f.item.trim(), owner: f.owner.trim() || null, due: f.due || null })),
         },
       }),
-    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ["run", run.id] }), qc.invalidateQueries({ queryKey: ["report-draft", run.id] })]),
+    // 202 `queued`: the worker finishes the publish, so the progress screen is where it shows.
+    onSuccess: async () => {
+      await Promise.all([qc.invalidateQueries({ queryKey: ["run", run.id] }), qc.invalidateQueries({ queryKey: ["report-draft", run.id] })]);
+      router.push(`/runs/${run.id}/progress`);
+    },
+    // 409s mean the run or the draft moved on; reload both so the panel shows the real state.
+    onError: () => Promise.all([qc.invalidateQueries({ queryKey: ["run", run.id] }), qc.invalidateQueries({ queryKey: ["report-draft", run.id] })]),
     onSettled: () => setConfirming(false),
   });
   const gaps = follow.filter((f) => f.item.trim() !== "" && (f.owner.trim() === "" || f.due === "")).length;
-  const issues = draft.data?.validation.issues ?? [];
+  const savedIssues = draft.data?.validation.issues ?? [];
+  const refused = publish.error instanceof ApiError && publish.error.code === "DRAFT_HAS_ISSUES" ? issuesFromDetails(publish.error.details) : [];
+  // The publish gate checks again, so its list wins over the saved one.
+  const issues = refused.length > 0 ? refused : savedIssues;
   const passed = draft.data?.validation.passed === true;
-  const blocked = !canPublish || !passed || publish.isPending;
+  const blocked = !canPublish || !passed || issues.length > 0 || publish.isPending;
   const set = (i: number, patch: Partial<FollowUp>) => setFollow(follow.map((f, j) => (j === i ? { ...f, ...patch } : f)));
 
   return (
@@ -160,15 +174,23 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
         )}
       </section>
       <div className={styles.qpub}>
+        {canPublish ? (
+          <Link className={runStyles.ghost} href={`/runs/${run.id}/report`}>
+            {t("go_edit")}
+          </Link>
+        ) : null}
+        <Link className={runStyles.ghost} href={`/runs/${run.id}/audit`}>
+          {t("go_audit")}
+        </Link>
         <Button kind="primary" disabled={blocked} onClick={() => setConfirming(true)}>
           {t("publish")}
         </Button>
       </div>
       {draft.isError ? <p role="alert" className={runStyles.error}>{t("draft_error")}</p> : null}
-      {issues.length > 0 ? <p className={runStyles.error}>{fill(t("publish_blocked"), { issues: issues.map((x) => x.message).join(" · ") })}</p> : null}
-      {publish.isError ? (
+      {issues.length > 0 ? <IssueList issues={issues} sections={draft.data?.sections ?? []} /> : null}
+      {publish.isError && refused.length === 0 ? (
         <p role="alert" className={runStyles.error}>
-          {publish.error instanceof ApiError ? publish.error.message : t("publish_error")}
+          {errorText(publish.error, t("publish_error"))}
         </p>
       ) : null}
       <Dialog
@@ -197,6 +219,9 @@ export function PublishedLine({ run }: { run: RunDetail }) {
       <b>{fill(t("published_line"), { n: draft.data?.version ?? 1 })}</b>{" "}
       <Link className={runStyles.link} href={`/reports?project=${run.project.id}`}>
         {t("view_reports")} →
+      </Link>{" "}
+      <Link className={runStyles.link} href={`/runs/${run.id}/audit`}>
+        {t("go_audit")}
       </Link>
     </p>
   );

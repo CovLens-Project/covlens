@@ -8,6 +8,7 @@ import type { Verdict, components } from "@covlens/contracts";
 import { Badge, Button, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
+import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
 import { hasRole } from "../../../../../lib/roles";
@@ -252,7 +253,7 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
         )}
         {save.isError ? (
           <p role="alert" className={runStyles.error}>
-            {save.error instanceof ApiError && save.error.status === 409 ? t("conflict_item") : save.error instanceof ApiError ? save.error.message : t("save_error")}
+            {errorText(save.error, save.error instanceof ApiError && save.error.status === 409 ? t("conflict_item") : t("save_error"))}
           </p>
         ) : null}
       </div>
@@ -296,7 +297,7 @@ export function ChecklistScreen({ rid }: { rid: string }) {
       {list.isPending || run.isPending ? <p role="status">{t("loading")}</p> : null}
       {list.isError || run.isError ? (
         <p role="alert" className={runStyles.error}>
-          {(list.error ?? run.error) instanceof ApiError ? (list.error ?? run.error)?.message : t("load_error")}
+          {t("load_error")}
         </p>
       ) : null}
       {run.data && list.data ? (

@@ -3,17 +3,17 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill, formatDateTime } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
+import { PublicationDoc, PublicationExtras, ReportDoc } from "./PublicationBody";
 import { ChipRow, FilterBar, type Chip } from "./FilterBar";
 import styles from "./reports.module.css";
 
 type ReportListItem = components["schemas"]["ReportListItem"];
-type ReportSection = components["schemas"]["ReportSection"];
 type Publication = components["schemas"]["Publication"];
 type AssetType = components["schemas"]["AssetType"];
 
@@ -24,27 +24,6 @@ type ReportState = "draft" | "published" | "superseded";
 const stateOf = (r: ReportListItem): ReportState => (!r.published ? "draft" : r.superseded ? "superseded" : "published");
 const keyOf = (r: ReportListItem) => (r.publication_id ? `pub:${r.publication_id}` : `draft:${r.run_id}`);
 const periodOf = (r: ReportListItem) => r.period_label ?? "";
-
-function ReportDoc({ name, period, date, sections }: { name: string; period: string; date: string | null | undefined; sections: readonly ReportSection[] }) {
-  return (
-    <div className={styles.doc}>
-      <h3>{name}</h3>
-      <p className={styles.rmeta}>{date ? fill(t("doc_meta"), { period, date }) : period}</p>
-      <ol>
-        {sections.map((s) => (
-          <li key={s.key}>
-            <h4>{s.title}</h4>
-            <ul>
-              {s.sentences.map((x, i) => (
-                <li key={i}>{x.text}</li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
@@ -75,13 +54,22 @@ function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: 
       <h2 id="rep-preview">{fill(t("pub_title"), { version: p.version })}</h2>
       <p className={styles.meta}>{fill(t("pub_meta"), { asset: name, period: p.period_label ?? "", run: p.run_no ?? "", at: formatDateTime(p.published_at) })}</p>
       <div className={styles.rpv}>
-        <ReportDoc name={name} period={p.period_label ?? ""} date={p.reference_date} sections={p.cause_report} />
+        <div>
+          <PublicationDoc pub={p} />
+          <PublicationExtras pub={p} />
+        </div>
         <div className={styles.side}>
           <button type="button" className={styles.primary} onClick={() => download(p)}>
             {t("download")}
           </button>
+          <Link className={styles.btnSmall} href={`/publications/${p.id}`}>
+            {LABELS_KO.publication.open_page}
+          </Link>
           <Link className={styles.btnSmall} href={`/history?run=${p.run_id}`}>
             {t("related_run")}
+          </Link>
+          <Link className={styles.btnSmall} href={`/runs/${p.run_id}/audit`}>
+            {LABELS_KO.publication.audit_link}
           </Link>
           {p.previous_publication_id && p.previous_version ? (
             <button type="button" className={styles.btnSmall} onClick={() => onSelect(`pub:${p.previous_publication_id}`)}>

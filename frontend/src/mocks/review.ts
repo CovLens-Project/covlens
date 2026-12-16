@@ -9,7 +9,7 @@ type PublishRequest = components["schemas"]["PublishRequest"];
 type ReportDraft = components["schemas"]["ReportDraft"];
 type RunDetail = components["schemas"]["RunDetail"];
 
-// Invented review state for the mock deployment; every title and note says it is a mock.
+// Invented review state for the mock deployment.
 const checklists = new Map<string, ChecklistItem[]>();
 const decided = new Map<string, DecisionIn[]>();
 const published = new Map<string, PublishRequest>();
@@ -18,6 +18,7 @@ export function resetReview(): void {
   checklists.clear();
   decided.clear();
   published.clear();
+  drafts.clear();
 }
 
 export function recordPublish(rid: string, body: PublishRequest): void {
@@ -28,8 +29,21 @@ export function publishOf(rid: string): PublishRequest | undefined {
   return published.get(rid);
 }
 
+type ReportSection = components["schemas"]["ReportSection"];
+type ReportDraftPut = components["schemas"]["ReportDraftPutRequest"];
+type ValidationIssue = components["schemas"]["ValidationIssue"];
+type Evidence = components["schemas"]["ReportSentence"]["evidence"];
+
+// Saved draft versions per run; a PUT adds a version (D-42), it never overwrites.
+const drafts = new Map<string, ReportDraft[]>();
+export function resetDrafts(): void {
+  drafts.clear();
+}
+
+const calc = (key: string): NonNullable<Evidence>[number] => ({ kind: "calc", evidence_id: `calc:${key}`, formula_id: "availability", result: 0.88 });
+
 // A short draft built from the run's own findings; the real one comes from the draft node (03 §2.3).
-export function reportDraftOf(run: RunDetail): ReportDraft {
+function baseDraft(run: RunDetail): ReportDraft {
   const rows = listFindings(run.id, { input_set_id: null, type: null, state: null });
   return {
     run_id: run.id,
@@ -37,11 +51,67 @@ export function reportDraftOf(run: RunDetail): ReportDraft {
     version: 1,
     edited_by: null,
     sections: [
-      { key: "summary", title: "요약", sentences: [{ text: `${run.project.name} ${run.period_label ?? ""} 점검 결과입니다.`, evidence: [] }] },
-      { key: "findings", title: "항목별 결과", sentences: rows.map((r) => ({ text: `${r.title}: ${LABELS_KO.verdict[r.verdict]}`, evidence: [] })) },
+      { key: "summary", title: "요약", sentences: [{ text: `${run.project.name} ${run.period_label ?? ""} 점검 결과입니다.`, evidence: [calc("summary")] }] },
+      ...rows.map((r): ReportSection => ({ key: r.item_key, title: r.title, sentences: [{ text: `${r.title}: ${LABELS_KO.verdict[r.verdict]}`, evidence: [calc(r.item_key)] }] })),
     ],
     validation: { passed: true, issues: [] },
   };
+}
+
+export function draftVersionsOf(rid: string): ReportDraft[] {
+  return drafts.get(rid) ?? [];
+}
+
+export function reportDraftOf(run: RunDetail): ReportDraft {
+  const saved = drafts.get(run.id);
+  return saved?.[saved.length - 1] ?? baseDraft(run);
+}
+
+const FORBIDDEN = ["위법", "계약 위반이다"];
+
+// The mock's stand-in for 03 §4.8: empty paragraph, no evidence, an unknown evidence id, a forbidden phrase, a number the run does not have.
+function validate(sections: ReportDraftPut["sections"], known: ReadonlySet<string>): ValidationIssue[] {
+  const out: ValidationIssue[] = [];
+  const add = (section_key: string, sentence_index: number | null, code: string, detail = "") => out.push({ section_key, sentence_index, code, message: `mock ${code}`, detail });
+  for (const s of sections) {
+    if (s.sentences.length === 0) {
+      add(s.key, null, "paragraph_empty");
+      continue;
+    }
+    s.sentences.forEach((x, i) => {
+      const ids = x.evidence_ids ?? [];
+      if (ids.length === 0) add(s.key, i, "missing_evidence");
+      for (const id of ids) if (!known.has(id)) add(s.key, i, "unknown_evidence", id);
+      const phrase = FORBIDDEN.find((p) => x.text.includes(p));
+      if (phrase) add(s.key, i, "forbidden_phrase", phrase);
+      const odd = x.text.match(/99\.9/);
+      if (odd) add(s.key, i, "number_mismatch", odd[0]);
+    });
+  }
+  return out;
+}
+
+export function putDraft(run: RunDetail, body: ReportDraftPut, by: string): ReportDraft {
+  const prev = reportDraftOf(run);
+  const base = baseDraft(run);
+  const evidence = new Map<string, NonNullable<Evidence>[number]>();
+  for (const sec of [...base.sections, ...prev.sections]) for (const x of sec.sentences) for (const e of x.evidence ?? []) evidence.set(e.evidence_id, e);
+  const titles = new Map(base.sections.map((s) => [s.key, s.title]));
+  const issues = validate(body.sections, new Set(evidence.keys()));
+  const next: ReportDraft = {
+    run_id: run.id,
+    input_set_id: prev.input_set_id,
+    version: prev.version + 1,
+    edited_by: by,
+    sections: body.sections.map((s) => ({
+      key: s.key,
+      title: titles.get(s.key) ?? s.key,
+      sentences: s.sentences.map((x) => ({ text: x.text, evidence: (x.evidence_ids ?? []).flatMap((id) => evidence.get(id) ?? []) })),
+    })),
+    validation: { passed: issues.length === 0, issues },
+  };
+  drafts.set(run.id, [...(drafts.get(run.id) ?? []), next]);
+  return next;
 }
 
 export function checklistOf(rid: string): ChecklistItem[] {
@@ -90,9 +160,9 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       title: "가용률 규칙",
       why: "규칙이 아직 승인되지 않았습니다.",
       options: [],
-      status: "open",
+      status: "pending",
       evidence,
-      impact: { findings: 2 },
+      impact: { slot_key: "availability", status: "proposed" },
     },
     {
       id: id(2),
@@ -101,9 +171,9 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       title: "모델 매핑",
       why: "모델 셀 Inputs!B2의 매핑이 확인되지 않았습니다.",
       options: [],
-      status: "open",
+      status: "pending",
       evidence: [],
-      impact: { findings: 1 },
+      impact: { metric: "availability", model_cell_id: "50000000-0000-4000-8000-000000000001" },
     },
     {
       id: id(3),
@@ -112,12 +182,26 @@ export function requestsOf(rid: string): ReviewRequestOut[] {
       title: "상업운전개시일 해석",
       why: "조항이 두 가지로 읽혀 해석을 골라야 합니다.",
       options: [
-        { value: "A", label: "해석 A · 시험 완료일", preview: { verdict: "suspected_breach" } },
-        { value: "B", label: "해석 B · 계통 연결일", preview: { verdict: "normal" } },
+        { value: "A", label: "해석 A · 시험 완료일", preview: { results: [{ item_key: "availability", verdict: "suspected_breach", result: 0.88 }] } },
+        { value: "B", label: "해석 B · 계통 연결일", preview: { results: [{ item_key: "availability", verdict: "normal", result: 0.9 }] } },
       ],
-      status: "open",
+      status: "pending",
       evidence: [],
-      impact: { findings: 1 },
+      impact: { slot_key: "cod", status: "proposed" },
+    },
+    {
+      id: id(4),
+      kind: "version_conflict",
+      target_id: "40000000-0000-4000-8000-0000000000c0",
+      title: "VL_조건서.pdf",
+      why: "같은 기준일에 유효한 판이 둘 이상입니다.",
+      options: [
+        { value: "40000000-0000-4000-8000-0000000000c1", label: "v1", preview: { valid_from: "2030-01-01", valid_to: "2030-06-30" } },
+        { value: "40000000-0000-4000-8000-0000000000c2", label: "v2", preview: { valid_from: "2030-04-01", valid_to: null } },
+      ],
+      status: "pending",
+      evidence: [],
+      impact: { document_id: "40000000-0000-4000-8000-0000000000c0", role: "contract" },
     },
   ];
 }
