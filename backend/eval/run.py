@@ -68,9 +68,11 @@ def referenced(
     """(item id, project, reference) for every clause reference the chosen layers will use."""
     cut = slice(None, limit)
     out: list[tuple[str, str | None, EvidenceRef]] = []
+    scope: list[tuple[str, str | None, EvidenceRef]] = []  # no clause: document@version only
     if "retrieval" in layers:
         for r in datasets.retrieval.items[cut]:
             out += [(r.id, r.project, e) for e in r.expected]
+            scope += [(r.id, r.project, e) for e in r.scope_refs()]
     if "labels" in layers:
         out += [(label.id, None, label.ref) for label in datasets.labels.items[cut]]
     if "rules" in layers:
@@ -79,7 +81,7 @@ def referenced(
     if "xref" in layers:
         for x in datasets.xref.items[cut]:
             out += [(x.id, x.project, x.source_ref), (x.id, x.project, x.written_target)]
-    return [t for t in out if t[2].clause is not None]
+    return [t for t in out if t[2].clause is not None] + scope
 
 
 def missing_sources(
