@@ -51,7 +51,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-05 | done | #36 | G-02 |
 | G-06 | done | #45 | G-05 |
 | G-07 | done | #48 | G-06 |
-| G-08 | todo | | G-07 |
+| G-08 | done | #100 | G-07 |
 | G-09 | todo | | G-08, F-06 |
 | H-01 | done | PR #20 (c6ae036) | 하루 상한 |
 | H-02 | todo | | H-01 |
