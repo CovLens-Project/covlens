@@ -455,14 +455,18 @@ def test_todos_list_follow_ups_failed_documents_and_preparation(
     op = users[Role.OPERATOR]
     seeded = _seed(db, op)
     q1 = seeded["q1"]
+    # Follow-ups are made by publishing (D-35), so each row hangs off a publication of q1.
+    pub = db.scalars(
+        select(Publication).where(Publication.run_id == q1.id).order_by(Publication.version.desc())
+    ).first()
+    assert pub is not None
+    on = {"run_id": q1.id, "publication_id": pub.id}
     db.add_all(
         [
-            FollowUp(
-                run_id=q1.id, title="late", owner="Ops", due_date=dt.date(2026, 7, 1), status="open"
-            ),
-            FollowUp(run_id=q1.id, title="undated", status="open"),
-            FollowUp(run_id=q1.id, title="soon", due_date=dt.date(2026, 9, 1), status="open"),
-            FollowUp(run_id=q1.id, title="finished", due_date=dt.date(2026, 6, 1), status="done"),
+            FollowUp(**on, title="late", owner="Ops", due_date=dt.date(2026, 7, 1), status="open"),
+            FollowUp(**on, title="undated", status="open"),
+            FollowUp(**on, title="soon", due_date=dt.date(2026, 9, 1), status="open"),
+            FollowUp(**on, title="finished", due_date=dt.date(2026, 6, 1), status="done"),
         ]
     )
     # DD: two rules of which one is approved, three mappings and none approved.
@@ -534,7 +538,18 @@ def test_dashboard_and_due_use_a_fixed_number_of_queries(
             project, _ = _ready(db, op, f"Q{made}")
             run = _run(db, project, op, "waiting_review", Q1)
             _finding(db, run, "suspected_breach", next_date=dt.date(2026, 5, 20))
-            db.add(FollowUp(run_id=run.id, title="t", due_date=dt.date(2026, 9, 1), status="open"))
+            pub = _publish(
+                db, run, _draft(db, run, 1), 1, dt.datetime(2026, 5, 1, tzinfo=dt.UTC), "auto"
+            )
+            db.add(
+                FollowUp(
+                    run_id=run.id,
+                    publication_id=pub.id,
+                    title="t",
+                    due_date=dt.date(2026, 9, 1),
+                    status="open",
+                )
+            )
             _document(db, project, "reference", status="failed")
             _mapping(db, project, "m9")
             db.commit()
