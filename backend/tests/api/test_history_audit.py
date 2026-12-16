@@ -342,3 +342,18 @@ def test_history_and_summaries_use_a_fixed_number_of_queries(
     few = measure()
     grow(6)
     assert measure() == few
+
+
+def test_a_supersedes_loop_does_not_hang_the_history(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    from covlens.api.run_view import MAX_RULE_CHAIN
+
+    op = users[Role.OPERATOR]
+    run = _run(db, _project(db), op, n=1)
+    a, b = _rule(db, run), _rule(db, run)
+    a.supersedes_id, b.supersedes_id = b.id, a.id
+    db.commit()
+
+    labels = {i["rule_version_label"] for i in _items(client, auth)["items"] if i["kind"] == "rule"}
+    assert labels == {f"v{MAX_RULE_CHAIN}"}

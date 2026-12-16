@@ -162,6 +162,9 @@ async def _next_test_dates(db: AsyncSession, runs: list[Run]) -> dict[UUID, dt.d
     return {run_id: day for run_id, day in rows.all() if day is not None}
 
 
+MAX_RULE_CHAIN = 1000
+
+
 async def rule_version_numbers(db: AsyncSession, ids: set[UUID]) -> dict[UUID, int]:
     """Version number of a rule: 1 for the first proposal, +1 per `supersedes_id` step back.
 
@@ -180,7 +183,12 @@ async def rule_version_numbers(db: AsyncSession, ids: set[UUID]) -> dict[UUID, i
     )
     older = aliased(RuleVersion)
     walk = walk.union_all(
-        select(walk.c.root, older.supersedes_id, walk.c.depth + 1).where(older.id == walk.c.parent)
+        select(walk.c.root, older.supersedes_id, walk.c.depth + 1).where(
+            older.id == walk.c.parent,
+            # Nothing stops a bad write from looping supersedes_id; cap the walk so a read
+            # never hangs on it.
+            walk.c.depth < MAX_RULE_CHAIN,
+        )
     )
     rows = await db.execute(select(walk.c.root, func.max(walk.c.depth)).group_by(walk.c.root))
     return {root: depth for root, depth in rows.all()}
