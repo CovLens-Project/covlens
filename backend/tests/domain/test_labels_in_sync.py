@@ -22,6 +22,7 @@ NON_ENUM_SECTIONS = {
     "documents",
     "upload",
     "clause_view",
+    "mock_mode",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.

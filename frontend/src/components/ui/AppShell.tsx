@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Button } from "./Button";
 import styles from "./AppShell.module.css";
 import { labelFor } from "./labels";
+import { MockBanner } from "./MockBanner";
 
 // Hrefs follow the G-03..G-08 routes in 07_WORK_BREAKDOWN. `roles` omitted means both roles see the item;
 // 05 §1: a reviewer holds every operator permission, so only the review queue is role-limited.
@@ -51,6 +52,7 @@ export function AppShell({ children, crumbs, user, onLogout }: AppShellProps) {
       <a className={styles.skip} href="#main">
         {shell("skip_to_content")}
       </a>
+      <MockBanner />
       <header className={styles.topbar}>
         <Link href="/" className={styles.brand}>
           {shell("brand")}
