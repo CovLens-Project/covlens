@@ -1,6 +1,6 @@
 # 시연 자료 시드 (`make seed-demo`)
 
-원본 파일은 저장소에 없다. 원본이 있는 맥북에서 아래 순서로 돌린다.
+원본 파일은 저장소에 없다. 원본이 있는 로컬 PC에서 아래 순서로 돌린다.
 
 1. 원본 폴더(`SOURCES_DIR`) 안에 `demo_manifest.yaml`을 만든다. 형식은 `demo_manifest.example.yaml`을 따른다. 파일마다 코드, 사업, 상대 경로, 폴더, 역할, 언어, 판 라벨, 실제/가상(`is_mock`), 재배포 가능 여부(`redistributable`)를 적는다. 운영 실적은 기간과 단위도 적는다.
 2. `.env`에 `SEED_OPERATOR_*`, `SEED_REVIEWER_*`, S3 값이 있는지 확인한다(`.env.example` 참고).

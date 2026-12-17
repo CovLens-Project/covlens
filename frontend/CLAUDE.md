@@ -1,6 +1,6 @@
 # frontend 규칙 (Next.js 화면)
 
-루트 `CLAUDE.md`의 공통 규칙에 더해 적용한다. 화면 기준: 자산 중심 와이어프레임 v3(상훈 제공 수정본)이 먼저, 그다음 `docs/planning/06, 09, 10`.
+루트 `CLAUDE.md`의 공통 규칙에 더해 적용한다. 화면 기준: 자산 중심 와이어프레임 v3(프로젝트 책임자 제공 수정본)이 먼저, 그다음 `docs/planning/06, 09, 10`.
 
 - strict 모드, `any` 금지. API 타입은 `@covlens/contracts`의 생성 타입만 쓰고 손으로 다시 정의하지 않는다.
 - 서버 상태는 TanStack Query, 전역 클라이언트 상태는 쓰지 않는다(URL과 서버 상태가 원본).

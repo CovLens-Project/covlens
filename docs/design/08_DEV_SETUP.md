@@ -1,6 +1,6 @@
 # 08. 개발 환경과 저장소 골격
 
-작성 2026-12-16 · 5단계 산출물(Sonnet 5.5 · Medium). 저장소 골격은 `covlens/` 루트(로컬 `Documents/noohss/project/covlens`, GitHub `CovLens-Project/covlens`)에 있다. 기능은 구현하지 않았다. 골격이 있는 것과 없는 것을 4절에 적었다.
+작성 2026-12-16 · 5단계 산출물(Sonnet 5.5 · Medium). 저장소 골격은 `covlens/` 루트(로컬 clone, GitHub `CovLens-Project/covlens`)에 있다. 기능은 구현하지 않았다. 골격이 있는 것과 없는 것을 4절에 적었다.
 
 ## 1. 저장소 구조
 

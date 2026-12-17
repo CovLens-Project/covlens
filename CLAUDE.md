@@ -77,7 +77,7 @@ make up          # 로컬 postgres + minio + api + worker
 
 - `main`은 항상 배포 가능한 상태다.
 - **구현 작업**(코드·테스트·설정)은 작업 브랜치에서 하고 PR로만 합친다.
-- **문서만 바꾸는 커밋**(`docs/`, `*.md`)은 브랜치 없이 main에 바로 푸시한다(상훈 결정 2026-12-16).
+- **문서만 바꾸는 커밋**(`docs/`, `*.md`)은 브랜치 없이 main에 바로 푸시한다(프로젝트 책임자 결정 2026-12-16).
 - 무료 비공개 저장소라 GitHub 브랜치 보호를 걸 수 없다. 이 규칙은 에이전트가 지킨다.
 - 브랜치 이름: `{type}/{작업ID}-{짧은-설명}` 예) `feat/D-04-resolve-rules`, `fix/B-02-clause-pattern`, `docs/design-decisions`, `chore/ci-cache`.
 - 구현 작업 하나 = 브랜치 하나 = PR 하나. 작업 ID는 `docs/design/07_WORK_BREAKDOWN.md`의 것이다.

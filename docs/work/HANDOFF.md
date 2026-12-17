@@ -4,7 +4,7 @@
 
 ## 지금 어디까지
 
-부가 API(F-06)와 부가 화면(G-09)을 끝냈다. 조회 4개 #108(D-46), 규칙·실행 #109(D-48), 문서 관리 #110(D-47), 화면 #111·#113. 시연 자료 시드 I-01도 #112로 병합했다(D-49). 실제 전체 실행(I-02) 점검표는 `docs/demo/CHECKLIST.md`. 남은 것은 맥북에서 시드·실제 실행(I-02), 대본 정리(I-03), 배포(H-02·H-03).
+부가 API(F-06)와 부가 화면(G-09)을 끝냈다. 조회 4개 #108(D-46), 규칙·실행 #109(D-48), 문서 관리 #110(D-47), 화면 #111·#113. 시연 자료 시드 I-01도 #112로 병합했다(D-49). 실제 전체 실행(I-02) 점검표는 `docs/demo/CHECKLIST.md`. 남은 것은 로컬 PC에서 시드·실제 실행(I-02), 대본 정리(I-03), 배포(H-02·H-03).
 
 ## 진행 중인 작업
 
@@ -16,16 +16,16 @@
 
 ## 사람에게서 기다리는 것
 
-- **I-02 진행 결정(카드).** 맥북에서 시드와 CASE-1~3 실제 실행. 예상 비용 약 3~6달러(실행당 `LLM_BUDGET_USD_PER_RUN=2`). 상훈이 `.env`의 `ANTHROPIC_API_KEY`를 직접 넣어야 한다.
-- 7회차 평가는 상훈이 말할 때만(맥북, 약 45분, `caffeinate`).
+- **I-02 진행 결정(카드).** 로컬 PC에서 시드와 CASE-1~3 실제 실행. 예상 비용 약 3~6달러(실행당 `LLM_BUDGET_USD_PER_RUN=2`). 프로젝트 책임자가 `.env`의 `ANTHROPIC_API_KEY`를 직접 넣어야 한다.
+- 7회차 평가는 프로젝트 책임자가 말할 때만(로컬 PC, 약 45분, `caffeinate`).
 - 용어집·번역어 도메인 검토(I-28, I-46), XREF-04·05·E-06 정답 원문 확인(`verified: false`).
 - AWS 준비 스크립트 실행과 API 도메인 선택(sslip.io 추천, 미정). H-02 전.
 
 ## 다음에 할 일 (순서대로)
 
-1. **I-02(승인 시).** 맥북 RC에 `docs/demo/CHECKLIST.md` 0~4 순서를 지시. 매니페스트는 맥북 `SOURCES_DIR/demo_manifest.yaml`(저장소 밖). AT-13은 D-49(원본 PDF + 사람이 옮긴 발췌 docx 별도 문서). 결과는 `docs/reviews/`, 이슈는 ISSUE_LOG.
+1. **I-02(승인 시).** 로컬 PC의 RC에 `docs/demo/CHECKLIST.md` 0~4 순서를 지시. 매니페스트는 로컬 PC `SOURCES_DIR/demo_manifest.yaml`(저장소 밖). AT-13은 D-49(원본 PDF + 사람이 옮긴 발췌 docx 별도 문서). 결과는 `docs/reviews/`, 이슈는 ISSUE_LOG.
 2. **I-03 대본 정리**(I-02 뒤).
-3. **H-02·H-03**(상훈 AWS 실행 뒤, needs-human).
+3. **H-02·H-03**(프로젝트 책임자 AWS 실행 뒤, needs-human).
 4. **F-06·G-09 후속**
    - 매핑 상세에 조항 근거·계약 값 칸(계약 `MappingDetail` 확장), 규칙 근거 `page_image_url`·`bbox` 채우기
    - 실적 서버 집계 질의(`bucket=month`, D-48 남은 것)
@@ -45,7 +45,7 @@
 - D-47 문서 판 관리(번역 재요청 작업 `clause.translate`, 삭제 기준)
 - D-48 실패한 실행 다시 시도, 실적 조회 확장
 - D-49 시연 시드 매니페스트, AT-13 발췌 등록
-- I-27 해결(Elexon은 맥북 RC로 실제 시험)
+- I-27 해결(Elexon은 로컬 PC의 RC로 실제 시험)
 
 ## 환경 메모
 
@@ -53,7 +53,7 @@
 - **moto S3.** PATH에 없을 수 있다. `uvx --from 'moto[server]' moto_server -p 9000` 또는 uv 캐시의 `moto_server`를 쓴다. 안 떠 있으면 storage·documents·reports 테스트가 setup 오류를 낸다.
 - **worktree.** `/home/claude/wt/<ID>`. 만든 뒤 `uv sync --extra dev`와 `pnpm install --frozen-lockfile`을 한다(`make contracts`에 필요). 지시서는 `/home/claude/briefs/`에 있다.
 - **git.** `git fetch origin main` 뒤 `git update-ref refs/remotes/origin/main FETCH_HEAD`를 한다(추적 참조가 낡기 때문). push는 `git -c push.negotiate=true push`로 한다. 하위 에이전트 커밋 꼬리말이 Sonnet으로 나오면 푸시 전 Opus 5.5로 고친다.
-- **PC(RC).** 폴더는 `/Users/noohss/Documents/noohss/project`. 평가 DB는 PC Docker postgres에 있다(6회차 `covlens_eval_v6`·`_ext_v6`). RC는 원문 본문을 옮기지 않고, 저장소에 커밋·푸시하지 않는다.
+- **PC(RC).** 폴더는 로컬 작업 폴더의 `project/`. 평가 DB는 PC Docker postgres에 있다(6회차 `covlens_eval_v6`·`_ext_v6`). RC는 원문 본문을 옮기지 않고, 저장소에 커밋·푸시하지 않는다.
 
 ## 주의
 

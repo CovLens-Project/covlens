@@ -10,7 +10,7 @@
 | 에이전트 노드별 상세 처리 | `CovLens_노드별_흐름_설명_상세판.html` | 정리본은 `docs/planning/04_AGENT_WORKFLOW.md` |
 | 판정 정책, 화면, 사용자 흐름 | `docs/planning/02, 05~10` | 04와 다르면 04를 따른다. |
 | 데이터 사실, 입력값, 기대 숫자 | 현재 데이터셋 `dataset/` | 예선 기획서의 시험세트·채점·전처리 수치는 쓰지 않는다. |
-| 배포·화면 기술, 외부 API | 상훈 결정(2026-12-16) | Next.js, Vercel·EC2·RDS·S3, Elexon Insights만 |
+| 배포·화면 기술, 외부 API | 프로젝트 책임자 결정(2026-12-16) | Next.js, Vercel·EC2·RDS·S3, Elexon Insights만 |
 
 ## 2. 시스템 범위
 
