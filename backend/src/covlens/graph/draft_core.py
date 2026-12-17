@@ -80,6 +80,12 @@ class DraftBasis:
             merged += it.allowed
         return merged
 
+    def labels_for(self, item_key: str | None) -> list[str]:
+        """Evidence labels shown as they are (titles, clause numbers, cells), not codes."""
+        item = self.items.get(item_key) if item_key is not None else None
+        items = [item] if item is not None else list(self.items.values())
+        return [r.label for it in items for r in it.refs if r.label]
+
     def fingerprint(self) -> str:
         body = [
             {
@@ -342,8 +348,12 @@ def issues_of(sections: DraftSections, basis: DraftBasis) -> list[DraftIssueOut]
         )
         for issue in validate_draft(body, known, basis.allowed_for(paragraph.item_key), phrases):
             out.append(make_issue(issue.kind, p, issue.sentence, issue.detail))
+        labels = basis.labels_for(paragraph.item_key)
         for s, sentence in enumerate(paragraph.sentences):
-            out += [make_issue("code_token", p, s, t) for t in find_code_tokens(sentence.sentence)]
+            out += [
+                make_issue("code_token", p, s, t)
+                for t in find_code_tokens(sentence.sentence, labels)
+            ]
     return out
 
 

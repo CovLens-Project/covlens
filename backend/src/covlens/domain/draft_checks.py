@@ -8,9 +8,16 @@ the screen puts Korean on the codes. Nothing here changes a number: a problem is
 """
 
 import re
+from collections.abc import Iterable
+from functools import cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from covlens.domain.config import load_clause_types, load_project
+from covlens.domain.names_ko import FACT_NAMES
+from covlens.domain.reason_codes import ReasonCode
 
 DraftIssueCode = Literal[
     "missing_evidence",
@@ -90,12 +97,16 @@ def to_validation(issues: list[DraftIssueOut]) -> DraftValidation:
 
 
 # Codes and keys the model must put in Korean (I-49 (3)). Lookarounds are ASCII-only so a Korean
-# particle after a token ("delay_days는") does not hide it. Document ids ("OUT-2025-03"), clause
-# numbers ("10.1(k)") and units ("MWh") have no underscore and no listed prefix, so they pass.
+# particle after a token ("delay_days는") does not hide it. Only identifiers CovLens itself defines
+# are blocked: a document title is whatever the user uploaded ("MOCK_PPA_Contract_ES.pdf",
+# "Power_Purchase"), so a snake-case shape alone proves nothing. Document ids ("OUT-2025-03"),
+# clause numbers ("10.1(k)") and units ("MWh") are not in the known sets, so they pass.
 _ASCII_EDGE = r"(?<![A-Za-z0-9_.-])", r"(?![A-Za-z0-9_])"
+_SNAKE = re.compile(rf"{_ASCII_EDGE[0]}[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+{_ASCII_EDGE[1]}")
+_FILE_EXTENSIONS = frozenset(
+    {"pdf", "xlsx", "xls", "docx", "doc", "csv", "txt", "json", "png", "jpg", "pptx"}
+)
 _CODE_TOKENS = (
-    # Reason codes, slot and metric keys, calc result keys: any snake_case identifier.
-    re.compile(rf"{_ASCII_EDGE[0]}[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+{_ASCII_EDGE[1]}"),
     # Formula ids and result paths such as "vl.margin_to_min" or "rule.threshold.value".
     re.compile(
         rf"{_ASCII_EDGE[0]}(?:vl|at|rule|consistency|compliance|deviation)"
@@ -109,12 +120,53 @@ _CODE_TOKENS = (
 )
 
 
-def find_code_tokens(sentence: str) -> list[str]:
-    """Codes and English keys a reader should have seen as Korean names, in order, no repeats."""
+@cache
+def _known_keys() -> frozenset[str]:
+    """Reason codes, slot/metric/formula/cause/clause-type keys and calc result keys."""
+    keys: set[str] = {str(code) for code in ReasonCode}
+    keys.update(load_clause_types().keys)
+    for path in (Path(__file__).parent / "projects").glob("*.yaml"):
+        project = load_project(path.stem)
+        keys.add(project.check_item)
+        for slot in project.slots:
+            keys.update({slot.slot_key, slot.clause_type})
+            keys.update(k for k in (slot.expected_metric, slot.expected_formula) if k)
+        keys.update(m.key for m in project.metrics)
+        keys.update(project.formulas)
+        keys.update(project.model_assumption_metrics)
+        keys.update(c.key for c in project.cause_dictionary)
+        keys.update(f.decompose_by for f in project.factor_tree)
+        keys.update(s.key for subs in project.subitems.values() for s in subs)
+    for label in FACT_NAMES:
+        keys.update(label.split("."))
+    keys.update({"model_assumption", "outage_event", "next_test_date"})
+    return frozenset(k for k in keys if "_" in k)
+
+
+def find_code_tokens(sentence: str, allowed_labels: Iterable[str] = ()) -> list[str]:
+    """Codes and English keys a reader should have seen as Korean names, in order, no repeats.
+
+    `allowed_labels` are the evidence labels of the paragraph (document titles, clause numbers,
+    cell names): they are shown to the reader as they are, so a token inside one is not a code.
+    """
+    labels = [label for label in allowed_labels if label]
+    known = _known_keys()
     found: list[str] = []
+
+    def add(token: str) -> None:
+        if token not in found and not any(token in label for label in labels):
+            found.append(token)
+
+    ordered: list[tuple[int, str]] = []  # (position, token); snake keys first, as before
+    for match in _SNAKE.finditer(sentence):
+        if match.group(0) in known:
+            ordered.append((match.start(), match.group(0)))
     for pattern in _CODE_TOKENS:
         for match in pattern.finditer(sentence):
             token = match.group(0).strip("()\"'`")
-            if token not in found:
-                found.append(token)
+            if "." in token and token.rsplit(".", 1)[1] in _FILE_EXTENSIONS:
+                continue
+            ordered.append((match.start(), token))
+    for _, token in ordered:
+        add(token)
     return found

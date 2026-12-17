@@ -94,7 +94,7 @@ FACT_NAMES: dict[str, tuple[str, str]] = {
     ),
     "vl.deviation_factors.factors_sum_mwh": (
         "요인으로 설명된 괴리 합계",
-        "모델이 이미 가정한 정전분과 반영된 정전을 더한 값",
+        "모델이 이미 가정한 정전분에서 반영된 정전을 뺀 값. 부호가 있고 음수일 수 있다",
     ),
     "vl.deviation_factors.residual_mwh": (
         "설명되지 않은 괴리",

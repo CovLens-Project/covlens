@@ -984,3 +984,23 @@ async def test_one_section_per_finding_even_when_the_model_writes_several_paragr
     assert keys == ["a"]
     assert len(row.sections["paragraphs"][0]["sentences"]) == 2
     assert row.validation == {"passed": True, "issues": []}
+
+
+def test_a_document_title_in_the_evidence_labels_is_not_a_code_token() -> None:
+    title = "MOCK_PPA_Contract_ES.pdf"
+    basis = basis_with()
+    basis.items["a"].refs.append(
+        EvidenceRef(evidence_id="doc:1", kind=EvidenceKind.DOCUMENT, label=title)
+    )
+    text = f"근거는 {title} 문서이고 지연은 delay_days이다."
+    sections = DraftSections(
+        basis_hash="h",
+        paragraphs=[
+            {  # type: ignore[list-item]
+                "item_key": "a",
+                "sentences": [{"sentence": text, "evidence_ids": [CLAUSE]}],
+            }
+        ],
+    )
+    details = [i.detail for i in issues_of(sections, basis) if i.code == "code_token"]
+    assert details == ["delay_days"]

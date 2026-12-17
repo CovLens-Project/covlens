@@ -62,3 +62,45 @@ def test_normal_tokens_are_not_blocked(sentence: str) -> None:
 
 def test_code_token_has_a_message_and_a_korean_label() -> None:
     assert make_issue("code_token", 0, 1, "caution").message
+
+
+# --- D-08 fix: evidence labels and file names are not codes --------------------------------------
+
+_TITLES = [
+    "MOCK_PPA_Contract_ES.pdf",
+    "Contract_Name_v2",
+    "Capacity_Test_2025.xlsx",
+    "ES_PPA_2024",
+    "Power_Purchase",
+    "MWh_per_day",
+]
+
+
+@pytest.mark.parametrize("title", _TITLES)
+def test_a_document_title_that_is_an_evidence_label_is_not_blocked(title: str) -> None:
+    sentence = f"근거는 {title}의 조항이다."
+    assert find_code_tokens(sentence, [title]) == []
+
+
+@pytest.mark.parametrize("title", _TITLES)
+def test_names_that_are_not_known_keys_pass_even_without_a_label(title: str) -> None:
+    assert find_code_tokens(f"근거는 {title}의 조항이다.") == []
+
+
+def test_a_label_does_not_let_a_known_key_through_elsewhere() -> None:
+    assert find_code_tokens("지연은 delay_days이다.", ["MOCK_PPA_Contract_ES.pdf"]) == [
+        "delay_days"
+    ]
+
+
+def test_known_keys_are_blocked() -> None:
+    sentence = "delay_days와 availability_minimum과 completion_obligation을 본다."
+    assert find_code_tokens(sentence) == [
+        "delay_days",
+        "availability_minimum",
+        "completion_obligation",
+    ]
+
+
+def test_dotted_file_names_are_not_formula_paths() -> None:
+    assert find_code_tokens("자료 at.pdf와 vl.xlsx를 봤다.") == []
