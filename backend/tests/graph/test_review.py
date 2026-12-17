@@ -100,7 +100,8 @@ K = ReviewRequestKind
     ("decisions", "route"),
     [
         ([(A, K.RULE), (A, K.MAPPING)], ResumeRoute.APPROVE),
-        ([(A, K.RULE), (J, K.RULE)], ResumeRoute.APPROVE),  # a rejected rule still approves
+        ([(A, K.RULE), (J, K.RULE)], ResumeRoute.REVISE_RULES),  # items using it recalculate
+        ([(J, K.INTERPRETATION)], ResumeRoute.REVISE_RULES),
         ([(A, K.RULE), (R, K.RULE)], ResumeRoute.REVISE_RULES),
         ([(A, K.INTERPRETATION)], ResumeRoute.REVISE_RULES),
         ([(J, K.MAPPING)], ResumeRoute.REVISE_RULES),  # items using its value are recalculated
@@ -622,7 +623,10 @@ async def test_rejected_rule_makes_its_item_undeterminable_and_leaves_the_rest(
         ]
         route = route_for([(J, K.RULE), (A, K.RULE)])
         await runner.resume_run(case.run_id, payload_for(case, route.value, ids))
-        assert await runner.paused_node(case.run_id) == "publish_gate"  # a rejection still approves
+        # D-07: a rejection recalculates, so the gate looks at the rows again and stops again
+        # for the undeterminable one; nothing is left to decide on a rule.
+        assert await runner.paused_node(case.run_id) == "human_review"
+        assert [r.status for r in await requests_of(sessions, case)] == ["rejected", "approved"]
 
     rows = await findings_by_key(sessions, case)
     assert rows["a"].verdict == "undeterminable" and rows["a"].overridden_by_review is True

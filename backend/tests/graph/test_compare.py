@@ -628,3 +628,54 @@ async def test_follow_up_on_a_dropped_finding_blocks_the_recalculation(
         await run_node(vl.state(prep={"actuals": failed()}), sessions)
     assert SUB_ITEM in await findings(sessions, vl)
     assert await _count(sessions, ChecklistItem, ChecklistItem.finding_id, [sub.id]) == 1
+
+
+# --- rejected rules (07 D-07, I-48 follow-up) -------------------------------------------------
+
+
+def set_rule_status(world: World, rule_id: uuid.UUID, status: str) -> None:
+    with Session(world.engine) as s, s.begin():
+        row = s.get(RuleVersion, rule_id)
+        assert row is not None
+        row.status = status
+
+
+async def test_rejecting_a_companion_rule_changes_the_reason_on_recalculation(
+    at: World, sessions: Sessions
+) -> None:
+    at.at_inputs()
+    at.rule("cod_obligation", "contract_cod", "at.cod_delay_days", "2019-06-30",
+            comparator="by_date")  # fmt: skip
+    termination = at.rule(
+        "cod_termination_right", "termination_right_date", "at.termination_right_date",
+        "12", "months", status="needs_human",
+    )  # fmt: skip
+    at.rule("cod_change_limit", "cod_change_limit", "at.cod_change_limit", "3", "years")
+    await run_node(at.state(), sessions)
+    (cod,) = (await findings(sessions, at)).values()
+    assert cod.reason_codes == ["INTERPRETATION_UNRESOLVED"]  # the companion holds the item
+
+    set_rule_status(at, termination, "rejected")  # what `_reject` writes
+    await run_node(at.state(), sessions)
+    (cod,) = (await findings(sessions, at)).values()
+    assert (cod.verdict, cod.reason_codes) == (Verdict.UNDETERMINABLE, ["RULE_REJECTED"])
+    assert cod.overridden_by_review is True
+    assert Flag.HUMAN_CHECK.value not in cod.flags
+    assert await calcs_of(sessions, cod) == {}
+
+
+async def test_a_rejected_rule_of_another_item_leaves_this_item_alone(
+    at: World, sessions: Sessions
+) -> None:
+    at.at_inputs()
+    at.at_rules()
+    stray = at.rule("indemnity", "indemnity_cap", "", None, status="needs_human")
+    await run_node(at.state(), sessions)
+    set_rule_status(at, stray, "rejected")
+    await run_node(at.state(), sessions)
+    found = await findings(sessions, at)
+    cod = next(f for k, f in found.items() if "cod_delay_days" in k)
+    other = next(f for k, f in found.items() if "indemnity" in k)
+    assert (cod.verdict, cod.reason_codes) == (Verdict.SUSPECTED_BREACH, ["COMPLIANCE_NOT_MET"])
+    assert cod.overridden_by_review is False
+    assert other.reason_codes == ["RULE_REJECTED"]

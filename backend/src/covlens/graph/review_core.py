@@ -58,9 +58,9 @@ def route_for(decisions: Iterable[tuple[DecisionAction, ReviewRequestKind | None
     """Priority `reject_run` > `supplement` > `revise_rules` > `approve` (03 §2.3).
 
     Approving a reading changes the rule, so it recalculates (`revise_rules`); choosing a
-    version re-fixes the inputs (`supplement`). Rejecting a rule is still `approve`, but
-    rejecting a mapping recalculates: the items that used its value become undeterminable
-    (D-43 (1)).
+    version re-fixes the inputs (`supplement`). Rejecting a rule, a reading or a mapping
+    recalculates too: the items that used it become undeterminable (D-43 (1), 07 D-07). Without
+    the recalculation the verdict keeps the reason from before the rejection (I-48 follow-up).
     """
     routes: set[ResumeRoute] = set()
     for action, kind in decisions:
@@ -73,7 +73,15 @@ def route_for(decisions: Iterable[tuple[DecisionAction, ReviewRequestKind | None
         elif (
             action == DecisionAction.REVISE
             or (action == DecisionAction.APPROVE and kind == ReviewRequestKind.INTERPRETATION)
-            or (action == DecisionAction.REJECT and kind == ReviewRequestKind.MAPPING)
+            or (
+                action == DecisionAction.REJECT
+                and kind
+                in (
+                    ReviewRequestKind.RULE,
+                    ReviewRequestKind.INTERPRETATION,
+                    ReviewRequestKind.MAPPING,
+                )
+            )
         ):
             routes.add(ResumeRoute.REVISE_RULES)
     for route in (ResumeRoute.REJECT_RUN, ResumeRoute.SUPPLEMENT, ResumeRoute.REVISE_RULES):
