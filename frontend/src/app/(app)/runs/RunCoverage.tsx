@@ -2,10 +2,10 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Table, type Column } from "../../../components/ui";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
-import { fill } from "../../../lib/format";
+import { fill, nameOr } from "../../../lib/format";
 import styles from "./runs.module.css";
 
 type CoverageType = components["schemas"]["CoverageType"];
@@ -18,6 +18,12 @@ function ruleCell(c: CoverageType): string {
   if (c.missing) return p("rule_missing");
   if (c.confirmed_absent) return p("rule_absent_confirmed");
   return p("rule_not_needed");
+}
+
+function slotText(s: NonNullable<CoverageType["slots"]>[number]): string {
+  const status = nameOr(LABELS_KO.slot_status, s.status);
+  const why = s.reason ? ` (${nameOr(LABELS_KO.slot_reason, s.reason)})` : "";
+  return `${s.slot_key} ${status}${why}`;
 }
 
 // Coverage of the run's pinned inputs: which clause types have a rule and which are missing. No report yet (404) hides the block.
@@ -37,10 +43,10 @@ export function CoveragePanel({ rid }: { rid: string }) {
   if (!q.data) return null;
   const types = q.data.types;
   const columns: readonly Column<CoverageType>[] = [
-    { key: "type", header: p("col_clause_type"), render: (c) => c.clause_type },
+    { key: "type", header: p("col_clause_type"), render: (c) => nameOr(LABELS_KO.clause_type, c.clause_type) },
     { key: "n", header: p("col_labelled"), render: (c) => c.labelled_clauses, align: "right" },
     { key: "rule", header: p("col_rule"), render: ruleCell },
-    { key: "slots", header: p("slots_label"), render: (c) => (c.slots ?? []).map((s) => `${s.slot_key} ${s.status}`).join(", ") || "-" },
+    { key: "slots", header: p("slots_label"), render: (c) => (c.slots ?? []).map(slotText).join(", ") || "-" },
   ];
   return (
     <section className={styles.panel} aria-label={p("coverage_title")}>
@@ -56,22 +62,31 @@ function statsOf(s: MarketSnapshotOut): { name: string; line: string }[] {
   if (typeof series !== "object" || series === null) return [];
   return Object.entries(series as Record<string, Record<string, unknown> | null>).map(([name, v]) => ({
     name,
-    line: fill(p("market_stats"), { name, mean: String(v?.mean ?? "-"), min: String(v?.min ?? "-"), max: String(v?.max ?? "-"), count: String(v?.count ?? 0) }),
+    line: fill(p("market_stats"), { name: nameOr(LABELS_KO.market_series, name), mean: String(v?.mean ?? "-"), min: String(v?.min ?? "-"), max: String(v?.max ?? "-"), count: String(v?.count ?? 0) }),
   }));
 }
 
 // Market indicators per provider, with the provider's required attribution text exactly as the API gives it (D-45).
-export function MarketPanel({ rid }: { rid: string }) {
+// `unavailable` is the run's own `market_unavailable` warning: without it an empty list shows nothing (an asset with no market indicators).
+export function MarketPanel({ rid, unavailable = false }: { rid: string; unavailable?: boolean }) {
   const q = useQuery({ queryKey: ["market", rid], queryFn: () => api.get("/v1/runs/{rid}/market-snapshots", { params: { rid } }) });
   const items = q.data?.items ?? [];
-  if (items.length === 0) return null;
+  if (items.length === 0) {
+    if (!unavailable || !q.isSuccess) return null;
+    return (
+      <section className={styles.panel} aria-label={p("market_title")}>
+        <h2>{p("market_title")}</h2>
+        <p className={styles.muted}>{p("market_unavailable")}</p>
+      </section>
+    );
+  }
   const providers = [...new Set(items.map((i) => i.provider))];
   return (
     <section className={styles.panel} aria-label={p("market_title")}>
       <h2>{p("market_title")}</h2>
       {providers.map((provider) => (
         <div key={provider} data-provider={provider}>
-          <h3>{provider}</h3>
+          <h3>{nameOr(LABELS_KO.market_provider, provider)}</h3>
           {items
             .filter((i) => i.provider === provider)
             .map((i) => {
@@ -79,7 +94,7 @@ export function MarketPanel({ rid }: { rid: string }) {
               return (
                 <div key={i.id}>
                   <p>
-                    <strong>{i.indicator}</strong> · {fill(p("market_period"), { start: i.period_start.slice(0, 10), end: i.period_end.slice(0, 10) })}
+                    <strong>{nameOr(LABELS_KO.market_indicator, i.indicator)}</strong> · {fill(p("market_period"), { start: i.period_start.slice(0, 10), end: i.period_end.slice(0, 10) })}
                     {days ? ` · ${days}` : ""}
                   </p>
                   <ul>
@@ -87,6 +102,7 @@ export function MarketPanel({ rid }: { rid: string }) {
                       <li key={x.name}>{x.line}</li>
                     ))}
                   </ul>
+                  <p className={styles.muted}>{fill(p("market_source"), { provider: nameOr(LABELS_KO.market_provider, i.provider), indicator: nameOr(LABELS_KO.market_indicator, i.indicator) })}</p>
                   <p className={styles.muted}>{i.attribution}</p>
                 </div>
               );

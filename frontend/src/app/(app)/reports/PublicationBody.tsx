@@ -2,6 +2,7 @@ import { LABELS_KO, type Verdict, type components } from "@covlens/contracts";
 import { Badge } from "../../../components/ui";
 import { fill } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
+import { watchlistReason } from "../../../lib/watchlist";
 import styles from "./reports.module.css";
 
 type ReportSection = components["schemas"]["ReportSection"];
@@ -103,7 +104,7 @@ export function PublicationExtras({ pub }: { pub: Publication }) {
             <ul>
               {pub.watchlist.map((w) => (
                 <li key={w.finding_id}>
-                  {w.reason}
+                  {watchlistReason(w.reason)}
                   {w.recheck_date ? <span className={styles.muted}> · {fill(p("watch_recheck"), { date: w.recheck_date })}</span> : null}
                 </li>
               ))}

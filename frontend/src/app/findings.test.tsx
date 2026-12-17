@@ -163,7 +163,8 @@ describe("findings table detail loading", () => {
     const items = [{ ...base, title: "xref:7.1(d)", item_key: "xref:7.1(d)" }];
     server.use(http.get(`${MOCK_API_BASE}/v1/runs/${RID_R2}/findings`, () => HttpResponse.json({ items, total: 1 })));
     render(wrap(<FindingsScreen rid={RID_R2} />));
-    expect(await screen.findByText("교차참조 확인 7.1(d)")).toBeTruthy();
+    const row = await rowFor("교차참조 확인 7.1(d)");
+    expect(row.textContent).not.toContain("xref:");
   });
 
   it("loads details only for the first rows and points the rest to the detail screen", async () => {
@@ -185,6 +186,17 @@ describe("findings table detail loading", () => {
     expect(asked.size).toBe(DETAIL_ROW_LIMIT);
     expect(within(last).getAllByText(L.findings.detail_over_limit).length).toBeGreaterThan(0);
     expect(within(first).queryByText(L.findings.detail_over_limit)).toBeNull();
+  });
+});
+
+describe("market indicators on the findings page", () => {
+  it("shows the market summary with its source under the table", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const panel = await screen.findByRole("region", { name: L.run_progress.market_title });
+    expect(panel.textContent).toContain("Elexon Insights");
+    expect(panel.textContent).toContain(L.market_indicator.MID);
+    expect(panel.textContent).toContain("2030-04-01 ~ 2030-07-01");
+    expect(panel.textContent).toMatch(/평균 61\.40 · 최소 38\.10 · 최대 92\.75 · 4320건/);
   });
 });
 
@@ -220,6 +232,22 @@ describe("finding detail", () => {
     expect(records[0]).toBe("at.cod_delay_days");
     expect(records).toEqual(["at.cod_delay_days", "at.termination_right_date", "at.cod_change_limit"]);
     expect(within(calc).getByText(L.findings.calc_other)).toBeTruthy();
+    // Formula and value names are Korean; no dotted id or snake_case name reaches the screen.
+    expect(calc.querySelector('[data-calc="at.cod_delay_days"]')?.textContent).toContain(L.formula_name["at.cod_delay_days"]);
+    expect(within(calc).getByText(`${L.calc_value.delay_days}:`, { exact: false })).toBeTruthy();
+    expect(within(calc).getByText(L.formula_name["at.termination_right_date"])).toBeTruthy();
+    expect(calc.textContent).not.toMatch(/at\.cod_|termination_request_from|delay_days|latest_changed_cod/);
+  });
+
+  it("does not show the item key under the title and names the calc inputs and outputs", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "availability")} />));
+    const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
+    expect(head.querySelector("h1")?.textContent).toBe("가용률");
+    const calc = await screen.findByRole("region", { name: L.findings.calc_title });
+    expect(within(calc).getByText(L.formula_name["vl.margin_to_min"])).toBeTruthy();
+    expect(calc.textContent).toContain(L.calc_value.margin_mwh);
+    expect(calc.textContent).toContain(L.calc_value.full_outage_hours);
+    expect(calc.textContent).not.toMatch(/margin_mwh|full_outage_hours|vl\.margin_to_min/);
   });
 
   it("groups thousands and shows the full-outage hours beside the margin", async () => {

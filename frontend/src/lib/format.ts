@@ -31,3 +31,9 @@ export function formatCapacity(q: { value: number; unit: string }): string {
 export function formatNumber(value: number): string {
   return value.toLocaleString("ko-KR", { maximumFractionDigits: 6 });
 }
+
+// Name of a code from a label group, or the code itself when the dictionary has none. Used where the
+// server may send a code the dictionary does not know yet (a new formula, an old stored value).
+export function nameOr(table: Record<string, string>, code: string): string {
+  return table[code] ?? code;
+}

@@ -204,6 +204,10 @@ describe("publication (screen 47)", () => {
     expect(screen.getByText("약정 점검 결과")).toBeTruthy();
     expect(screen.getByText(L.publication.watchlist)).toBeTruthy();
     expect(screen.getByText(/가용률이 기준에 근접합니다/)).toBeTruthy();
+    // Stored code strings show as labels (I-49).
+    expect(screen.getByText(`${L.verdict.caution}: ${L.reason_code.MARGIN_BELOW_THRESHOLD} · ${L.reason_code.INTERPRETATION_UNRESOLVED}`)).toBeTruthy();
+    expect(screen.getByText(`${L.verdict.undeterminable}: ${L.reason_code.NO_EVIDENCE}`)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/MARGIN_BELOW_THRESHOLD|INTERPRETATION_UNRESOLVED/);
     expect(screen.getByText("정전 기록의 제외 사유를 확인할 수 있는 자료가 있습니까?")).toBeTruthy();
     expect(screen.getByText("근거 확인함")).toBeTruthy();
     expect(screen.getByRole("link", { name: L.publication.prev_version.replace("{version}", "1") }).getAttribute("href")).toBe(`/publications/${PUB_AT1}`);

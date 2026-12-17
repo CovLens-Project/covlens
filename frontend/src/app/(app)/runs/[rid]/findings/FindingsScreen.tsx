@@ -184,7 +184,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
             {checkOf.get(r.id) === "unchecked" ? <span className={styles.dot} role="img" aria-label={t("todo_dot")} /> : null}
             {rowTitle(r.item_key, r.title)}
           </strong>
-          <span className={styles.sub}>{(r.rule_titles ?? []).join(" · ") || r.item_key}</span>
+          <span className={styles.sub}>{(r.rule_titles ?? []).join(" · ")}</span>
           {r.flags.length > 0 ? (
             <span className={styles.flags}>
               <FlagBadges flags={flagsOf(r)} />
@@ -319,7 +319,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
       {run.data ? (
         <>
           <CoveragePanel rid={rid} />
-          <MarketPanel rid={rid} />
+          <MarketPanel rid={rid} unavailable={run.data.warnings.some((w) => w.code === "market_unavailable")} />
         </>
       ) : null}
       {run.data ? (

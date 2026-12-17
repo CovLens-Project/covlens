@@ -45,6 +45,14 @@ NON_ENUM_SECTIONS = {
     "report_edit",
     "publication",
     "audit",
+    "clause_type",  # checked against clause_types.yaml below
+    "slot_status",
+    "slot_reason",
+    "formula_name",
+    "calc_value",
+    "market_indicator",
+    "market_series",
+    "market_provider",
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.
@@ -111,3 +119,79 @@ def test_draft_issue_labels_cover_every_problem_code() -> None:
     from covlens.domain.draft_checks import DraftIssueCode
 
     assert set(LABELS["draft_issue"]) == set(get_args(DraftIssueCode))
+
+
+def test_clause_type_labels_equal_the_yaml_names() -> None:
+    import yaml
+
+    raw = yaml.safe_load(
+        (Path(__file__).parents[2] / "src/covlens/domain/clause_types.yaml").read_text("utf-8")
+    )
+    assert LABELS["clause_type"] == {t["key"]: t["name_ko"] for t in raw["types"]}
+
+
+def test_slot_labels_cover_every_status_and_reason_resolve_rules_writes() -> None:
+    from covlens.graph.nodes import resolve_rules as rr
+
+    statuses = {m.value for m in types.RuleStatus} | {rr.HUMAN, rr.EXISTING, rr.MISSING, rr.FAILED}
+    assert set(LABELS["slot_status"]) == statuses
+    reasons = {
+        rr.NO_EVIDENCE,
+        rr.PREP_CLAUSES_FAILED,
+        rr.LLM_FAILED,
+        rr.CROSS_REFERENCE_MISMATCH,
+        rr.REFERENCE_ONLY,
+    }
+    assert set(LABELS["slot_reason"]) == reasons
+    # A status shared with rule_status must read the same on both screens.
+    for code, text in LABELS["rule_status"].items():
+        assert LABELS["slot_status"][code] == text
+
+
+def _calc_names() -> tuple[set[str], set[str]]:
+    """Every formula id, and every input and output name its screen record can show."""
+    import datetime as dt
+    from decimal import Decimal
+
+    from covlens.domain.formulas import registry
+
+    outage = {"outage_id": "O-1", "outage_mwh": Decimal(1), "deducted": False}
+    base = {"actual_availability_mwh": Decimal(5), "max_possible_availability_mwh": Decimal(10)}
+    day = dt.date(2030, 1, 1)
+    samples: dict[str, dict[str, object]] = {
+        "vl.availability": {
+            "rated_capacity_mw": Decimal(1),
+            "hours_in_relevant_year": Decimal(10),
+            "outages": [outage],
+        },
+        "vl.margin_to_min": {**base, "minimum_ratio": Decimal("0.5"), "rated_capacity_mw": 1},
+        "vl.minimum_ratio_from_mwh": {
+            "minimum_mwh": Decimal(1),
+            "max_possible_availability_mwh": Decimal(10),
+        },
+        "vl.target_gap": {**base, "target_ratio": Decimal("0.5")},
+        "vl.model_deviation": {**base, "model_ratio": Decimal("0.5")},
+        "vl.deviation_factors": {**base, "model_mwh": Decimal(4), "outages": [outage]},
+        "at.cod_delay_days": {"contract_cod": day, "actual_cod": day},
+        "at.termination_right_date": {"contract_cod": day, "months_after_cod": 12, "as_of": day},
+        "at.cod_change_limit": {"contract_cod": day, "max_years": 3, "as_of": day},
+    }
+    # A new formula needs a sample here, so its names cannot slip past the label check.
+    ids = {key[0] for key in registry._REGISTRY}
+    assert ids == set(samples)
+    from covlens.domain.formulas.vl import OutageInput
+
+    names: set[str] = set(OutageInput.model_fields)
+    for formula_id, inputs in samples.items():
+        formula = registry.get(formula_id, 1)
+        names |= set(formula.input_model.model_fields)
+        names |= set(registry.calc(formula_id, 1, inputs).result)
+    return ids, names
+
+
+def test_formula_and_calc_value_labels_cover_the_registry() -> None:
+    ids, names = _calc_names()
+    assert set(LABELS["formula_name"]) == ids
+    assert names <= set(LABELS["calc_value"])
+    assert all(label.strip() for label in LABELS["formula_name"].values())
+    assert all(label.strip() for label in LABELS["calc_value"].values())

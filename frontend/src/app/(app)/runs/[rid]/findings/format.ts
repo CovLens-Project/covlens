@@ -1,6 +1,6 @@
-import type { Flag, Verdict, components } from "@covlens/contracts";
+import { LABELS_KO, type Flag, type Verdict, type components } from "@covlens/contracts";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, formatNumber } from "../../../../../lib/format";
+import { fill, formatNumber, nameOr } from "../../../../../lib/format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -59,7 +59,7 @@ export function describeEvidence(e: Evidence): string {
     case "actual_row":
       return fill(t("actual_row"), { doc: e.document_title, row: e.row });
     case "calc":
-      return `${labelFor("evidence_kind", "calc")} · ${e.formula_id}`;
+      return `${labelFor("evidence_kind", "calc")} · ${nameOr(LABELS_KO.formula_name, e.formula_id)}`;
   }
 }
 
