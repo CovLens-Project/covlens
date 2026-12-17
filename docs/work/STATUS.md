@@ -52,7 +52,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-06 | done | #45 | G-05 |
 | G-07 | done | #48, #104 누락 유형 확인·교차참조 표시 | G-06 |
 | G-08 | done | #100 | G-07 |
-| G-09 | in_progress | 규칙·실적·실행 #111, 문서 관리 #113 | G-08, F-06 |
+| G-09 | done | 규칙·실적·실행 #111, 문서 관리 #113 | G-08, F-06 |
 | H-01 | done | PR #20 (c6ae036) | 하루 상한 |
 | H-02 | todo | | H-01 |
 | H-03 | todo | | H-02 |

@@ -1,10 +1,10 @@
 # 세션 인계
 
-마지막 갱신: 2026-12-17 08:05 KST · Orchestrator 세션(클라우드, Opus · High) · main `b2f0ef7`
+마지막 갱신: 2026-12-17 10:05 KST · Orchestrator 세션(클라우드, Opus · High) · main `83e5557`
 
 ## 지금 어디까지
 
-관문 3을 확인했다. 가짜 LLM으로 CASE-1~3가 API·작업 큐·실제 노드를 거쳐 처음부터 발행까지 돈다(`backend/tests/e2e/`, #99). 두 멈춤, 다섯 재개 경로, 자동 발행, 다음 기간 규칙 재사용도 확인했다. 이때 드러난 설계 빈틈 4건(I-47)은 D-43으로 정하고 #101·#102로 고쳤다. e2e xfail은 0개다. 화면 G-08(초안 편집·발행본·감사)도 #100으로 병합됐다. 이어서 document.ingest 처리기(#103, 등록하면 색인·번역까지 처리)와 검토 화면 후속(#104, 누락 유형 승인·교차참조 불일치 카드), 규칙 반려 상태(#106)와 결정 대상 검사·새 판 무효화(#105, D-44), Elexon 시장가 어댑터(#107, D-45, I-27 해결)를 병합했다. 배포 자동화(H-02·H-03)는 아직이다.
+부가 API(F-06)와 부가 화면(G-09)을 끝냈다. 조회 4개 #108(D-46), 규칙·실행 #109(D-48), 문서 관리 #110(D-47), 화면 #111·#113. 시연 자료 시드 I-01도 #112로 병합했다(D-49). 실제 전체 실행(I-02) 점검표는 `docs/demo/CHECKLIST.md`. 남은 것은 맥북에서 시드·실제 실행(I-02), 대본 정리(I-03), 배포(H-02·H-03).
 
 ## 진행 중인 작업
 
@@ -16,49 +16,36 @@
 
 ## 사람에게서 기다리는 것
 
-- 7회차 평가는 상훈이 말할 때만 돌린다(맥북 열고 Claude 앱 켠 상태, 약 45분, `caffeinate`). 활용형·xref 비율·참고 문서 번호 오인식을 고친 뒤에 돌린다.
-- 용어집 별칭·draft 번역어 도메인 검토(I-28, I-46)
-- XREF-04·05 정답 원문 확인(advisor 진단: 05는 `SC4`), E-06 정답 세트 원문 확인(`verified: false`)
-- 기존: 브랜치 보호, AWS 준비 스크립트 실행(12-17 아직 안 함, H-02 전)
+- **I-02 진행 결정(카드).** 맥북에서 시드와 CASE-1~3 실제 실행. 예상 비용 약 3~6달러(실행당 `LLM_BUDGET_USD_PER_RUN=2`). 상훈이 `.env`의 `ANTHROPIC_API_KEY`를 직접 넣어야 한다.
+- 7회차 평가는 상훈이 말할 때만(맥북, 약 45분, `caffeinate`).
+- 용어집·번역어 도메인 검토(I-28, I-46), XREF-04·05·E-06 정답 원문 확인(`verified: false`).
+- AWS 준비 스크립트 실행과 API 도메인 선택(sslip.io 추천, 미정). H-02 전.
 
 ## 다음에 할 일 (순서대로)
 
-1. **등록 경로 남은 것.** I-01 시연 시드, 실제 COD 입력 경로(API, I-47 남은 것). 처리기 후속: `reclaim_stale`로 실패한 판이 `running`에 남는 문제(D-44 후보), 실패 표시가 예외를 내면 원래 예외 보존, `test_ingest_handler`의 fixture를 conftest로.
-2. **요청 이유 구조.** `resolve_rules`가 모호성 설명(LLM 문장)을 `why`에 그대로 넣는다. `why`는 코드로 두고 설명은 impact로 옮길지 검토.
-3. **H-02 운영 compose, H-03 배포 워크플로.** `infra/`라 needs-human이다. AWS 준비 스크립트를 실행했는지 상훈에게 확인한다.
-4. **I-47·D-39~D-42 후속**
-   - 평가 `_payload_for`에 `expected_formula`를 넘기고, eval RULE-03을 정리한다.
-   - 골든 `slot_key`를 정리한다.
-   - `cell:` 근거 방어
-   - 교차참조 요청을 닫는 e2e
-   - `compare._clause_evidence` 공개
-   - 오류 코드 라벨 정리
-   - `publications.review_comment`
-   - 후속 조치 스냅숏 보강
-   - check_xref 결과 캐시
-   - 매핑 철회 개념
-5. **평가 개선 뒤 PC 7회차.** 개선 대상은 활용형("해지하는"), xref 불일치 표시 20~31%, VL-05·VL-17 수치 번호 오인식, AT-15 조항 감소, AT-06 `Anexo VII` 중복이다. 7회차는 VL 자리가 둘로 바뀐 것까지 반영해서 돌린다.
-6. **I-02.** CASE-1~3를 실제 문서와 실제 API로 돌린다(상훈 PC, API 키 필요).
-7. **화면 계약 메모**
-   - RunCounts의 excluded·unevaluated(#62)
-   - follow-up log kind(#74)
-   - period_label·자산 달력(#75)
-   - rules_label(#77)
-   - `{"error"}` 핸들러 통일
-   - timezone·code 검증
-   - model_mapping config_key
+1. **I-02(승인 시).** 맥북 RC에 `docs/demo/CHECKLIST.md` 0~4 순서를 지시. 매니페스트는 맥북 `SOURCES_DIR/demo_manifest.yaml`(저장소 밖). AT-13은 D-49(원본 PDF + 사람이 옮긴 발췌 docx 별도 문서). 결과는 `docs/reviews/`, 이슈는 ISSUE_LOG.
+2. **I-03 대본 정리**(I-02 뒤).
+3. **H-02·H-03**(상훈 AWS 실행 뒤, needs-human).
+4. **F-06·G-09 후속**
+   - 매핑 상세에 조항 근거·계약 값 칸(계약 `MappingDetail` 확장), 규칙 근거 `page_image_url`·`bbox` 채우기
+   - 실적 서버 집계 질의(`bucket=month`, D-48 남은 것)
+   - 조항 종류·지표 코드 라벨 절
+   - `DocumentUpdate` 역할, `DocumentVersionUpdate` 판 라벨·언어·재배포 여부
+   - 번역 재요청 진행 중 상태 칸
+   - 판 비교 같은 조항 번호 중복, 판 삭제 경합 창(D-47)
+   - 시드 파일 단위 실패 경로 테스트, 오류 출력의 상대 경로·예외 트레이스
+   - 목 데이터 영어 조각("mock check …", "Mock clause …") 정리
+5. 이전 후속(그대로): `reclaim_stale` 판 상태, 요청 이유 `why` 구조, `compare._clause_evidence` 공개, `market_snapshots` 유니크 제약, 평가 개선 뒤 7회차, 화면 계약 메모(RunCounts excluded 등).
 
 ## 최근 결정·이슈
 
-- D-37 판정 행 하나에 산식 묶음, 승인 없는 정전 청구는 판단 불가
-- D-38 해석별 결과 미리 계산
-- D-39 검토 게이트 상태 계약, 결정 처리 방식
-- D-40 초안 검증 재사용, 발행 방어
-- D-41 검토 API 제출 검증, 보완 대기 기록(`review_submitted` 감사 이벤트)
-- D-42 초안 편집은 새 버전, 발행은 최신 버전과 `ResumePayload.publish_request`
-- D-43 제안 매핑으로 1차 판정, VL 규칙 셋(최소·목표·모델 가정), 교차참조 확인, 누락 유형은 커버리지
-- I-46 평가 3~6회차와 advisor 진단
-- I-47 관문 3 테스트가 찾은 빈틈 4건(해결)
+- D-44 규칙 반려 상태, 결정 대상 검사, 새 판 무효화
+- D-45 Elexon 경로·나누기·요약·출처
+- D-46 P1 조회 "최신" 기준, is_mock 파생
+- D-47 문서 판 관리(번역 재요청 작업 `clause.translate`, 삭제 기준)
+- D-48 실패한 실행 다시 시도, 실적 조회 확장
+- D-49 시연 시드 매니페스트, AT-13 발췌 등록
+- I-27 해결(Elexon은 맥북 RC로 실제 시험)
 
 ## 환경 메모
 
