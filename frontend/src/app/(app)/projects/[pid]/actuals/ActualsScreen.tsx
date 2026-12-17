@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
-import { metricName } from "../../../../../lib/format";
+import { metricName, nameOr, unitName } from "../../../../../lib/format";
 import { ProjectFrame } from "../ProjectHeader";
 import { ReferenceMarket } from "./ReferenceMarket";
 import { OutagesPanel, SeriesPanel, TABLE_ROW_LIMIT } from "./Series";
@@ -17,6 +17,13 @@ import styles from "../assetTabs.module.css";
 type ActualSnapshot = components["schemas"]["ActualSnapshot"];
 
 const t = (key: string) => labelFor("projects", key);
+
+// "MWh, date" from the server reads unit by unit; a single day ("2019-11-29/2019-11-29") is one date.
+const unitsText = (units: string) => units.split(", ").filter((u) => u !== "").map(unitName).join(", ");
+function periodLabelText(label: string): string {
+  const [from, to] = label.split("/");
+  return to === undefined ? label : from === to ? (from ?? label) : `${from} ~ ${to}`;
+}
 
 export function ActualsScreen({ pid }: { pid: string }) {
   const router = useRouter();
@@ -54,11 +61,11 @@ export function ActualsScreen({ pid }: { pid: string }) {
   const metrics = [...new Set((list.data?.series ?? []).map((p) => p.metric))];
   const columns: readonly Column<ActualSnapshot>[] = [
     { key: "title", header: t("col_source"), render: (a) => <span className={styles.strong}>{a.title}</span> },
-    { key: "period", header: t("col_target_period"), render: (a) => a.period_label },
+    { key: "period", header: t("col_target_period"), render: (a) => periodLabelText(a.period_label) },
     { key: "nature", header: t("col_nature"), render: (a) => labelFor("actual_nature", a.nature) },
     { key: "version", header: t("col_version"), render: (a) => a.version },
-    { key: "unit", header: t("col_unit"), render: (a) => a.unit },
-    { key: "validation", header: t("col_validation"), render: (a) => a.validation },
+    { key: "unit", header: t("col_unit"), render: (a) => unitsText(a.unit) },
+    { key: "validation", header: t("col_validation"), render: (a) => nameOr(LABELS_KO.ingest_status, a.validation) },
     {
       key: "source",
       header: "",

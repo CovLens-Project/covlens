@@ -5,7 +5,7 @@ import { Table, type Column } from "../../../components/ui";
 import { LABELS_KO, type components } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
-import { fill, nameOr } from "../../../lib/format";
+import { fill, keyName, nameOr } from "../../../lib/format";
 import { MarketItems } from "./MarketItems";
 import styles from "./runs.module.css";
 
@@ -22,7 +22,7 @@ function ruleCell(c: CoverageType): string {
 
 // A configured slot has its own name; a synthetic slot (key = clause type) reads as the clause type's name.
 export function slotName(slotKey: string): string {
-  return LABELS_KO.slot_name[slotKey as keyof typeof LABELS_KO.slot_name] ?? nameOr(LABELS_KO.clause_type, slotKey);
+  return keyName(slotKey);
 }
 
 // A reason that already carries a parenthesis joins with " · " so the brackets never nest.
@@ -50,7 +50,7 @@ export function CoveragePanel({ rid }: { rid: string }) {
   if (!q.data) return null;
   const types = q.data.types;
   const columns: readonly Column<CoverageType>[] = [
-    { key: "type", header: p("col_clause_type"), render: (c) => nameOr(LABELS_KO.clause_type, c.clause_type) },
+    { key: "type", header: p("col_clause_type"), render: (c) => keyName(c.clause_type) },
     { key: "n", header: p("col_labelled"), render: (c) => c.labelled_clauses, align: "right" },
     { key: "rule", header: p("col_rule"), render: ruleCell },
     { key: "slots", header: p("slots_label"), render: (c) => (c.slots ?? []).map(slotText).join(", ") || "-" },

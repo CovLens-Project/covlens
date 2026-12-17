@@ -39,16 +39,29 @@ afterEach(() => {
 const idOf = (key: string) => listFindings(RID_R2, { input_set_id: null, type: null, state: null }).find((r) => r.item_key === key)!.id;
 
 describe("calc record table", () => {
-  it("has no unit column when no input carries a unit", async () => {
+  it("has no unit or source column when no input carries one, by record or by name", async () => {
     const detail = findingDetail(idOf("availability"))!;
-    const bare = (c: NonNullable<typeof detail.calcs>[number]) => ({ ...c, inputs: c.inputs.map((i) => ({ ...i, unit: null })) });
+    const bare = (c: NonNullable<typeof detail.calcs>[number]) => ({ ...c, inputs: c.inputs.map((i, n) => ({ ...i, name: `input${n}`, unit: null, evidence_id: null })) });
     server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, calcs: (detail.calcs ?? []).map(bare), compliance: detail.compliance ? { ...detail.compliance, calc: detail.compliance.calc ? bare(detail.compliance.calc) : null } : null })));
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf("availability")} />));
     const tables = await screen.findAllByRole("table", { name: L.findings.calc_inputs });
     for (const table of tables) {
       expect(within(table).queryByText(L.findings.input_unit)).toBeNull();
+      expect(within(table).queryByText(L.findings.input_source)).toBeNull();
       expect(within(table).getByText(L.findings.input_value)).toBeTruthy();
     }
+  });
+
+  it("reads the unit from the input name when the record stores none", async () => {
+    const detail = findingDetail(idOf("availability"))!;
+    const named = (c: NonNullable<typeof detail.calcs>[number]) => ({ ...c, inputs: [{ name: "rated_capacity_mw", value: 1400, unit: null, evidence_id: null }, { name: "outage_mwh", value: 10, unit: null, evidence_id: null }] });
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, calcs: (detail.calcs ?? []).map(named), compliance: detail.compliance ? { ...detail.compliance, calc: detail.compliance.calc ? named(detail.compliance.calc) : null } : null })));
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf("availability")} />));
+    const [table] = await screen.findAllByRole("table", { name: L.findings.calc_inputs });
+    expect(within(table!).getByText(L.findings.input_unit)).toBeTruthy();
+    expect(within(table!).getByText("MW")).toBeTruthy();
+    expect(within(table!).getByText("MWh")).toBeTruthy();
+    expect(within(table!).queryByText(L.findings.input_source)).toBeNull();
   });
 
   it("keeps the unit column when an input has a unit", async () => {

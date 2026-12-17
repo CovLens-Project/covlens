@@ -58,9 +58,28 @@ export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }
 
-// Korean name of a metric key (availability_pct, outage_hours ...); a key the dictionary lacks shows as it is.
+// Korean name of a metric key (availability_pct, outage_hours ...). A key the dictionary lacks reads
+// through keyName, so no snake_case reaches the screen.
 export function metricName(metric: string): string {
-  return nameOr(LABELS_KO.metric, metric);
+  return (LABELS_KO.metric as Record<string, string>)[metric] ?? keyName(metric);
+}
+
+// A stored key (no spaces, ASCII, e.g. "availability_pct_model_assumption") rather than a name a person typed.
+export const isKeyText = (text: string): boolean => /^[a-z][a-z0-9]*(?:[_.:][a-z0-9_.:()#/-]*)+$/i.test(text);
+
+const KEY_TABLES = [LABELS_KO.slot_name, LABELS_KO.clause_type, LABELS_KO.metric] as readonly Record<string, string>[];
+
+// Name of a key that an LLM proposed or an older run stored. The longest dictionary key it starts
+// with names it ("availability_pct_model_assumption" -> 가용률); one with no known start gets a plain
+// sentence instead of the code. Text that is not a key (a Korean name a person typed) stays as typed.
+export function keyName(key: string): string {
+  for (const table of KEY_TABLES) if (table[key]) return table[key];
+  if (!isKeyText(key)) return key;
+  let best = "";
+  let name = "";
+  for (const table of KEY_TABLES)
+    for (const [k, v] of Object.entries(table)) if (k.length > best.length && key.startsWith(`${k}_`)) [best, name] = [k, v];
+  return name || (LABELS_KO.findings as Record<string, string>).title_unnamed || key;
 }
 
 // Commas in the integer part only; sign and decimals stay exactly as the server sent them ("1234567.50" -> "1,234,567.50").
@@ -91,3 +110,36 @@ export function runPeriodText(run: { period_label?: string | null; period: { sta
 export function joinMeta(parts: readonly (string | null | undefined)[]): string {
   return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" · ");
 }
+
+// Unit of a calc input read from its name (the calc record stores none per input). The formula
+// names follow one rule: the suffix is the unit (rated_capacity_mw, outage_mwh, availability_pct).
+const NAME_UNITS: readonly [RegExp, string][] = [
+  [/_mwh$/, "MWh"],
+  [/_mw$/, "MW"],
+  [/_pct$/, "%"],
+  [/(^|_)days$/, "days"],
+  [/(^|_)hours($|_)/, "hours"],
+  [/^months_/, "months"],
+  [/(^|_)years$/, "years"],
+];
+export function inputUnit(name: string): string {
+  const hit = NAME_UNITS.find(([rx]) => rx.test(name));
+  return hit ? unitName(hit[1]) : "";
+}
+
+// "84.2시간", "80.96%" stick to the number; a symbol such as MWh keeps its space.
+export function withNameUnit(text: string, name: string): string {
+  const unit = inputUnit(name);
+  if (unit === "" || text === "-" || text === "") return text;
+  return unit === "%" || /[가-힣]/.test(unit) ? `${text}${unit}` : `${text} ${unit}`;
+}
+
+// The calc record's one number is this output of its formula (compare_core.PRIMARY_RESULT).
+export const PRIMARY_OUTPUT: Readonly<Record<string, string>> = {
+  "vl.availability": "availability_pct",
+  "vl.margin_to_min": "margin_mwh",
+  "vl.minimum_ratio_from_mwh": "minimum_ratio",
+  "vl.target_gap": "gap_mwh",
+  "vl.model_deviation": "deviation_mwh",
+  "vl.deviation_factors": "residual_mwh",
+};

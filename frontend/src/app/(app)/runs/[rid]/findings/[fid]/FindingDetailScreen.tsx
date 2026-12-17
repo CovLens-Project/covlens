@@ -14,6 +14,9 @@ import { ApiError, api } from "../../../../../../lib/api";
 import {
   fill,
   formatNumber,
+  inputUnit,
+  PRIMARY_OUTPUT,
+  withNameUnit,
   nameOr,
   unitName,
 } from "../../../../../../lib/format";
@@ -68,8 +71,11 @@ function CalcRecordView({
   };
   const outputs = Object.entries(calc.outputs ?? {});
   const hasText = outputs.some(([, v]) => typeof v === "string");
-  // The unit column exists only when the record carries a unit for some input; otherwise it would be a column of "-".
-  const hasUnit = calc.inputs.some((i) => i.unit);
+  // The calc record stores no unit and no evidence per input (compare.calc_row), so the unit is read
+  // from the input's name and the source column shows only when some input carries evidence.
+  const unitOf = (i: CalcRecord["inputs"][number]) => (i.unit ? unitName(i.unit) : inputUnit(i.name));
+  const hasUnit = calc.inputs.some((i) => unitOf(i) !== "");
+  const hasSource = calc.inputs.some((i) => i.evidence_id);
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -86,7 +92,7 @@ function CalcRecordView({
             <th>{t("input_name")}</th>
             <th>{t("input_value")}</th>
             {hasUnit ? <th>{t("input_unit")}</th> : null}
-            <th>{t("input_source")}</th>
+            {hasSource ? <th>{t("input_source")}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -94,8 +100,8 @@ function CalcRecordView({
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
               <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
-              {hasUnit ? <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td> : null}
-              <td>{source(i.evidence_id)}</td>
+              {hasUnit ? <td>{unitOf(i) || show(null)}</td> : null}
+              {hasSource ? <td>{source(i.evidence_id)}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -114,7 +120,7 @@ function CalcRecordView({
                   : typeof value === "number"
                     ? name === "delay_days"
                       ? (delayText(value) ?? formatNumber(value))
-                      : formatNumber(value)
+                      : withNameUnit(formatNumber(value), name)
                     : (value ?? t("no_value"))}
               </strong>
             </li>
@@ -124,7 +130,7 @@ function CalcRecordView({
       {/* A date formula's number is only a stand-in for the contract (flags as 1/0); its outputs above are the result. */}
       {hasText ? null : (
         <p>
-          {t("calc_result")}: <strong>{calc.formula_id === "at.cod_delay_days" ? (delayText(calc.result) ?? show(calc.result)) : show(calc.result)}</strong>
+          {t("calc_result")}: <strong>{calc.formula_id === "at.cod_delay_days" ? (delayText(calc.result) ?? show(calc.result)) : withNameUnit(show(calc.result), PRIMARY_OUTPUT[calc.formula_id] ?? "")}</strong>
         </p>
       )}
     </div>

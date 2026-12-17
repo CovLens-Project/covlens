@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { formatCondition, formatThreshold } from "./format";
 
 describe("formatThreshold", () => {
-  it("shows value and unit, then the other keys, and leaves out null or missing ones", () => {
+  it("shows value and unit, then the other values without their keys, and leaves out null or missing ones", () => {
     expect(formatThreshold({ value: 0.9, unit: "ratio" })).toContain("0.9");
     expect(formatThreshold({ value: 90, upper: null, lower: undefined })).toBe("90");
     expect(formatThreshold({ upper: null })).toBe("");
-    expect(formatThreshold({ value: null, lower: 1 })).toBe("lower=1");
+    expect(formatThreshold({ value: null, lower: 1 })).toBe("1");
   });
 });
 
@@ -37,5 +37,10 @@ describe("formatCondition", () => {
     expect(formatCondition("<", "5")).toBe("5 미만");
     expect(formatCondition("==", "2030-05-16")).toBe("2030-05-16");
     expect(formatCondition("~", "5")).toBe("~ 5");
+  });
+
+  it("reads a range and a deadline without their codes", () => {
+    expect(formatCondition("between", formatThreshold({ value: "80", upper: "90", unit: "%" }))).toBe("80 ~ 90% 범위");
+    expect(formatCondition("by_date", formatThreshold({ value: "2019-06-30", unit: "date" }))).toBe("2019-06-30까지");
   });
 });

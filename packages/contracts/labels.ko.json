@@ -554,7 +554,20 @@
     "policy_causes": "원인 사전",
     "col_cause_key": "코드",
     "col_cause_name": "이름",
-    "policy_none": "설정된 항목이 없습니다."
+    "policy_none": "설정된 항목이 없습니다.",
+    "cmp_between": "{value} 범위",
+    "cmp_by_date": "{value}까지",
+    "cmp_name_ge": "이상",
+    "cmp_name_le": "이하",
+    "cmp_name_gt": "초과",
+    "cmp_name_lt": "미만",
+    "cmp_name_eq": "같음",
+    "cmp_name_between": "범위",
+    "cmp_name_by_date": "기한",
+    "config_vl": "송전선 가용률 점검",
+    "config_at": "태양광 준공(COD) 점검",
+    "config_generic": "기본 점검",
+    "decompose_outage_event": "정지 사건별"
   },
   "mappings": {
     "empty": "등록된 모델 매핑이 없습니다.",
@@ -603,7 +616,15 @@
     "col_link": "쓰임",
     "link_metric": "판정 지표",
     "link_input": "입력 지표",
-    "no_basis": "근거 없음"
+    "no_basis": "근거 없음",
+    "note_unit_match": "단위 일치({unit})",
+    "note_unit_unknown": "단위를 알 수 없어 확인하지 못했습니다",
+    "note_units_conflict": "참조 칸의 단위가 서로 달라 확인하지 못했습니다",
+    "note_unit_mismatch": "단위가 다릅니다(기대 {expected}, 실제 {found})",
+    "note_scale_100x": "100배 차이",
+    "note_ref_unit_mismatch": "참조 칸 {cell}의 단위({unit})가 다릅니다",
+    "note_period_axis": "기간 기준이 다릅니다(대상 {target}, 참조 {source})",
+    "note_other": "확인 메모가 있습니다"
   },
   "run_intake": {
     "title": "신규 점검 접수",
@@ -1415,10 +1436,9 @@
     "no_external": "외부 발송 기능 없음",
     "draft_title": "검토의견서 · {run} 초안",
     "draft_tag": "아직 발행 안 함",
-    "draft_note": "담당자 승인 전입니다. 외부로 보내는 단추는 없어요.",
+    "draft_note": "발행 · 반려는 분기별 점검 › 검토 · 발행에서 담당자가 합니다.",
     "draft_meta": "{asset} · {period} · 담당자 승인 전입니다. 외부로 보내는 단추는 없어요.",
     "go_publish": "검토 · 발행하러 가기 →",
-    "draft_note": "발행 · 반려는 분기별 점검 › 검토 · 발행에서 담당자가 합니다.",
     "draft_error": "초안을 불러오지 못했습니다.",
     "file_title": "검토의견서"
   },
@@ -1619,7 +1639,17 @@
     "hypothesis_check": "원인 가설 확인 실행",
     "supplement_requested": "보완 요청",
     "version_chosen": "문서 판 선택",
-    "missing_type_confirmed": "없는 조항 유형 확인"
+    "missing_type_confirmed": "없는 조항 유형 확인",
+    "review.approve": "검토 결정: 승인",
+    "review.revise": "검토 결정: 규칙 수정",
+    "review.reject": "검토 결정: 반려",
+    "review.supplement": "검토 결정: 보완 요청",
+    "review.reject_run": "검토 결정: 발행 없이 종료",
+    "report.published": "보고서 발행",
+    "rule.approved": "규칙 승인",
+    "rule.revoked": "규칙 승인 취소",
+    "mapping.approved": "모델 매핑 승인",
+    "mapping.revoked": "모델 매핑 승인 취소"
   },
   "report_edit": {
     "title": "보고서 초안 편집 · {name} · {period}",
@@ -1717,7 +1747,18 @@
     "back": "‹ 실행으로",
     "view_publication": "발행본 보기",
     "previous_none": "이전 실행 없음",
-    "next_none": "다음 실행 없음"
+    "next_none": "다음 실행 없음",
+    "task_classify_clauses": "조항 분류",
+    "task_check_xref": "교차참조 확인",
+    "task_translate_clauses": "조항 번역",
+    "task_propose_mapping": "모델 칸 매핑 제안",
+    "task_extract_rule": "규칙 추출",
+    "task_extract_rule_escalated": "규칙 추출(상위 모델)",
+    "task_compare_interpretations": "해석 비교",
+    "task_hypotheses": "원인 가설",
+    "task_questions": "확인 질문 작성",
+    "task_draft_paragraphs": "보고서 초안 작성",
+    "task_other": "기타 AI 작업"
   },
   "request_why": {
     "pending_approval": "규칙·매핑 승인 대기: 승인 전이라도 이 값으로 1차 판정했습니다.",
@@ -1773,7 +1814,9 @@
     "weeks": "주",
     "week": "주",
     "pct": "%",
-    "percent": "%"
+    "percent": "%",
+    "date": "날짜",
+    "ratio": "비율"
   },
   "metric": {
     "availability_pct": "가용률",

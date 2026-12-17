@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderName, formatNumber, groupDecimal, formatShortDateTime, joinMeta, metricName, periodText } from "./format";
+import { folderName, formatNumber, groupDecimal, formatShortDateTime, joinMeta, keyName, metricName, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -47,10 +47,16 @@ describe("formatShortDateTime", () => {
 });
 
 describe("metricName", () => {
-  it("reads a known metric key in Korean and leaves an unknown one as it is", () => {
+  it("reads a known metric key in Korean and never shows an unknown key as code", () => {
     expect(metricName("availability_pct")).toBe("가용률");
     expect(metricName("outage_hours")).toBe("정전 시간");
-    expect(metricName("never_seen_metric")).toBe("never_seen_metric");
+    expect(metricName("never_seen_metric")).toBe("이름이 기록되지 않은 항목");
+  });
+
+  it("names an unknown key by the longest known key it starts with, and leaves typed text alone", () => {
+    expect(metricName("availability_pct_model_assumption")).toBe("가용률");
+    expect(keyName("termination_event")).toBe("해지 사유");
+    expect(keyName("모델 가정 가용률")).toBe("모델 가정 가용률");
   });
 });
 

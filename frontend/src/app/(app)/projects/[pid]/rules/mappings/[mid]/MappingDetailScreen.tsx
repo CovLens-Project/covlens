@@ -10,6 +10,7 @@ import { errorText } from "../../../../../../../lib/errors";
 import { fill, formatDateTime, metricName } from "../../../../../../../lib/format";
 import styles from "../../../../projects.module.css";
 import { slotName } from "../../../../../runs/RunCoverage";
+import { mappingNoteText } from "../../mappingNote";
 import { ProjectFrame } from "../../../ProjectHeader";
 import { formatCondition, formatThreshold } from "../../format";
 
@@ -145,7 +146,7 @@ export function MappingDetailScreen({ pid, mid }: { pid: string; mid: string }) 
               <MappingStatusBadge status={mapping.status} />
             </h2>
             <p role="note">{m(NOTE[mapping.status])}</p>
-            {mapping.definition_note ? <p>{mapping.definition_note}</p> : null}
+            {mapping.definition_note ? <p>{mappingNoteText(mapping.definition_note)}</p> : null}
             <Fields mapping={mapping} />
             <p className={styles.muted}>{m("approve_elsewhere")}</p>
           </section>
