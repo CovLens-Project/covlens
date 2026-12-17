@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Role } from "@covlens/contracts";
@@ -73,7 +74,8 @@ export function AppShell({ children, crumbs, user, onLogout, counts, alerts }: A
       </a>
       <header className={styles.topbar}>
         <Link href="/" className={styles.brand}>
-          <Icon name="logo" size={36} strokeWidth={1.6} />
+          {/* Team brand mark (D-59), white on the black bar; the brand name beside it is the label. */}
+          <Image className={styles.logo} src="/logo.png" alt="" width={36} height={36} priority />
           {shell("brand")}
           <span className={styles.tagline}>{shell("tagline")}</span>
         </Link>
