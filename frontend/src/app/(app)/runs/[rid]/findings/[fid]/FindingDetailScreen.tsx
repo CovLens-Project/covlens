@@ -13,7 +13,7 @@ import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/doc
 import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
-import { consistencyLabel, describeEvidence, flagsOf, show, showQuantity, t } from "../format";
+import { consistencyLabel, describeEvidence, flagsOf, itemTitle, show, showQuantity, t } from "../format";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
@@ -72,6 +72,9 @@ function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
   return (
     <li className={styles.evidence} data-evidence-kind="clause">
       {head}
+      {(e.cross_references ?? []).map((x) => (
+        <p key={`${x.written}|${x.suggested}`} className={runStyles.muted}>{fill(t("xref_note"), { written: x.written, suggested: x.suggested })}</p>
+      ))}
       <ClauseText view={view} excerpt={e.excerpt} translation={{ status: e.translation_status, text_ko: e.translation_ko }} />
       {e.page_image_url ? (
         <>
@@ -134,7 +137,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           {f.overridden_by_review ? <span className={runStyles.muted}>{t("overridden")}</span> : null}
         </div>
         <h1 className={runStyles.title}>
-          {f.title} <span className={styles.sub}>{f.item_key}</span>
+          {itemTitle(f)} <span className={styles.sub}>{f.item_key}</span>
         </h1>
         {f.next_test_date ? <p className={runStyles.muted}>{t("next_test_date")} {f.next_test_date}</p> : null}
         {f.verdict === "undeterminable" ? (

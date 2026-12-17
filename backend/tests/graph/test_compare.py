@@ -17,6 +17,8 @@ from sqlalchemy.orm import Session
 from covlens.db.models import (
     CalcRecord,
     ChecklistItem,
+    Clause,
+    ClauseRef,
     CoverageReport,
     Explanation,
     Finding,
@@ -738,3 +740,114 @@ async def test_a_rejected_rule_of_another_item_leaves_this_item_alone(
     assert (cod.verdict, cod.reason_codes) == (Verdict.SUSPECTED_BREACH, ["COMPLIANCE_NOT_MET"])
     assert cod.overridden_by_review is False
     assert other.reason_codes == ["RULE_REJECTED"]
+
+
+# --- sibling cross-reference rows (D-56 (2)) -------------------------------------------------
+
+
+def seed_clauses(
+    world: World, numbers: list[str], mismatches: dict[str, tuple[str, str]]
+) -> uuid.UUID:
+    """A pinned contract version with these clauses; `mismatches` maps a clause to the
+    (cited, suggested) numbers of a stored mismatching reference."""
+    with Session(world.engine) as s, s.begin():
+        version = world.version(s, "contract", "MOCK_at_contract.pdf")
+        ids: dict[str, uuid.UUID] = {}
+        for no in numbers:
+            clause = Clause(
+                document_version_id=version, clause_no=no, heading=None, text=f"MOCK text {no}",
+                text_hash=uuid.uuid4().hex, language="es", needs_source_check=False,
+            )  # fmt: skip
+            s.add(clause)
+            s.flush()
+            ids[no] = clause.id
+        for no, (cited, suggested) in mismatches.items():
+            s.add(
+                ClauseRef(
+                    from_clause_id=ids[no], to_clause_no=cited, kind="cross_ref",
+                    broken=False, mismatch=True, suggested_target=suggested,
+                    check_note="MOCK note",
+                )
+            )  # fmt: skip
+        # a consistent reference never makes a row
+        s.add(
+            ClauseRef(
+                from_clause_id=ids[numbers[0]], to_clause_no="10.1(l)", kind="cross_ref",
+                broken=False, mismatch=False, suggested_target=None, check_note=None,
+            )
+        )  # fmt: skip
+    return version
+
+
+def point_rules_at(world: World, version: uuid.UUID, clause_no: str) -> None:
+    with Session(world.engine) as s, s.begin():
+        for rule in s.scalars(select(RuleVersion).where(RuleVersion.id.in_(world.rules))):
+            rule.evidence_ids = [f"clause:{version}:{clause_no}"]
+
+
+async def test_sibling_with_a_mismatched_reference_makes_a_human_check_row(
+    at: World, sessions: Sessions
+) -> None:
+    at.at_inputs()
+    at.at_rules()
+    version = seed_clauses(
+        at,
+        ["7.1(a)", "7.1(d)", "7.1(e)", "12.3(b)"],
+        {"7.1(d)": ("10.1(k)", "10.1(l)"), "12.3(b)": ("9.1", "9.2")},
+    )
+    point_rules_at(at, version, "7.1(a)")
+    update = await run_node(at.state(), sessions)
+    found = await findings(sessions, at)
+    assert set(found) == {"cod_obligation:contract_cod:at.cod_delay_days", "xref:7.1(d)"}
+    cod = found["cod_obligation:contract_cod:at.cod_delay_days"]
+    assert cod.verdict == Verdict.SUSPECTED_BREACH  # the COD row is as without the xref row
+    assert cod.reason_codes == ["COMPLIANCE_NOT_MET"]
+    row = found["xref:7.1(d)"]
+    assert row.verdict == Verdict.UNDETERMINABLE
+    assert row.reason_codes == ["INTERPRETATION_UNRESOLVED"]
+    assert Flag.HUMAN_CHECK.value in row.flags
+    assert row.rule_version_id is None
+    (evidence,) = row.evidence
+    assert evidence["clause_no"] == "7.1(d)"
+    assert evidence["cross_references"] == [{"written": "10.1(k)", "suggested": "10.1(l)"}]
+    assert update["needs_explain"] is True
+    async with sessions() as s:  # no review request for it (D-54)
+        n = await s.scalar(
+            text("SELECT count(*) FROM review_requests WHERE run_id = :r"), {"r": at.run_id}
+        )
+    assert n == 0
+
+
+async def test_a_mismatch_outside_the_sibling_range_makes_no_row(
+    at: World, sessions: Sessions
+) -> None:
+    at.at_inputs()
+    at.at_rules()
+    version = seed_clauses(at, ["7.1(a)", "7.1(d)", "12.3(b)"], {"12.3(b)": ("9.1", "9.2")})
+    point_rules_at(at, version, "7.1(a)")
+    await run_node(at.state(), sessions)
+    assert set(await findings(sessions, at)) == {"cod_obligation:contract_cod:at.cod_delay_days"}
+
+
+async def test_sibling_row_is_not_made_for_a_rejected_rule(at: World, sessions: Sessions) -> None:
+    at.at_inputs()
+    at.at_rules()
+    version = seed_clauses(at, ["7.1(a)", "7.1(d)"], {"7.1(d)": ("10.1(k)", "10.1(l)")})
+    point_rules_at(at, version, "7.1(a)")
+    for rule_id in at.rules:
+        set_rule_status(at, rule_id, "rejected")
+    await run_node(at.state(), sessions)
+    assert not [k for k in await findings(sessions, at) if k.startswith("xref:")]
+
+
+async def test_sibling_row_rerun_adds_no_rows(at: World, sessions: Sessions) -> None:
+    at.at_inputs()
+    at.at_rules()
+    version = seed_clauses(at, ["7.1(a)", "7.1(d)"], {"7.1(d)": ("10.1(k)", "10.1(l)")})
+    point_rules_at(at, version, "7.1(a)")
+    state = at.state()
+    await run_node(state, sessions)
+    first = {k: f.id for k, f in (await findings(sessions, at)).items()}
+    await run_node(state, sessions)
+    assert {k: f.id for k, f in (await findings(sessions, at)).items()} == first
+    assert "xref:7.1(d)" in first

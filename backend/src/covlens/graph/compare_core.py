@@ -304,6 +304,22 @@ def assess_missing_slot(ctx: CheckContext) -> Assessment:
     return Assessment(judge_input=judge_input, result=judge(judge_input))
 
 
+def assess_sibling_xref(evidence_ids: list[str], ctx: CheckContext) -> Assessment:
+    """A clause next to a basis clause cites a clause that its peers do not (D-56 (2)). The
+    code does not say which reference is right: the item is held for a person (judge turns
+    the unresolved reading into undeterminable + human check) and no verdict item changes.
+    The written and suggested references travel with the clause evidence."""
+    judge_input = _judge_input(
+        [],
+        ctx,
+        has_formula=True,
+        has_criterion=True,
+        evidence_ids=evidence_ids,
+        interpretation_unresolved=True,
+    )
+    return Assessment(judge_input=judge_input, result=judge(judge_input))
+
+
 def assess_unusable(rule: RuleSpec, ctx: CheckContext) -> Assessment:
     """A rule whose formula is empty or unknown: no calculation, a person must fix the rule."""
     judge_input = _judge_input([rule], ctx)

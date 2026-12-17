@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from covlens.graph.cross_references import parent_clause_no, sibling_clause_nos
 from covlens.graph.nodes.resolve_rules import load_cross_reference_findings
 from covlens.ingest.clauses import clause_evidence_id
 from covlens.ingest.refs import check_reference_consistency, link_references, store_refs
@@ -65,3 +66,35 @@ async def test_stored_mismatch_becomes_a_finding(
         ("cláusula 10.1(k)", "cláusula 10.1(l)")
     ]
     assert found[0].needs_human is True
+
+
+def test_siblings_of_a_basis_clause_share_its_parent() -> None:
+    numbers = ["7", "7.1", "7.1(a)", "7.1(d)", "7.1(z)", "7.1(a)(i)", "7.2(a)", "10.1(k)"]
+    assert sibling_clause_nos("7.1(a)", numbers) == ["7.1(a)", "7.1(d)", "7.1(z)"]
+    assert "7.1(d)" in sibling_clause_nos("7.1(a)", numbers)
+
+
+def test_a_clause_without_a_parent_has_no_siblings() -> None:
+    assert parent_clause_no("7") is None
+    assert parent_clause_no("7.1") is None
+    assert parent_clause_no("(a)") is None
+    assert sibling_clause_nos("7", ["7", "7.1", "7.1(a)"]) == []
+    assert sibling_clause_nos("7.1", ["7", "7.1", "7.1(a)"]) == []
+
+
+def test_a_nested_item_has_its_own_siblings() -> None:
+    assert parent_clause_no("7.1(a)(i)") == "7.1(a)"
+    assert sibling_clause_nos("7.1(a)(i)", ["7.1(a)", "7.1(a)(i)", "7.1(a)(ii)", "7.1(b)"]) == [
+        "7.1(a)(i)",
+        "7.1(a)(ii)",
+    ]
+
+
+async def test_siblings_of_another_document_version_are_not_read(
+    sessions: async_sessionmaker[AsyncSession],
+) -> None:
+    from covlens.graph.cross_references import load_sibling_cross_references
+
+    async with sessions() as s:
+        found = await load_sibling_cross_references(s, [f"clause:{uuid.uuid4()}:7.1(a)"])
+    assert found == []

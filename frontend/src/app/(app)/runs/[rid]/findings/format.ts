@@ -45,6 +45,12 @@ export function consistencyLabel(result: string): string {
   return table.get(result) ?? result;
 }
 
+// A cross-reference check row (D-56) has no metric; its key carries the clause number.
+export function itemTitle(row: { title: string; item_key: string }): string {
+  const prefix = "xref:";
+  return row.item_key.startsWith(prefix) ? fill(t("xref_title"), { clause_no: row.item_key.slice(prefix.length) }) : row.title;
+}
+
 export function describeEvidence(e: Evidence): string {
   switch (e.kind) {
     case "clause":

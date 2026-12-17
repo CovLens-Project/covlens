@@ -13,7 +13,7 @@ import { CoveragePanel, MarketPanel } from "../../RunCoverage";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
-import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
+import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, itemTitle, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -181,7 +181,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
         <>
           <strong className={styles.itemTitle}>
             {checkOf.get(r.id) === "unchecked" ? <span className={styles.dot} role="img" aria-label={t("todo_dot")} /> : null}
-            {r.title}
+            {itemTitle(r)}
           </strong>
           <span className={styles.sub}>{(r.rule_titles ?? []).join(" · ") || r.item_key}</span>
           {r.flags.length > 0 ? (

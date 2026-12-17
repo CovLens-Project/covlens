@@ -48,6 +48,11 @@ class ProjectRef(ApiModel):
 
 
 # Evidence items (05 §1). `kind` is the discriminator.
+class CrossReferenceNote(ApiModel):
+    written: str  # the reference as the clause writes it
+    suggested: str  # the same wording with the number its peers use
+
+
 class ClauseEvidence(ApiModel):
     kind: Literal[EvidenceKind.CLAUSE]
     evidence_id: str
@@ -62,6 +67,8 @@ class ClauseEvidence(ApiModel):
     bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
     # Only for redistributable documents (C-04); short-lived signed URL.
     page_image_url: str | None = None
+    # Set on a cross-reference check row (D-56): what the clause cites and what to check it against.
+    cross_references: list[CrossReferenceNote] | None = None
 
 
 class DocumentEvidence(ApiModel):
