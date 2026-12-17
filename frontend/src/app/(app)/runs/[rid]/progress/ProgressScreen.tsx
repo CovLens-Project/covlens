@@ -11,18 +11,18 @@ import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
-import { STAGES, runRefetchInterval, stageState, stageEndedAt, type StageState } from "./format";
+import { STAGES, runRefetchInterval, stageState, stageEndedAt, stageTitleKey, type StageState } from "./format";
 
 type RunDetail = components["schemas"]["RunDetail"];
 type FindingRow = components["schemas"]["FindingRow"];
 
 const t = (key: string) => labelFor("run_progress", key);
-const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait" };
-const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○" };
+const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait", hold: "s_wait" };
+const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○", hold: "○" };
 
 // Six stage tiles and their log (wireframe v3 SC-08): only stages the run has really reached, no fake percentage.
 function Stages({ run }: { run: RunDetail }) {
-  const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes) }));
+  const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes), title: t(stageTitleKey(s, run.steps)) }));
   return (
     <section className={styles.panel} aria-label={t("steps_title")}>
       <div className={styles.panelHead}>
@@ -34,7 +34,7 @@ function Stages({ run }: { run: RunDetail }) {
       <ol className={styles.run6}>
         {rows.map((s) => (
           <li key={s.key} data-stage={s.key} data-state={s.state}>
-            {MARK[s.state]} {t(s.key)}
+            {MARK[s.state]} {s.title}
             <small>{t(STATE_LABEL[s.state])}</small>
           </li>
         ))}
@@ -43,9 +43,9 @@ function Stages({ run }: { run: RunDetail }) {
       <ul className={styles.ikman} aria-label={t("log_title")}>
         {rows.map((s) =>
           s.state === "done" && s.at ? (
-            <li key={s.key}>{fill(t("log_done"), { stage: t(s.key), at: formatDateTime(s.at) })}</li>
-          ) : s.state === "on" || s.state === "fail" ? (
-            <li key={s.key}>{fill(t("log_state"), { stage: t(s.key), state: t(STATE_LABEL[s.state]) })}</li>
+            <li key={s.key}>{fill(t("log_done"), { stage: s.title, at: formatDateTime(s.at) })}</li>
+          ) : s.state === "on" || s.state === "fail" || s.state === "hold" ? (
+            <li key={s.key}>{fill(t("log_state"), { stage: s.title, state: t(STATE_LABEL[s.state]) })}</li>
           ) : null,
         )}
       </ul>
@@ -88,7 +88,8 @@ function Next({ run }: { run: RunDetail }) {
   if (run.status === "queued" || run.status === "running" || run.status === "failed") return null;
   if (run.status === "waiting_supplement")
     return <StepNext note={t("supplement_note")} href={`/projects/${run.project.id}/documents`} action={t("next_supplement")} />;
-  return <StepNext note={t("done_note")} href={`/runs/${run.id}/findings`} action={t("go_findings")} />;
+  const note = run.status === "waiting_review" ? t("waiting_review_note") : run.status === "waiting_publish" ? t("waiting_publish_note") : t("done_note");
+  return <StepNext note={note} href={`/runs/${run.id}/findings`} action={t("go_findings")} />;
 }
 
 function Body({ run }: { run: RunDetail }) {

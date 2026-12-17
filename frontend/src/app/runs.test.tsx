@@ -213,6 +213,20 @@ describe("run progress", () => {
     server.events.removeAllListeners();
   });
 
+  it("shows a waiting review step as 사람 검토 · 대기, not as publishing in progress or a finished run", async () => {
+    const rid = await createdRun();
+    render(wrap(<ProgressScreen rid={rid} />));
+    await screen.findByRole("link", { name: L.run_progress.go_findings }, { timeout: 3000 });
+    const tile = document.querySelector('[data-stage="st_publish"]') as HTMLElement;
+    expect(tile.getAttribute("data-state")).toBe("hold");
+    expect(tile.textContent).toContain(L.run_progress.st_review);
+    expect(tile.textContent).toContain(L.run_progress.s_wait);
+    expect(tile.textContent).not.toContain(L.run_progress.s_on);
+    expect(screen.getByText(`${L.run_progress.st_review} · ${L.run_progress.s_wait}`)).toBeTruthy();
+    expect(screen.queryByText(L.run_progress.done_note)).toBeNull();
+    expect(screen.getByText(L.run_progress.waiting_review_note)).toBeTruthy();
+  });
+
   it("shows the failure reason and stops polling when the run failed", async () => {
     let calls = 0;
     server.use(

@@ -8,8 +8,8 @@ type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 export function formatThreshold(threshold: RuleVersionOut["threshold"]): string {
   const { value, unit, ...rest } = threshold;
   const parts: string[] = [];
-  if (value !== undefined) parts.push(`${String(value)}${typeof unit === "string" ? ` ${unitName(unit)}` : ""}`);
-  for (const [k, v] of Object.entries(rest)) parts.push(`${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
+  if (value !== undefined && value !== null) parts.push(`${String(value)}${typeof unit === "string" ? ` ${unitName(unit)}` : ""}`);
+  for (const [k, v] of Object.entries(rest)) if (v !== null && v !== undefined) parts.push(`${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
   return parts.join(", ");
 }
 

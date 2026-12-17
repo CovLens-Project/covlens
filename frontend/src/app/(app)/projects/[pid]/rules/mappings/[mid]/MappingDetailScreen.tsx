@@ -7,7 +7,7 @@ import { MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../.
 import { labelFor } from "../../../../../../../components/ui/labels";
 import { api } from "../../../../../../../lib/api";
 import { errorText } from "../../../../../../../lib/errors";
-import { fill } from "../../../../../../../lib/format";
+import { fill, formatDateTime } from "../../../../../../../lib/format";
 import styles from "../../../../projects.module.css";
 import { slotName } from "../../../../../runs/RunCoverage";
 import { ProjectFrame } from "../../../ProjectHeader";
@@ -76,7 +76,7 @@ function Approvals({ mapping }: { mapping: MappingDetail }) {
       <ul>
         {approvals.map((a) => (
           <li key={`${a.approved_by}-${a.approved_at}`}>
-            {m("approved_by")} {a.approved_by.slice(0, 8)} · {m("approved_at")} {a.approved_at} · {labelFor("approval_scope", "long_term")}
+            {m("approved_by")} {a.approved_by.slice(0, 8)} · {m("approved_at")} {formatDateTime(a.approved_at)} · {labelFor("approval_scope", "long_term")}
             {a.run_id ? ` · ${fill(m("approval_run"), { run: a.run_id.slice(0, 8) })}` : ""}
             {a.revoked_reason ? ` · ${m("revoked_reason")}: ${a.revoked_reason}` : ""}
           </li>

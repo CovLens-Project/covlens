@@ -8,7 +8,7 @@ import type { RunStatus, components } from "@covlens/contracts";
 import { Stepper, useCrumbs, type Step } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, joinMeta, periodText } from "../../../lib/format";
+import { fill, formatShortDateTime, joinMeta, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./runs.module.css";
 
@@ -27,8 +27,8 @@ export function runMeta(run: RunDetail): string {
   return joinMeta([periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), `${p("reference_date")} ${run.reference_date}`]);
 }
 
-// "12-17 19:44": the run's creation time, UTC, as the prototype's run title shows it.
-const intakeAt = (iso: string) => fill(p("intake_at"), { at: `${iso.slice(5, 10)} ${iso.slice(11, 16)}` });
+// "12-17 19:44": the run's creation time in Korea time, as the prototype's run title shows it.
+const intakeAt = (iso: string) => fill(p("intake_at"), { at: formatShortDateTime(iso) });
 
 function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistResponse"] | undefined) {
   const running = STILL_RUNNING.includes(run.status);

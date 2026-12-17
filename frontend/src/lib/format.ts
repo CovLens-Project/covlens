@@ -20,6 +20,14 @@ const DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
   hour12: true,
 });
 
+// "12-17 19:44" in Korea time: the short form of a run's intake time.
+const SHORT_DATE_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+export function formatShortDateTime(iso: string): string {
+  const parts = Object.fromEntries(SHORT_DATE_TIME.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
 export function formatDateTime(iso: string): string {
   return DATE_TIME.format(new Date(iso));
 }

@@ -21,12 +21,14 @@ export const STAGES = [
   { key: "st_publish", nodes: ["review_gate", "human_review", "draft", "publish_gate", "publish"] },
 ] as const satisfies readonly { key: string; nodes: readonly string[] }[];
 
-export type StageState = "done" | "on" | "fail" | "skip" | "wait";
+// "hold": a node of the stage is waiting for a person (step status waiting).
+export type StageState = "done" | "on" | "fail" | "skip" | "wait" | "hold";
 
 export function stageState(steps: readonly RunStep[], nodes: readonly string[]): StageState {
   const own = steps.filter((s) => nodes.includes(s.node));
   if (own.length === 0) return "wait";
   if (own.some((s) => s.status === "failed")) return "fail";
+  if (own.some((s) => s.status === "waiting")) return "hold";
   if (own.every((s) => s.status === "skipped")) return "skip";
   if (own.every((s) => s.status === "done" || s.status === "skipped")) return "done";
   if (own.some((s) => s.status !== "pending")) return "on";
@@ -37,4 +39,11 @@ export function stageState(steps: readonly RunStep[], nodes: readonly string[]):
 export function stageEndedAt(steps: readonly RunStep[], nodes: readonly string[]): string | null {
   const ends = steps.filter((s) => nodes.includes(s.node) && s.ended_at).map((s) => s.ended_at as string);
   return ends.length === 0 ? null : ends.sort().at(-1) ?? null;
+}
+
+// The publish stage reads "사람 검토" while the person-review nodes are the ones waiting.
+const REVIEW_NODES: readonly string[] = ["review_gate", "human_review"];
+export function stageTitleKey(stage: { key: string }, steps: readonly RunStep[]): string {
+  const waitingReview = steps.some((s) => s.status === "waiting" && REVIEW_NODES.includes(s.node));
+  return stage.key === "st_publish" && waitingReview ? "st_review" : stage.key;
 }

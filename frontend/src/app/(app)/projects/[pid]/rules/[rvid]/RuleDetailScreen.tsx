@@ -8,7 +8,7 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, nameOr } from "../../../../../../lib/format";
+import { fill, formatDateTime, nameOr } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -144,7 +144,7 @@ function Approvals({ rule }: { rule: RuleVersionDetail }) {
       <ul>
         {approvals.map((a) => (
           <li key={`${a.approved_by}-${a.approved_at}`}>
-            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {a.approved_at} · {labelFor("approval_scope", "long_term")}
+            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {formatDateTime(a.approved_at)} · {labelFor("approval_scope", "long_term")}
             {a.run_id ? ` · ${fill(r("approval_run"), { run: a.run_id.slice(0, 8) })}` : ""}
             {a.revoked_reason ? ` · ${r("revoked_reason")}: ${a.revoked_reason}` : ""}
           </li>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, groupDecimal, joinMeta, periodText } from "./format";
+import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -36,5 +36,12 @@ describe("periodText", () => {
 describe("joinMeta", () => {
   it("drops empty parts so no empty piece is left between the dots", () => {
     expect(joinMeta(["가", "", null, undefined, "나"])).toBe("가 · 나");
+  });
+});
+
+describe("formatShortDateTime", () => {
+  it("reads a UTC instant in Korea time (UTC+9), across midnight too", () => {
+    expect(formatShortDateTime("2026-12-17T02:31:00Z")).toBe("12-17 11:31");
+    expect(formatShortDateTime("2026-12-17T16:05:00Z")).toBe("12-18 01:05");
   });
 });
