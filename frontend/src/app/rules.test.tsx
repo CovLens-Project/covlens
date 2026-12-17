@@ -82,6 +82,37 @@ describe("rules list", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("heads the mapping list with the consistency check: the excel value next to the contract value and a chip per row", async () => {
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    fireEvent.click(screen.getByRole("button", { name: L.rules.subtab_mappings }));
+    const box = await screen.findByTestId("mapping-consistency");
+    expect(within(box).getByText(L.mappings.consistency_title)).toBeTruthy();
+    expect(box.textContent).toContain("2칸 중 1칸 다름");
+    const rows = within(box).getAllByRole("row");
+    // Header plus the two mappings that carry a stored consistency result.
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.textContent).toContain("가용률");
+    expect(rows[1]!.textContent).toContain("89 %");
+    expect(rows[1]!.textContent).toContain("87 %");
+    expect(within(rows[1]!).getByText(L.finding_consistency.mismatch)).toBeTruthy();
+    expect(within(rows[2]!).getByText(L.finding_consistency.match)).toBeTruthy();
+  });
+
+  it("shows a date-valued mapping without a unit word after the date", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/projects/${PID_VL}/mappings`)).json();
+    const first = base.items[0];
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/mappings`, () =>
+        HttpResponse.json({ ...base, items: [{ ...first, value: "2019-06-30", unit: "date", consistency: null, consistency_run_id: null }], total: 1 }),
+      ),
+    );
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    fireEvent.click(screen.getByRole("button", { name: L.rules.subtab_mappings }));
+    const cell = await screen.findByText("2019-06-30");
+    expect(cell.textContent).toBe("2019-06-30");
+    expect(document.body.textContent).not.toContain("2019-06-30 date");
+  });
+
 });
 
 describe("rule detail", () => {
@@ -163,6 +194,6 @@ describe("rule detail", () => {
 
   it("shows the ApiError message when the rule is missing", async () => {
     open("a0000000-0000-4000-8000-0000000000ff");
-    expect((await screen.findByRole("alert")).textContent).toBe("not found");
+    expect((await screen.findByRole("alert")).textContent).toBe(L.api_status["404"]);
   });
 });

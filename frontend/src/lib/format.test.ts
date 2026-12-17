@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, groupDecimal } from "./format";
+import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -21,5 +21,27 @@ describe("groupDecimal", () => {
     expect(groupDecimal(undefined)).toBe("-");
     expect(groupDecimal("0.12345")).toBe("0.12345");
     expect(groupDecimal("n/a")).toBe("n/a");
+  });
+});
+
+describe("periodText", () => {
+  it("prefers the label, falls back to start ~ end, and reads an ISO range as a range", () => {
+    expect(periodText({ period_label: "2025/26 3분기", period_start: "2025-10-01", period_end: "2025-12-31" })).toBe("2025/26 3분기");
+    expect(periodText({ period_label: null, period_start: "2025-10-01", period_end: "2025-12-31" })).toBe("2025-10-01 ~ 2025-12-31");
+    expect(periodText({ period_label: "2025-04-01/2026-03-31" })).toBe("2025-04-01 ~ 2026-03-31");
+    expect(periodText({ period_label: null })).toBeNull();
+  });
+});
+
+describe("joinMeta", () => {
+  it("drops empty parts so no empty piece is left between the dots", () => {
+    expect(joinMeta(["가", "", null, undefined, "나"])).toBe("가 · 나");
+  });
+});
+
+describe("formatShortDateTime", () => {
+  it("reads a UTC instant in Korea time (UTC+9), across midnight too", () => {
+    expect(formatShortDateTime("2026-12-17T02:31:00Z")).toBe("12-17 11:31");
+    expect(formatShortDateTime("2026-12-17T16:05:00Z")).toBe("12-18 01:05");
   });
 });

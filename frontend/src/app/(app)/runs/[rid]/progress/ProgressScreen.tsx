@@ -6,23 +6,23 @@ import type { components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill, formatDateTime } from "../../../../../lib/format";
+import { fill, formatDateTime, periodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
-import { STAGES, runRefetchInterval, stageState, stageEndedAt, type StageState } from "./format";
+import { STAGES, runRefetchInterval, stageState, stageEndedAt, stageTitleKey, type StageState } from "./format";
 
 type RunDetail = components["schemas"]["RunDetail"];
 type FindingRow = components["schemas"]["FindingRow"];
 
 const t = (key: string) => labelFor("run_progress", key);
-const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait" };
-const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○" };
+const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait", hold: "s_wait" };
+const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○", hold: "○" };
 
 // Six stage tiles and their log (wireframe v3 SC-08): only stages the run has really reached, no fake percentage.
 function Stages({ run }: { run: RunDetail }) {
-  const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes) }));
+  const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes), title: t(stageTitleKey(s, run.steps)) }));
   return (
     <section className={styles.panel} aria-label={t("steps_title")}>
       <div className={styles.panelHead}>
@@ -34,7 +34,7 @@ function Stages({ run }: { run: RunDetail }) {
       <ol className={styles.run6}>
         {rows.map((s) => (
           <li key={s.key} data-stage={s.key} data-state={s.state}>
-            {MARK[s.state]} {t(s.key)}
+            {MARK[s.state]} {s.title}
             <small>{t(STATE_LABEL[s.state])}</small>
           </li>
         ))}
@@ -43,9 +43,9 @@ function Stages({ run }: { run: RunDetail }) {
       <ul className={styles.ikman} aria-label={t("log_title")}>
         {rows.map((s) =>
           s.state === "done" && s.at ? (
-            <li key={s.key}>{fill(t("log_done"), { stage: t(s.key), at: formatDateTime(s.at) })}</li>
-          ) : s.state === "on" || s.state === "fail" ? (
-            <li key={s.key}>{fill(t("log_state"), { stage: t(s.key), state: t(STATE_LABEL[s.state]) })}</li>
+            <li key={s.key}>{fill(t("log_done"), { stage: s.title, at: formatDateTime(s.at) })}</li>
+          ) : s.state === "on" || s.state === "fail" || s.state === "hold" ? (
+            <li key={s.key}>{fill(t("log_state"), { stage: s.title, state: t(STATE_LABEL[s.state]) })}</li>
           ) : null,
         )}
       </ul>
@@ -59,7 +59,7 @@ function Activity({ run, findings }: { run: RunDetail; findings: readonly Findin
   const skipped = (node: string) => run.steps.some((s) => s.node === node && s.status === "skipped");
   const c = run.counts;
   const flagged = c.caution + c.suspected_breach + c.undeterminable;
-  const head = [fill(t("act_intake"), { run_no: run.run_no }), run.period_label, run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
+  const head = [fill(t("act_intake"), { run_no: run.run_no }), periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
   return (
     <section className={styles.panel} aria-label={t("activity_title")}>
       <h2 className={styles.panelTitle}>{t("activity_title")}</h2>
@@ -88,7 +88,8 @@ function Next({ run }: { run: RunDetail }) {
   if (run.status === "queued" || run.status === "running" || run.status === "failed") return null;
   if (run.status === "waiting_supplement")
     return <StepNext note={t("supplement_note")} href={`/projects/${run.project.id}/documents`} action={t("next_supplement")} />;
-  return <StepNext note={t("done_note")} href={`/runs/${run.id}/findings`} action={t("go_findings")} />;
+  const note = run.status === "waiting_review" ? t("waiting_review_note") : run.status === "waiting_publish" ? t("waiting_publish_note") : t("done_note");
+  return <StepNext note={note} href={`/runs/${run.id}/findings`} action={t("go_findings")} />;
 }
 
 function Body({ run }: { run: RunDetail }) {

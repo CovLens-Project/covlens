@@ -103,7 +103,7 @@ export function AppShell({ children, crumbs, user, onLogout, counts, alerts }: A
           <div className={styles.user}>
             {alerts ? (
               <Link href={alerts.href} className={styles.iconButton} aria-label={alerts.label} title={alerts.label}>
-                <Icon name="bell" size={22} />
+                <Icon name="bell" size={24} />
               </Link>
             ) : null}
             <span className={styles.userName}>
@@ -111,7 +111,7 @@ export function AppShell({ children, crumbs, user, onLogout, counts, alerts }: A
               {user.displayName} · {labelFor("role", user.role)}
             </span>
             <button type="button" className={styles.iconButton} onClick={onLogout} aria-label={labelFor("auth", "logout")} title={labelFor("auth", "logout")}>
-              <Icon name="logout" size={22} />
+              <Icon name="logout" size={24} />
             </button>
           </div>
         ) : null}

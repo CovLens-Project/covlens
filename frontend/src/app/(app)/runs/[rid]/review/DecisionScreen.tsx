@@ -16,7 +16,7 @@ import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
-import { ACTIONS, EMPTY_REVISION, confirmsRun, REVISION_FIELDS, buildDecisions, crossReferencesOf, t, targetsFor, type Revision } from "./format";
+import { ACTIONS, EMPTY_REVISION, confirmsRun, REVISION_FIELDS, buildDecisions, crossReferencesOf, leftOutCount, t, targetsFor, type Revision } from "./format";
 import { RejectRun } from "./RejectRun";
 import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
@@ -129,15 +129,18 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const checklist = useQuery({ queryKey: ["checklist", rid], queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid } }) });
   const [action, setAction] = useState<DecisionAction>("approve");
   const [reason, setReason] = useState("");
-  const [targets, setTargets] = useState<string[]>([]);
-  const [option, setOption] = useState("");
+  // null = untouched: an approve starts with every waiting request selected.
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [options, setOptions] = useState<Record<string, string>>({});
   const [supplements, setSupplements] = useState<string[]>([]);
   const [revision, setRevision] = useState<Revision>(EMPTY_REVISION);
   const [confirming, setConfirming] = useState(false);
 
   const requests = review.data?.requests ?? [];
   const candidates = targetsFor(action, requests);
-  const built = buildDecisions({ action, reason, targets, option, supplements, revision }, requests);
+  const targets = picked ?? (action === "approve" ? candidates.map((r) => r.id) : []);
+  const built = buildDecisions({ action, reason, targets, options, supplements, revision }, requests);
+  const leftOut = leftOutCount(action, requests, targets);
   const locked = review.data?.locked ?? true;
   const waiting = run.data?.status === "waiting_review";
   const awaitingSupplement = run.data?.status === "waiting_supplement";
@@ -145,9 +148,9 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const published = run.data?.status === "published";
   const left = (checklist.data?.items ?? []).filter((i) => i.status === "unchecked").length;
   const blocked = !canDecide || locked || !waiting;
-  const selected = requests.find((r) => targets.includes(r.id));
+  const selected = requests.filter((r) => targets.includes(r.id));
   // D-43 (4): approving a missing_type request means "no such clause in these documents".
-  const confirmsMissing = action === "approve" && selected?.kind === "missing_type";
+  const confirmsMissing = action === "approve" && selected.some((r) => r.kind === "missing_type");
   const confirmingRun = confirmsRun(action, requests);
   const actionName = confirmingRun ? t("action_confirm_run") : confirmsMissing ? t("action_missing_type_confirm") : labelFor("decision_action", action);
 
@@ -171,8 +174,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
 
   function pickAction(next: DecisionAction) {
     setAction(next);
-    setTargets([]);
-    setOption("");
+    setPicked(null);
+    setOptions({});
     setSupplements([]);
     setRevision(EMPTY_REVISION);
   }
@@ -181,7 +184,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const submitError = !submit.isError ? null : submit.error instanceof ApiError && submit.error.status === 403 ? t("forbidden") : errorText(submit.error, t("submit_error"));
 
   const content = (
-    <>
+    <section className={runStyles.panel}>
+      <h1 className={runStyles.panelTitle}>{labelFor("review", "decide_title")}</h1>
       {run.isPending || review.isPending ? <p role="status">{t("loading")}</p> : null}
       {run.isError || review.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -190,7 +194,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
       ) : null}
       {run.data && review.data ? (
         <>
-          <ReportSummary run={run.data} />
+          <ReportSummary run={run.data} editHref={publishing && canDecide ? `/runs/${rid}/report` : undefined} />
           {checklist.data ? (
             left > 0 ? (
               <p className={runStyles.error}>{fill(t("left_line"), { count: left })}</p>
@@ -234,8 +238,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
       ) : null}
       {run.data && review.data && waiting ? (
         <>
-          <section className={runStyles.panel}>
-            <h2 className={runStyles.panelTitle}>{t("requests_title")}</h2>
+          <section className={styles.subPanel}>
+            <h2>{t("requests_title")}</h2>
             {requests.length === 0 ? (
               <p>{t("requests_none")}</p>
             ) : (
@@ -246,7 +250,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
               </ul>
             )}
           </section>
-          <section className={runStyles.panel}>
+          <section className={styles.subPanel}>
             <fieldset className={styles.fieldset}>
               <legend>{t("decision_panel")}</legend>
               <div className={styles.actionRow}>
@@ -269,14 +273,11 @@ export function DecisionScreen({ rid }: { rid: string }) {
                   {candidates.map((r) => (
                     <label key={r.id} className={styles.choice}>
                       <input
-                        type={action === "approve" || action === "revise" ? "radio" : "checkbox"}
+                        type={action === "revise" ? "radio" : "checkbox"}
                         name="target"
                         checked={targets.includes(r.id)}
                         disabled={blocked}
-                        onChange={() => {
-                          setTargets(action === "approve" || action === "revise" ? [r.id] : toggle(targets, r.id));
-                          setOption("");
-                        }}
+                        onChange={() => setPicked(action === "revise" ? [r.id] : toggle(targets, r.id))}
                       />
                       <span>
                         {labelFor("review_request_kind", r.kind)} · {r.title}
@@ -286,19 +287,30 @@ export function DecisionScreen({ rid }: { rid: string }) {
                 </div>
               </fieldset>
             ) : null}
-            {action === "approve" && selected && selected.options.length > 0 ? (
-              <fieldset className={styles.fieldset}>
-                <legend>{t("option_title")}</legend>
-                <div className={styles.choices}>
-                  {selected.options.map((o) => (
-                    <label key={o.value} className={styles.choice}>
-                      <input type="radio" name="option" value={o.value} checked={option === o.value} onChange={() => setOption(o.value)} disabled={blocked} />
-                      <span>{o.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
+            {action === "approve" && leftOut > 0 ? (
+              <p className={runStyles.warn} role="status">
+                {fill(t("left_out_warning"), { n: leftOut })}
+              </p>
             ) : null}
+            {action === "approve"
+              ? selected
+                  .filter((r) => r.options.length > 0)
+                  .map((r) => (
+                    <fieldset key={r.id} className={styles.fieldset}>
+                      <legend>
+                        {t("option_title")} · {r.title}
+                      </legend>
+                      <div className={styles.choices}>
+                        {r.options.map((o) => (
+                          <label key={o.value} className={styles.choice}>
+                            <input type="radio" name={`option-${r.id}`} value={o.value} checked={options[r.id] === o.value} onChange={() => setOptions({ ...options, [r.id]: o.value })} disabled={blocked} />
+                            <span>{o.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))
+              : null}
             {action === "revise" ? (
               <fieldset className={styles.fieldset}>
                 <legend>{t("revise_title")}</legend>
@@ -357,12 +369,13 @@ export function DecisionScreen({ rid }: { rid: string }) {
             }}
           >
             <p>{fill(t("confirm_body"), { action: actionName })}</p>
+            {leftOut > 0 ? <p className={runStyles.warn}>{fill(t("left_out_warning"), { n: leftOut })}</p> : null}
             {confirmsMissing ? <p>{t("confirm_missing_type_note")}</p> : null}
             <p className={runStyles.muted}>{reason.trim()}</p>
           </Dialog>
         </>
       ) : null}
-    </>
+    </section>
   );
   return run.data ? (
     <RunFrame run={run.data} current="decide">

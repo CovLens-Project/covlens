@@ -9,6 +9,9 @@ import { api } from "../../../lib/api";
 import { fill } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import { stateOf, t, TONE, type InboxState } from "./format";
+import { EmptyBox } from "../reports/EmptyBox";
+import reportStyles from "../reports/reports.module.css";
+import { PreDecisions } from "./PreDecisions";
 import styles from "./inbox.module.css";
 
 type FollowUpRow = components["schemas"]["FollowUpRow"];
@@ -82,8 +85,9 @@ export function InboxScreen() {
         <h1>{t("title")}</h1>
         <p className={styles.sub}>{t("intro")}</p>
       </div>
+      <PreDecisions />
       <section className={styles.panel}>
-        <div className={styles.filter}>
+        <div className={reportStyles.hfbar}>
           <label>
             {t("f_status")}
             <select value={state} onChange={(e) => setParam("state", e.target.value === "open" ? "" : e.target.value)}>
@@ -112,7 +116,8 @@ export function InboxScreen() {
             {t("load_error")}
           </p>
         ) : null}
-        {list.data ? <Table columns={columns} rows={rows} rowKey={(f) => f.id} emptyText={`${t("empty")} ${t("empty_hint")}`} /> : null}
+        {list.data && rows.length === 0 ? <EmptyBox title={t("empty")} hint={t("empty_hint")} /> : null}
+        {list.data && rows.length > 0 ? <Table columns={columns} rows={rows} rowKey={(f) => f.id} emptyText="" /> : null}
       </section>
     </div>
   );

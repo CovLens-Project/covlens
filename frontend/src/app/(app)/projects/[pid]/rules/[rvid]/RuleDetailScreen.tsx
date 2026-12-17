@@ -8,7 +8,7 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, nameOr } from "../../../../../../lib/format";
+import { fill, formatDateTime, nameOr } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -88,8 +88,8 @@ function EvidencePanel({ evidence }: { evidence: readonly Evidence[] }) {
   }
 
   return (
-    <section className={styles.panel} aria-label={r("evidence_title")}>
-      <h2>{r("evidence_title")}</h2>
+    <section className={styles.inner} aria-label={r("evidence_title")}>
+      <h3>{r("evidence_title")}</h3>
       {evidence.length === 0 ? <p className={styles.muted}>{r("no_evidence")}</p> : null}
       {hasClause ? (
         <div className={styles.row}>
@@ -115,16 +115,16 @@ function Condition({ rule }: { rule: RuleVersionDetail }) {
   ];
   const deductions = rule.deductions ?? [];
   return (
-    <section className={styles.panel} aria-label={r("condition_title")}>
-      <h2>{r("condition_title")}</h2>
-      <dl className={styles.cards}>
+    <section className={styles.inner} aria-label={r("condition_title")}>
+      <h3>{r("condition_title")}</h3>
+      <dl className={styles.condRows}>
         {rows.map(([k, v]) => (
-          <div key={k} className={styles.card}>
+          <div key={k} className={styles.condRow}>
             <dt>{k}</dt>
             <dd>{v}</dd>
           </div>
         ))}
-        <div className={styles.card}>
+        <div className={styles.condRow}>
           <dt>{r("deductions")}</dt>
           <dd>{deductions.length === 0 ? r("no_deductions") : deductions.map((d) => JSON.stringify(d)).join(", ")}</dd>
         </div>
@@ -138,13 +138,13 @@ function Condition({ rule }: { rule: RuleVersionDetail }) {
 function Approvals({ rule }: { rule: RuleVersionDetail }) {
   const approvals = rule.approvals ?? [];
   return (
-    <section className={styles.panel} aria-label={r("approvals_title")}>
-      <h2>{r("approvals_title")}</h2>
+    <section className={styles.inner} aria-label={r("approvals_title")}>
+      <h3>{r("approvals_title")}</h3>
       {approvals.length === 0 ? <p className={styles.muted}>{r("no_approvals")}</p> : null}
       <ul>
         {approvals.map((a) => (
           <li key={`${a.approved_by}-${a.approved_at}`}>
-            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {a.approved_at} · {labelFor("approval_scope", "long_term")}
+            {r("approved_by")} {a.approved_by.slice(0, 8)} · {r("approved_at")} {formatDateTime(a.approved_at)} · {labelFor("approval_scope", "long_term")}
             {a.run_id ? ` · ${fill(r("approval_run"), { run: a.run_id.slice(0, 8) })}` : ""}
             {a.revoked_reason ? ` · ${r("revoked_reason")}: ${a.revoked_reason}` : ""}
           </li>
@@ -165,11 +165,13 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
   const interpretations = rule?.interpretations ?? [];
   return (
     <ProjectFrame pid={pid} active="rules">
-      <p>
-        <Link className={styles.link} href={`/projects/${pid}/rules`}>
-          {r("back")}
-        </Link>
-      </p>
+      <div className={`${styles.row} ${styles.subtabs}`} role="group" aria-label={r("subtabs_label")}>
+        {(["rules", "mappings", "alert_policy"] as const).map((k) => (
+          <Link key={k} className={`${styles.pill} ${k === "rules" ? styles.pillActive : ""}`} href={k === "rules" ? `/projects/${pid}/rules` : `/projects/${pid}/rules?tab=${k}`}>
+            {r(`subtab_${k}`)}
+          </Link>
+        ))}
+      </div>
       {query.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
       {query.isError ? (
         <p role="alert" className={styles.error}>
@@ -182,7 +184,6 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
             <h2 className={styles.row}>
               {r("detail_title")} · {rule.slot_key}
               <RuleStatusBadge status={rule.status} />
-             
             </h2>
             <p className={styles.muted}>
               {r("col_author")} {authorLabel(rule.author)}
@@ -199,13 +200,12 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
               )}
             </p>
             <p className={styles.muted}>{r("approve_elsewhere")}</p>
-          </section>
           <div className={styles.cols}>
             <div>
               <Condition rule={rule} />
               {rule.status === "needs_human" ? (
-                <section className={styles.panel} aria-label={r("interpretations_title")}>
-                  <h2>{r("interpretations_title")}</h2>
+                <section className={styles.inner} aria-label={r("interpretations_title")}>
+                  <h3>{r("interpretations_title")}</h3>
                   <p className={styles.muted}>{r("interpretations_note")}</p>
                   <ul>
                     {interpretations.map((i) => (
@@ -220,6 +220,12 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
             </div>
             <EvidencePanel evidence={rule.evidence ?? []} />
           </div>
+          <div className={styles.detailFoot}>
+            <Link className={`${styles.cta} ${styles.backLink}`} href={`/projects/${pid}/rules`}>
+              {r("back")}
+            </Link>
+          </div>
+          </section>
         </>
       ) : null}
     </ProjectFrame>

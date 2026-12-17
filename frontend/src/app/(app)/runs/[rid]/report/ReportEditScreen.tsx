@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { LABELS_KO, type components } from "@covlens/contracts";
-import { labelFor } from "../../../../../components/ui/labels";
 import { Button } from "../../../../../components/ui";
 import { api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { errorText } from "../../../../../lib/errors";
+import { describeEvidence } from "../findings/format";
 import { fill } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
@@ -60,9 +60,13 @@ function Editor({ run, draft, canEdit, onSaved }: { run: components["schemas"]["
   const setSection = (id: number, fn: (s: EditSection) => EditSection) => setSections(sections.map((s) => (s.id === id ? fn(s) : s)));
   const edited = draft.edited_by !== null;
   // A new sentence needs a source too (03 §4.8): the picker offers what this run's draft already cites.
-  const known = new Map<string, string>();
-  for (const sec of draft.sections) for (const x of sec.sentences) for (const e of x.evidence ?? []) known.set(e.evidence_id, e.kind);
-  const evidenceName = (id: string) => `${known.has(id) ? labelFor("evidence_kind", known.get(id) ?? "") : ""} ${id}`.trim();
+  const known = new Map<string, Parameters<typeof describeEvidence>[0]>();
+  for (const sec of draft.sections) for (const x of sec.sentences) for (const e of x.evidence ?? []) known.set(e.evidence_id, e);
+  // Readable name from the evidence the draft carries (document and clause, cell, formula); the raw id only when the response has nothing to name it by.
+  const evidenceName = (id: string) => {
+    const e = known.get(id);
+    return e ? describeEvidence(e) : id;
+  };
   const setEvidence = (sid: number, n: number, fn: (ids: string[]) => string[]) =>
     setSection(sid, (cur) => ({ ...cur, sentences: cur.sentences.map((y, j) => (j === n ? { ...y, evidence_ids: fn(y.evidence_ids) } : y)) }));
 

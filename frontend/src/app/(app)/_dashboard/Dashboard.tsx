@@ -7,7 +7,9 @@ import type { components } from "@covlens/contracts";
 import { Icon, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, joinMeta, periodText } from "../../../lib/format";
+import { rowTitle } from "../../../lib/rowTitle";
+import { Badge } from "../../../components/ui";
 import { AssetCell, VerdictSummary } from "../projects/AssetCell";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./dashboard.module.css";
@@ -15,6 +17,7 @@ import styles from "./dashboard.module.css";
 type ProjectSummary = components["schemas"]["ProjectSummary"];
 type TodoItem = components["schemas"]["TodoItem"];
 type RecentRun = components["schemas"]["RecentRun"];
+type AttentionFinding = components["schemas"]["AttentionFinding"];
 type DashboardKpis = components["schemas"]["DashboardKpis"];
 
 const t = (key: string) => labelFor("dashboard", key);
@@ -58,15 +61,38 @@ function TodoRow({ item, n }: { item: TodoItem; n: number }) {
   );
 }
 
-type Kpi = { key: string; icon: IconName; tone: string | undefined; label: string; value: string; sub: string; zero: boolean };
+// Same shape as a to-do row: "period · item: flag" over "asset · reason". The verdict badge replaces a priority
+// label because the server ranks by verdict only (D-59).
+function AttentionRow({ item, n }: { item: AttentionFinding; n: number }) {
+  const f = item.finding;
+  const flags = [...new Set(f.flags)].map((flag) => labelFor("flag", flag)).join(" · ");
+  const name = rowTitle(f.item_key, f.title);
+  const title = `${item.period_label} · ${name}${flags === "" ? "" : `: ${flags}`}`;
+  const reasons = f.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ");
+  return (
+    <li className={styles.todo} data-attention={f.verdict}>
+      <span className={styles.pno}>{n}</span>
+      <Badge verdict={f.verdict} />
+      <span className={styles.pmain}>
+        <b>{title}</b>
+        <small>{joinMeta([item.project.name, reasons || (f.rule_titles ?? []).join(" · ")])}</small>
+      </span>
+      <Link className={styles.btn} href={`/runs/${f.run_id}/findings/${f.id}`}>
+        {t("attention_open")} <span aria-hidden="true">→</span>
+      </Link>
+    </li>
+  );
+}
+
+type Kpi = { key: string; icon: IconName; tone: string | undefined; label: string; value: string; zero: boolean };
 
 function kpis(k: DashboardKpis): Kpi[] {
   return [
-    { key: "assets", icon: "layers", tone: styles.kNone, label: t("kpi_assets"), value: String(k.assets), sub: fill(t("kpi_assets_sub"), { count: k.assets }), zero: false },
-    { key: "checks", icon: "checkSquare", tone: styles.kNone, label: t("kpi_checks"), value: `${k.checks_done} / ${k.checks_total}`, sub: t("kpi_checks_sub"), zero: false },
-    { key: "breach", icon: "alert", tone: styles.kBad, label: t("kpi_breach"), value: String(k.suspected_breach), sub: t("kpi_breach_sub"), zero: k.suspected_breach === 0 },
-    { key: "caution", icon: "alert", tone: k.caution > 0 ? styles.kWarn : styles.kNone, label: t("kpi_caution"), value: String(k.caution), sub: fill(t("kpi_caution_sub"), { count: k.undeterminable }), zero: k.caution === 0 },
-    { key: "review", icon: "checkSquare", tone: styles.kAsk, label: t("kpi_review"), value: String(k.review_pending), sub: t("kpi_review_sub"), zero: false },
+    { key: "assets", icon: "layers", tone: styles.kDate, label: t("kpi_assets"), value: String(k.assets), zero: false },
+    { key: "checks", icon: "checkSquare", tone: styles.kDate, label: t("kpi_checks"), value: `${k.checks_done} / ${k.checks_total}`, zero: false },
+    { key: "breach", icon: "alert", tone: styles.kBad, label: t("kpi_breach"), value: String(k.suspected_breach), zero: k.suspected_breach === 0 },
+    { key: "caution", icon: "alert", tone: k.caution > 0 ? styles.kWarn : undefined, label: t("kpi_caution"), value: String(k.caution), zero: k.caution === 0 },
+    { key: "review", icon: "checkSquare", tone: undefined, label: t("kpi_review"), value: String(k.review_pending), zero: false },
   ];
 }
 
@@ -76,7 +102,7 @@ const RISK_COLUMNS: readonly Column<ProjectSummary>[] = [
   { key: "country", header: t("col_country"), render: (p) => (p.profile ? labelFor("country", p.profile.country) : t("none")) },
   { key: "readiness", header: t("col_readiness"), render: (p) => (p.readiness ? <span className={p.readiness === "ready" ? styles.tagOk : styles.tagWarn}>{labelFor("readiness", p.readiness)}</span> : t("none")) },
   { key: "actual", header: t("col_latest_actual"), render: (p) => dash(p.latest_actual_date) },
-  { key: "check", header: t("col_latest_check"), render: (p) => dash(p.latest_run?.period_label) },
+  { key: "check", header: t("col_latest_check"), render: (p) => dash(p.latest_run ? periodText(p.latest_run) : null) },
   { key: "verdict", header: t("col_verdict"), render: (p) => <VerdictSummary counts={p.latest_run?.counts} /> },
   { key: "next", header: t("col_next_test"), render: (p) => dash(p.next_test_date) },
   { key: "review", header: t("col_review"), render: (p) => (p.review_pending === null || p.review_pending === undefined ? t("none") : fill(t("review_count"), { count: p.review_pending })) },
@@ -104,7 +130,7 @@ const recentColumns = (typeOf: (pid: string) => AssetType | undefined): readonly
     ),
   },
   { key: "type", header: t("col_type"), render: (r) => labelFor("check_reason", r.reason) },
-  { key: "period", header: t("col_period"), render: (r) => r.period_label },
+  { key: "period", header: t("col_period"), render: (r) => periodText({ period_label: r.period_label }) },
   { key: "status", header: t("col_status"), render: (r) => <span className={styles.tag}>{labelFor("run_status", r.run.status)}</span> },
   { key: "report", header: t("col_report"), render: (r) => (r.report_version === null || r.report_version === undefined ? t("none") : `v${r.report_version}`) },
   { key: "at", header: t("col_run_at"), render: (r) => formatDateTime(r.run.created_at) },
@@ -121,6 +147,7 @@ export function Dashboard() {
   const d = query.data;
   const done = d ? (d.status_counts.published ?? 0) : 0;
   const total = d ? d.kpis.checks_total : 0;
+  const attention = d?.attention_findings ?? [];
   return (
     <div className={styles.page}>
       <div className={styles.hero}>
@@ -159,7 +186,6 @@ export function Dashboard() {
                 <div>
                   <b>{k.label}</b>
                   <div className={styles.metric}>{k.value}</div>
-                  <small>{k.sub}</small>
                 </div>
               </div>
             ))}
@@ -187,19 +213,32 @@ export function Dashboard() {
           <section className={styles.panel} aria-labelledby="dash-todos">
             <div className={styles.panelHead}>
               <h2 id="dash-todos">
-                {t("todos_title")} <small>{fill(t("todos_count"), { count: d.todos.length })}</small>
+                {t("todos_title")} <small>{fill(t("todos_count"), { count: d.todos.length + attention.length })}</small>
               </h2>
-              <span className={styles.tag}>{t("todos_sort")}</span>
             </div>
-            {d.todos.length === 0 ? (
-              <p className={styles.muted}>{t("no_todos")}</p>
-            ) : (
-              <ol className={styles.plist}>
-                {d.todos.map((item, i) => (
-                  <TodoRow key={`${item.task}-${item.project.id}-${i}`} item={item} n={i + 1} />
-                ))}
-              </ol>
-            )}
+            {d.todos.length + attention.length === 0 ? <p className={styles.muted}>{t("no_todos")}</p> : null}
+            {attention.length > 0 ? (
+              <>
+                <h3 className={styles.group}>
+                  {t("attention_title")} <small>{attention.length}</small>
+                </h3>
+                <ol className={styles.plist} data-group="attention">
+                  {attention.map((item, i) => (
+                    <AttentionRow key={item.finding.id} item={item} n={i + 1} />
+                  ))}
+                </ol>
+              </>
+            ) : null}
+            {d.todos.length > 0 ? (
+              <>
+                {attention.length > 0 ? <h3 className={styles.group}>{t("tasks_title")}</h3> : null}
+                <ol className={styles.plist} data-group="todos">
+                  {d.todos.map((item, i) => (
+                    <TodoRow key={`${item.task}-${item.project.id}-${i}`} item={item} n={i + 1} />
+                  ))}
+                </ol>
+              </>
+            ) : null}
           </section>
           <section className={styles.panel} aria-labelledby="dash-risky">
             <h2 id="dash-risky">

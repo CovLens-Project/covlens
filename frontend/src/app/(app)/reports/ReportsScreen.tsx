@@ -7,10 +7,11 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, joinMeta, periodText } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { marketLines } from "../runs/MarketItems";
 import { AssetThumb } from "../projects/AssetThumb";
+import { EmptyBox } from "./EmptyBox";
 import { PublicationDoc, PublicationExtras, ReportDoc } from "./PublicationBody";
 import { ChipRow, FilterBar, type Chip } from "./FilterBar";
 import styles from "./reports.module.css";
@@ -25,7 +26,7 @@ const t = (key: string) => labelFor("report_list", key);
 type ReportState = "draft" | "published" | "superseded";
 const stateOf = (r: ReportListItem): ReportState => (!r.published ? "draft" : r.superseded ? "superseded" : "published");
 const keyOf = (r: ReportListItem) => (r.publication_id ? `pub:${r.publication_id}` : `draft:${r.run_id}`);
-const periodOf = (r: ReportListItem) => r.period_label ?? "";
+const periodOf = (r: ReportListItem) => periodText(r) ?? "";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
@@ -33,7 +34,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // No file leaves through the API (CLAUDE.md 보안: no original-file download endpoint).
 function download(p: Publication) {
   const name = p.project?.name ?? "";
-  const period = p.period_label ?? "";
+  const period = periodText(p) ?? "";
   const body = p.cause_report.map((s) => `<h2>${esc(rowTitle(s.key, s.title))}</h2><ul>${s.sentences.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>`).join("");
   // Same lines as the screen's market section; omitted when the bundle has none (old publications carry null).
   const market = p.market ?? [];
@@ -65,7 +66,7 @@ function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: 
   return (
     <section className={styles.panel} aria-labelledby="rep-preview">
       <h2 id="rep-preview">{fill(t("pub_title"), { version: p.version })}</h2>
-      <p className={styles.meta}>{fill(t("pub_meta"), { asset: name, period: p.period_label ?? "", run: p.run_no ?? "", at: formatDateTime(p.published_at) })}</p>
+      <p className={styles.meta}>{joinMeta([name, periodText(p), p.run_no, fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
       <div className={styles.rpv}>
         <div>
           <PublicationDoc pub={p} />
@@ -107,7 +108,7 @@ function DraftPanel({ row }: { row: ReportListItem }) {
           {t("draft_tag")}
         </span>
       </h2>
-      <p className={styles.meta}>{fill(t("draft_meta"), { asset: name, period: periodOf(row) })}</p>
+      <p className={styles.meta}>{joinMeta([name, periodOf(row), t("draft_note")])}</p>
       <div className={styles.rpv}>
         {q.data ? <ReportDoc name={name} period={periodOf(row)} date={null} sections={q.data.sections} /> : q.isError ? <p role="alert" className={styles.error}>{t("draft_error")}</p> : <p role="status">{t("loading")}</p>}
         <div className={styles.side}>
@@ -164,7 +165,7 @@ export function ReportsScreen() {
         </span>
       ),
     },
-    { key: "period", header: t("col_period"), render: periodOf },
+    { key: "period", header: t("col_period"), render: (r) => periodOf(r) || t("none") },
     { key: "kind", header: t("col_kind"), render: (r) => (r.reason ? labelFor("check_reason", r.reason) : "") },
     {
       key: "run",
@@ -220,7 +221,8 @@ export function ReportsScreen() {
             {t("load_error")}
           </p>
         ) : null}
-        {list.data ? <Table columns={columns} rows={rows} rowKey={keyOf} emptyText={`${t("empty")} ${t("empty_hint")}`} selectedKey={selected ? keyOf(selected) : undefined} /> : null}
+        {list.data && rows.length === 0 ? <EmptyBox title={t("empty")} hint={t("empty_hint")} /> : null}
+        {list.data && rows.length > 0 ? <Table columns={columns} rows={rows} rowKey={keyOf} emptyText="" selectedKey={selected ? keyOf(selected) : undefined} /> : null}
       </section>
       {selected?.publication_id ? <PublicationPanel key={selected.publication_id} pubid={selected.publication_id} onSelect={(sel) => setParams({ sel, state: "", period: "" })} /> : null}
       {selected && !selected.published ? <DraftPanel key={selected.run_id} row={selected} /> : null}

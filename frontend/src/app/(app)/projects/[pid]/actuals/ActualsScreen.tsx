@@ -9,6 +9,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { ProjectFrame } from "../ProjectHeader";
+import { ReferenceMarket } from "./ReferenceMarket";
 import { OutagesPanel, SeriesPanel, TABLE_ROW_LIMIT } from "./Series";
 import styles from "../assetTabs.module.css";
 
@@ -81,6 +82,7 @@ export function ActualsScreen({ pid }: { pid: string }) {
         {list.isError ? <p role="alert">{errorText(list.error, t("load_error"))}</p> : null}
         {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(a) => a.id} emptyText={t("no_actuals")} /> : null}
       </section>
+      <ReferenceMarket pid={pid} />
       <section className={styles.panel} aria-label={t("actuals_filter")}>
         <h2>{t("actuals_filter")}</h2>
         <div className={styles.row}>

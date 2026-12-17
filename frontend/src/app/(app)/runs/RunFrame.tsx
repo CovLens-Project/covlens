@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { RunStatus, components } from "@covlens/contracts";
 import { Stepper, useCrumbs, type Step } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill } from "../../../lib/format";
+import { fill, formatShortDateTime, joinMeta, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./runs.module.css";
 
@@ -22,14 +22,13 @@ const STILL_RUNNING: readonly RunStatus[] = ["queued", "running"];
 
 const p = (key: string) => labelFor("run_progress", key);
 
-// "VL-R4 · 2024/25 연간 · 기준일 2025-03-31 · 분기 마감 · rev 1 · 다음 테스트 2025-03-31" (wireframe v3 .qrun).
+// "2025/26 3분기 · 가용률 · 기준일 2025-12-31" (prototype .qrun); the run number sits in the breadcrumb and the first step.
 export function runMeta(run: RunDetail): string {
-  const parts = [run.run_no, run.period_label ?? `${run.period.start} ~ ${run.period.end}`, `${p("reference_date")} ${run.reference_date}`];
-  if (run.reason) parts.push(labelFor("check_reason", run.reason));
-  if (run.revision != null) parts.push(fill(p("revision"), { n: run.revision }));
-  parts.push(`${p("next_test")} ${run.next_test_date ?? "-"}`);
-  return parts.join(" · ");
+  return joinMeta([periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), `${p("reference_date")} ${run.reference_date}`]);
 }
+
+// "12-17 19:44": the run's creation time in Korea time, as the prototype's run title shows it.
+const intakeAt = (iso: string) => fill(p("intake_at"), { at: formatShortDateTime(iso) });
 
 function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistResponse"] | undefined) {
   const running = STILL_RUNNING.includes(run.status);
@@ -40,7 +39,7 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
   return {
     running,
     checklistDone,
-    progress: fill(p("tail_run"), { run_no: run.run_no, status: labelFor("run_status", run.status) }),
+    progress: [intakeAt(run.created_at), ...(c.undeterminable > 0 ? [p("some_undeterminable")] : [])].join(" · "),
     findings: running ? p("tail_locked") : fill(p("tail_items"), { count: items }),
     checklist: running
       ? p("tail_locked")
@@ -54,13 +53,19 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
 // Run header shared by the four run steps (wireframe v3 .qhead): asset picker, run line,
 // pinned inputs and the step bar with each step's tail.
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
-  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${run.run_no}` }]);
+  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${intakeAt(run.created_at)}` }]);
   const router = useRouter();
+  const [inputsOpen, setInputsOpen] = useState(false);
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("/v1/projects", { query: { limit: 500 } }) });
   const checklist = useQuery({
     queryKey: ["checklist", run.id],
     enabled: !STILL_RUNNING.includes(run.status),
     queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid: run.id } }),
+  });
+  const review = useQuery({
+    queryKey: ["review", run.id],
+    enabled: run.status === "waiting_review",
+    queryFn: () => api.get("/v1/runs/{rid}/review", { params: { rid: run.id } }),
   });
   const list = projects.data?.items ?? [];
   const self = list.find((x) => x.id === run.project.id);
@@ -70,7 +75,8 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
   const step = (key: RunStepKey, label: string, icon: Step["icon"], href: string): Step => {
     const i = ORDER.indexOf(key);
     const locked = (tails.running && i > 0) || (key === "decide" && !tails.checklistDone && !published);
-    const done = i < at || (key === "progress" && !tails.running) || (key === "decide" && published);
+    // Once the run has stopped its findings exist, so steps 1 and 2 are done wherever the reader is.
+    const done = i < at || ((key === "progress" || key === "findings") && !tails.running) || (key === "decide" && published) || (key === "checklist" && tails.checklistDone);
     return { key, label, icon, href, sub: tails[key], state: locked ? "locked" : done ? "done" : undefined };
   };
   const steps: Step[] = [
@@ -79,6 +85,26 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
     step("checklist", labelFor("review", "checklist_title"), "list", `/runs/${run.id}/review`),
     step("decide", labelFor("review", "decide_title"), "report", `/runs/${run.id}/review/decide`),
   ];
+
+  // Grey strip under the steps (prototype .qhold): what is left before the report can go out, one black button.
+  // The run carries its own tally (D-60); the two lists are the fallback for older responses.
+  const tally = run.review_tally
+    ? { decide: run.review_tally.decisions, check: run.review_tally.checklist_unchecked }
+    : review.data && checklist.data
+      ? { decide: review.data.requests.length, check: checklist.data.items.filter((i) => i.status === "unchecked").length }
+      : null;
+  const unchecked = tally?.check ?? 0;
+  const hold =
+    run.status === "waiting_review" && tally
+      ? {
+          title: p("hold_title"),
+          note: fill(p("hold_note"), tally),
+          href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`,
+          action: p("hold_open"),
+        }
+      : run.status === "waiting_publish"
+        ? { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") }
+        : null;
 
   // Picking another asset opens its latest run, or the quarterly list when it has none.
   function pick(pid: string) {
@@ -90,7 +116,7 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
     <div className={styles.page}>
       <section className={styles.frame}>
         <div className={styles.frameHead}>
-          <AssetThumb type={self?.profile?.asset_type} size="md" />
+          <AssetThumb type={self?.profile?.asset_type} size="sm" />
           <div className={styles.frameRun}>
             <select className={styles.assetPick} aria-label={p("pick_asset")} value={run.project.id} onChange={(e) => pick(e.target.value)}>
               {self ? null : <option value={run.project.id}>{run.project.name}</option>}
@@ -106,21 +132,40 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
             {p("list_button")}
           </Link>
         </div>
-        <p className={styles.pinned}>
-          <strong className={styles.pinnedTitle}>{p("pinned_title")}</strong>
+        <details className={styles.qfix} open={inputsOpen} onToggle={(e) => setInputsOpen(e.currentTarget.open)}>
+          <summary>
+            <strong>{p("inputs_used")}</strong>
+            <span className={styles.qfixCount}>{fill(p("inputs_count"), { count: run.inputs.length })}</span>
+            <span className={styles.qfixToggle}>{inputsOpen ? p("inputs_close") : p("inputs_open")}</span>
+          </summary>
           {run.inputs.length === 0 ? (
-            <span className={styles.muted}>{p("pinned_none")}</span>
+            <p className={styles.muted}>{p("pinned_none")}</p>
           ) : (
-            run.inputs.map((i) => (
-              <span key={`${i.role}-${i.sha256}`} className={styles.chip}>
-                {labelFor("document_role", i.role)} · {i.title} · {i.version_label}
-              </span>
-            ))
+            <ul className={styles.qfixList}>
+              {run.inputs.map((i) => (
+                <li key={`${i.role}-${i.sha256}`}>
+                  <small>{labelFor("document_role", i.role)}</small>
+                  <span>
+                    {i.title} · {i.version_label}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-        </p>
+        </details>
         <div className={styles.frameSteps}>
           <Stepper steps={steps} current={current} label={p("steps_title")} title={p("soon")} />
         </div>
+        {hold ? (
+          <div className={styles.hold} role="status">
+            <span>
+              <b>{hold.title}</b> · {hold.note}
+            </span>
+            <Link className={styles.primary} href={hold.href}>
+              {hold.action} <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        ) : null}
       </section>
       {children}
     </div>

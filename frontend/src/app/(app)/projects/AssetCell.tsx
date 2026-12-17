@@ -30,6 +30,8 @@ const TONE: Record<(typeof ORDER)[number], string | undefined> = { suspected_bre
 
 // "정상 1" style summary of the latest run: one tag per verdict that occurred, with its count.
 export function VerdictSummary({ counts }: { counts: RunCounts | null | undefined }) {
+  // A run whose counts are null (none produced yet) is "-"; no run at all, or all-zero counts, read "no verdict".
+  if (counts === null) return <span className={styles.sub}>{labelFor("projects", "none")}</span>;
   const shown = counts ? ORDER.filter((v) => counts[v] > 0) : [];
   if (!counts || shown.length === 0) return <span className={styles.sub}>{labelFor("projects", "no_verdict")}</span>;
   return (

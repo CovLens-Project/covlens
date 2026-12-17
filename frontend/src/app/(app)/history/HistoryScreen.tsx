@@ -8,8 +8,10 @@ import type { components } from "@covlens/contracts";
 import { Dialog, Icon, Pager, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { eventLabel, isSystemActor } from "../../../lib/audit";
+import { fill, formatDateTime, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
+import { EmptyBox } from "../reports/EmptyBox";
 import { ChipRow, FilterBar, type Chip } from "../reports/FilterBar";
 import reportStyles from "../reports/reports.module.css";
 import styles from "./history.module.css";
@@ -25,10 +27,10 @@ const t = (key: string) => labelFor("history", key);
 const PAGE = 20;
 const KINDS: readonly HistoryKind[] = ["decision", "rule", "run", "data"];
 const KIND_ICON: Record<HistoryKind, IconName> = { decision: "report", rule: "file", run: "clock", data: "layers" };
-const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
+const periodOf = (r: RunSummary) => periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? "";
 
 // Wireframe v3 RSTEP: where a run stands, by its status.
-function stageOf(s: RunStatus): string {
+export function stageOf(s: RunStatus): string {
   switch (s) {
     case "queued":
       return t("stage_queued");
@@ -57,7 +59,7 @@ function partsOf(iso: string) {
   return { year: p.year ?? "", month, day: Number(p.day), time: `${p.dayPeriod ?? ""} ${p.hour ?? ""}:${p.minute ?? ""}`, quarter: fill(t("quarter"), { year: p.year ?? "", from: q * 3 + 1, to: q * 3 + 3 }) };
 }
 
-function RunDetailPanel({ run, runs, report, assetName, type }: { run: RunSummary; runs: readonly RunSummary[]; report: ReportListItem | undefined; assetName: string; type: AssetType | undefined }) {
+export function RunDetailPanel({ run, runs, report, assetName, type }: { run: RunSummary; runs: readonly RunSummary[]; report: ReportListItem | undefined; assetName: string; type: AssetType | undefined }) {
   const detail = useQuery({ queryKey: ["run", run.id], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid: run.id } }) });
   const c = run.counts;
   const later = runs.filter((r) => r.previous_run_no === run.run_no);
@@ -138,10 +140,11 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
     if (groups.at(-1)?.q !== q) groups.push({ q, rows: [] });
     groups.at(-1)?.rows.push({ x, i: start + j });
   });
-  const human = (x: HistoryItem) => x.actor !== "agent";
+  const human = (x: HistoryItem) => x.actor !== "agent" && !isSystemActor(x.actor);
+  const actorText = (x: HistoryItem) => (isSystemActor(x.actor) ? t("system") : human(x) ? (x.actor_name ?? t("person")) : t("agent"));
   const cur = open === null ? undefined : list[open];
 
-  if (items.length === 0) return <p className={reportStyles.muted}>{`${t("audit_empty")} ${t("audit_empty_hint")}`}</p>;
+  if (items.length === 0) return <EmptyBox title={t("audit_empty")} hint={t("audit_empty_hint")} />;
   return (
     <>
       <div className={styles.kinds} role="group" aria-label={t("audit_title")}>
@@ -180,9 +183,9 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
                       <Icon name={KIND_ICON[x.kind]} size={15} />
                     </span>
                     <span className={styles.atext}>
-                      <b>{x.summary}</b>
+                      <b>{eventLabel(x.summary)}</b>
                       <small>
-                        {human(x) ? (x.actor_name ?? t("person")) : t("agent")} · {labelFor("history_kind", x.kind)}
+                        {actorText(x)} · {labelFor("history_kind", x.kind)}
                         {many ? ` · ${nameOf(x.project_id)}` : ""}
                       </small>
                     </span>
@@ -206,7 +209,7 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
               </span>
               <div>
                 <small>{labelFor("history_kind", cur.kind)}</small>
-                <h3>{cur.summary}</h3>
+                <h3>{eventLabel(cur.summary)}</h3>
                 <p>{formatDateTime(cur.at)}</p>
               </div>
               <span className={reportStyles.tag}>{human(cur) ? t("d_who_human") : t("d_who_agent")}</span>
@@ -220,7 +223,7 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
               </div>
               <div>
                 <small>{t("t_actor")}</small>
-                <b>{human(cur) ? (cur.actor_name ?? t("person")) : t("agent")}</b>
+                <b>{actorText(cur)}</b>
               </div>
               <div>
                 <small>{t("t_run")}</small>
@@ -350,7 +353,7 @@ export function HistoryScreen() {
         <ChipRow label={t("f_asset")} chips={assetChips} value={asset} onChange={(v) => setParams({ project: v, period: "", run: "" })} />
         <ChipRow label={t("f_period")} chips={periodChips} value={period} onChange={(v) => setParams({ period: v, run: "" })} />
       </FilterBar>
-      <div className={styles.afilter}>
+      <div className={reportStyles.hfbar}>
         {select(t("f_reason"), reason, reasons.map((x) => ({ value: x, label: labelFor("check_reason", x) })), "reason")}
         {select(t("f_status"), status, statuses.map((x) => ({ value: x, label: labelFor("run_status", x) })), "status")}
         <input
@@ -373,7 +376,8 @@ export function HistoryScreen() {
             {t("load_error")}
           </p>
         ) : null}
-        {runs.data ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText={`${t("runs_empty")} ${t("runs_empty_hint")}`} selectedKey={selected?.id} /> : null}
+        {runs.data && rows.length === 0 ? <EmptyBox title={t("runs_empty")} hint={t("runs_empty_hint")} /> : null}
+        {runs.data && rows.length > 0 ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText="" selectedKey={selected?.id} /> : null}
       </section>
       {selected ? <RunDetailPanel key={selected.id} run={selected} runs={allRuns} report={reportOf(selected.id)} assetName={nameOf(selected.project.id) || selected.project.name} type={typeOf(selected.project.id)} /> : null}
       <section className={reportStyles.panel} aria-labelledby="hist-audit">

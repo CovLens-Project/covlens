@@ -7,7 +7,7 @@ import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { RID_R1, RID_R2 } from "../mocks/findings";
 import { currentPath, resetNavigation } from "../mocks/navigation";
-import { PUB_AT1, PUB_AT2, PUB_VL1 } from "../mocks/reports";
+import { PUB_AT1, PUB_AT2, PUB_VL1, publicationOf } from "../mocks/reports";
 import { checkAll, checklistOf, decisionsOf, draftVersionsOf, publishOf, putDraft } from "../mocks/review";
 import { peekRun, resetRuns, setRunStatus } from "../mocks/runs";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -195,15 +195,38 @@ describe("publish (screens 45, 46)", () => {
 });
 
 describe("publication (screen 47)", () => {
+  it("leaves no empty piece in the header when the period label is missing", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/publications/:pubid`, () => HttpResponse.json({ ...publicationOf(PUB_AT2)!, period_label: null })));
+    render(wrap(<PublicationScreen pubid={PUB_AT2} />));
+    const meta = (await screen.findByText(/담당자 승인/)).textContent ?? "";
+    expect(meta).not.toMatch(/·\s*·/);
+    expect(meta.startsWith("·")).toBe(false);
+  });
+
+  it("heads the issued report with its start ~ end when the period has no label", async () => {
+    const base = publicationOf(PUB_AT2)!;
+    server.use(http.get(`${MOCK_API_BASE}/v1/publications/:pubid`, () => HttpResponse.json({ ...base, period_label: null, period_start: "2030-04-01", period_end: "2030-06-30" })));
+    render(wrap(<PublicationScreen pubid={PUB_AT2} />));
+    // Once in the page header line and once in the document head.
+    expect(await screen.findAllByText(/2030-04-01 ~ 2030-06-30/, { selector: "p" })).toHaveLength(2);
+  });
+
   it("shows the verdict table, cause report, watchlist, questionnaire, comment and the previous version link", async () => {
     render(wrap(<PublicationScreen pubid={PUB_AT2} />));
     expect(await screen.findByText(L.publication.verdict_table)).toBeTruthy();
     const table = screen.getByRole("table");
     expect(within(table).getByText("가용률")).toBeTruthy();
     expect(table.querySelector('[data-verdict="suspected_breach"]')).not.toBeNull();
+    // Table rows carry their flags (frontend/CLAUDE.md): pending approval and human check are never dropped.
+    expect(within(table).getByText(L.flag.pending_approval)).toBeTruthy();
+    expect(within(table).getByText(L.flag.human_check)).toBeTruthy();
     expect(screen.getByText("약정 점검 결과")).toBeTruthy();
     expect(screen.getByText(L.publication.watchlist)).toBeTruthy();
     expect(screen.getByText(/가용률이 기준에 근접합니다/)).toBeTruthy();
+    // A proposal now names its item and carries the verdict of its finding.
+    const watch = document.querySelector('[data-part="watchlist"]') as HTMLElement;
+    expect(within(watch).getByText("누적 정전")).toBeTruthy();
+    expect(watch.querySelectorAll("[data-verdict]")).toHaveLength(3);
     // Stored code strings show as labels (I-49).
     expect(screen.getByText(`${L.verdict.caution}: ${L.reason_code.MARGIN_BELOW_THRESHOLD} · ${L.reason_code.INTERPRETATION_UNRESOLVED}`)).toBeTruthy();
     expect(screen.getByText(`${L.verdict.undeterminable}: ${L.reason_code.NO_EVIDENCE}`)).toBeTruthy();
@@ -237,6 +260,7 @@ describe("audit (screens 49, 50)", () => {
             { at: "2030-07-01T10:30:00Z", actor: "user:00000000-0000-4000-8000-000000000002", event: "report_draft_edited", target: null, data: {} },
             { at: "2030-07-01T11:00:00Z", actor: "user:00000000-0000-4000-8000-000000000002", event: "publish_requested", target: null, data: {} },
             { at: "2030-07-01T11:01:00Z", actor: "agent", event: "brand_new_event", target: null, data: {} },
+            { at: "2030-07-01T11:02:00Z", actor: "system:resolve_rules", event: "rule_extracted", target: null, data: {} },
           ],
           input_sets: [{ input_set_id: "00000000-0000-4000-8000-0000000000a1", previous_input_set_id: null, inputs: [{ role: "contract", title: "조건서.pdf", version_label: "v1", sha256: "ab".repeat(32), excluded: false }, { title: "옛 조건서.pdf", version_label: "v0", excluded: true }] }],
           rule_version_ids: ["60000000-0000-4000-8000-000000000001"],
@@ -249,6 +273,9 @@ describe("audit (screens 49, 50)", () => {
     render(wrap(<AuditScreen rid={RID_R2} />));
     expect(await screen.findByText(L.audit_event.review_submitted)).toBeTruthy();
     expect(screen.getByText(L.audit_event.report_draft_edited)).toBeTruthy();
+    expect(screen.getByText(L.audit_event.rule_extracted)).toBeTruthy();
+    expect(screen.getByText(L.audit.actor_system)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/system:resolve_rules|rule_extracted/);
     expect(screen.getByText(L.audit_event.publish_requested)).toBeTruthy();
     expect(screen.getByText("brand_new_event")).toBeTruthy();
     expect(screen.getByText(/조건서.pdf · v1/)).toBeTruthy();
@@ -278,6 +305,12 @@ describe("decision payloads and errors", () => {
     await waitFor(() => expect(screen.queryByText(L.review.locked)).toBeNull());
   }
   const pick = (a: keyof typeof L.decision_action) => fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${L.decision_action[a]}`) }));
+  // Approve starts with every waiting request selected; keep just the one under test.
+  function approveOnly(name: RegExp) {
+    pick("approve");
+    for (const box of screen.getAllByRole("checkbox", { name: /·/ })) if (!name.test(box.parentElement?.textContent ?? "")) fireEvent.click(box);
+    expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(true);
+  }
   async function confirm() {
     fireEvent.click(screen.getByRole("button", { name: L.review.submit }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: L.review.confirm_submit }));
@@ -296,8 +329,7 @@ describe("decision payloads and errors", () => {
   it("sends the document version id when approving a version conflict", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /VL_조건서.pdf/ }));
+    approveOnly(/VL_조건서.pdf/);
     fireEvent.click(screen.getByRole("radio", { name: "v2" }));
     fireEvent.change(reasonBox(), { target: { value: "최신 판 사용" } });
     await confirm();
@@ -308,8 +340,7 @@ describe("decision payloads and errors", () => {
   it("sends an empty payload when approving a rule and lists no missing_type target", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
+    approveOnly(/가용률 규칙/);
     fireEvent.change(reasonBox(), { target: { value: "승인" } });
     await confirm();
     await waitFor(() => expect(sent.body).toBeDefined());
@@ -319,8 +350,7 @@ describe("decision payloads and errors", () => {
   it("confirms a missing type: approve sends an empty payload and the dialog says it is not asked again", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /불가항력 조항/ }));
+    approveOnly(/불가항력 조항/);
     expect(screen.getByText(L.review.help_approve_missing_type)).toBeTruthy();
     expect((screen.getByRole("button", { name: L.review.submit }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(reasonBox(), { target: { value: "계약서에 불가항력 조항 없음 확인" } });

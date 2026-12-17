@@ -20,6 +20,14 @@ const DATE_TIME = new Intl.DateTimeFormat("ko-KR", {
   hour12: true,
 });
 
+// "12-17 19:44" in Korea time: the short form of a run's intake time.
+const SHORT_DATE_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+export function formatShortDateTime(iso: string): string {
+  const parts = Object.fromEntries(SHORT_DATE_TIME.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
 export function formatDateTime(iso: string): string {
   return DATE_TIME.format(new Date(iso));
 }
@@ -53,4 +61,18 @@ export function groupDecimal(value: unknown): string {
   const m = /^(-?)(\d+)(\.\d+)?$/.exec(value);
   if (!m) return value;
   return `${m[1]}${m[2]!.replace(/\B(?=(\d{3})+$)/g, ",")}${m[3] ?? ""}`;
+}
+
+// The backend sends "2025-04-01/2026-03-31" for an unnamed period; people read it as a range.
+const ISO_RANGE = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})$/;
+
+// Period of a run: its label, else start ~ end, else null (the caller shows "-").
+export function periodText(r: { period_label?: string | null; period_start?: string | null; period_end?: string | null }): string | null {
+  if (r.period_label) return r.period_label.replace(ISO_RANGE, "$1 ~ $2");
+  return r.period_start && r.period_end ? `${r.period_start} ~ ${r.period_end}` : null;
+}
+
+// Joins the parts that exist so a missing one leaves no empty " ·  · " piece.
+export function joinMeta(parts: readonly (string | null | undefined)[]): string {
+  return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" · ");
 }

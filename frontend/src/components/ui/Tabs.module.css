@@ -1,19 +1,36 @@
-.tabs { display: flex; gap: var(--s6); margin: calc(-1 * var(--s2)) 0 var(--s5); border-bottom: 1.25px solid var(--line2); overflow-x: auto; }
+/* Prototype .ssteps.atabsq .sstep (D-59), values = prototype px / 0.88. */
+.tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: var(--s2); margin: 0 0 var(--s5); overflow-x: auto; }
 .tab {
   position: relative;
   display: flex;
-  align-items: baseline;
-  gap: var(--s2);
-  padding: var(--s3) 0 var(--s4);
-  color: var(--bar2);
-  font-size: 18px;
-  font-weight: 600;
-  white-space: nowrap;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px 8px;
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  text-align: center;
   text-decoration: none;
-  transition: color var(--dur-fast) var(--ease);
+  white-space: nowrap;
 }
-.tab small { color: var(--muted); font-size: 14px; font-weight: 600; }
-a.tab:hover { color: var(--ink); }
-.on { color: var(--ink); font-weight: 800; }
-.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1.25px; height: 3px; background: var(--ink); }
-.locked { color: #a6a6a1; cursor: not-allowed; }
+.box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
+  background: var(--black);
+  color: var(--on-black);
+  transition: transform var(--dur-fast) var(--ease);
+}
+/* a-fix.css: the overview square is the inverse of the others (white, black ring) */
+.inverted { background: var(--surface); color: var(--black); border: 2px solid var(--black); }
+.label { font-size: var(--fs-body); font-weight: 700; line-height: 1.65; }
+.tab small { color: var(--muted); font-size: 16px; font-weight: 400; line-height: 1.35; word-break: keep-all; }
+a.tab:hover .box { transform: translateY(-2px); }
+.on { background: var(--sub); }
+.on .box { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--black); }
+.locked { cursor: not-allowed; }
+.locked .box { opacity: 0.22; }
+.locked .label { color: var(--muted); }

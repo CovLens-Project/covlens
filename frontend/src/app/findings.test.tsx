@@ -142,6 +142,22 @@ describe("findings table", () => {
 });
 
 describe("findings table detail loading", () => {
+  it("puts the rule threshold in the contract column and keeps the clause value for consistency", async () => {
+    const fid = idOf(RID_R2, "availability");
+    const base = findingDetail(fid)!;
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/findings/${fid}`, () =>
+        HttpResponse.json({ ...base, compliance: { ...base.compliance!, threshold: 80 } }),
+      ),
+    );
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const row = await rowFor("가용률");
+    await waitFor(() => expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toContain("80"));
+    const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).not.toContain("87");
+    expect(cells).toContain("89");
+  });
+
   it("marks a row whose detail failed as an error, apart from no value, and retries it", async () => {
     const fid = idOf(RID_R2, "availability");
     let fail = true;
@@ -220,6 +236,16 @@ describe("finding detail", () => {
     expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
   });
 
+  it("hides the calc input table when the record has no input rows", async () => {
+    const fid = idOf(RID_R2, "availability");
+    const detail = findingDetail(fid)!;
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, calcs: (detail.calcs ?? []).map((c) => ({ ...c, inputs: [] })), compliance: detail.compliance ? { ...detail.compliance, calc: detail.compliance.calc ? { ...detail.compliance.calc, inputs: [] } : null } : null })));
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={fid} />));
+    const calc = await screen.findByRole("region", { name: L.findings.calc_title });
+    expect(within(calc).getAllByText("mock.availability.v1").length).toBeGreaterThan(0);
+    expect(within(calc).queryByRole("table", { name: L.findings.calc_inputs })).toBeNull();
+  });
+
   it("shows the COD dates and the item's own delay calc as the main record", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
     const calc = await screen.findByRole("region", { name: L.findings.calc_title });
@@ -245,8 +271,9 @@ describe("finding detail", () => {
   it("summarises a COD item with dates and delay days, not 0 and -152 days", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
     const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
-    const card = within(head).getByRole("region", { name: L.findings.compliance_title });
-    expect(card.textContent).toContain(`${L.findings.threshold}: 2019-06-30`);
+    const card = within(head).getByRole("region", { name: L.findings.compare_title });
+    const basis = within(head).getByRole("region", { name: L.findings.basis_title });
+    expect(basis.textContent).toContain("2019-06-30");
     expect(card.textContent).toContain("2019-11-29");
     expect(card.textContent).toContain(`${L.findings.cod_delay}: 152일`);
     expect(card.textContent).not.toContain(L.findings.margin);

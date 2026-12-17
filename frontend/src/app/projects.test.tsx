@@ -87,17 +87,17 @@ describe("project list and overview", () => {
     cleanup();
     server.use(http.get(`${MOCK_API_BASE}/v1/projects`, () => HttpResponse.json(errorBody("BOOM", "server exploded"), { status: 500 })));
     render(wrap(<ProjectList />));
-    expect((await screen.findByRole("alert")).textContent).toBe("server exploded");
+    expect((await screen.findByRole("alert")).textContent).toBe(L.api_status["5xx"]);
   });
 
   it("lists the asset's recent checks with a per-period verdict summary and links every tab", async () => {
     render(wrap(<ProjectOverview pid={PID_VL} />));
-    expect(await screen.findByText(L.projects.recent_checks)).toBeTruthy();
+    expect(await screen.findByText(L.projects.now_checking)).toBeTruthy();
     const r2 = (await screen.findByText("VL-001-R2")).closest("[data-run]") as HTMLElement;
     expect(within(r2).getByText(L.verdict.suspected_breach)).toBeTruthy();
     expect(screen.getByRole("link", { name: "VL-001-R2" }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/progress");
-    expect(screen.getByText(L.projects.period_summary)).toBeTruthy();
-    expect(screen.getByRole("link", { name: L.projects.to_history }).getAttribute("href")).toBe(`/projects/${PID_VL}/history`);
+    expect(screen.getByText(L.projects.other_periods)).toBeTruthy();
+    expect(screen.getByRole("link", { name: new RegExp(`^${L.projects.open_findings_short}`) }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/findings");
     for (const [label, path] of [
       [L.projects.tab_documents, "/documents"],
       [L.projects.tab_rules, "/rules"],
@@ -147,7 +147,7 @@ describe("documents tab", () => {
   it("shows role, ingest status and no mock badge per document in a folder", async () => {
     resetNavigation(`/projects/${PID_VL}/documents?folder=%EA%B8%B0%EC%88%A0%EC%8B%A4%EC%82%AC`);
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    const row = (await screen.findByText("VL_누락증빙.pdf")).closest("tr")!;
+    const row = (await screen.findByText("VL_누락증빙.pdf")).closest("[data-doc]") as HTMLElement;
     expect(row.querySelector('[data-flag="mock"]')).toBeNull();
     expect(within(row).getByText(L.ingest_status.failed)).toBeTruthy();
     expect(within(row).getByText(L.document_role.reference)).toBeTruthy();
@@ -239,7 +239,7 @@ describe("upload", () => {
     fireEvent.click(submitButton());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(L.upload.err_register);
-    expect(alert.textContent).toContain("version label already exists");
+    expect(alert.textContent).toContain(L.api_status["422"]);
   });
 
   it("shows the ingest failure messages when processing fails", async () => {

@@ -1,4 +1,4 @@
-import type { components, paths } from "@covlens/contracts";
+import { LABELS_KO, type components, type paths } from "@covlens/contracts";
 import { clearSession, getToken, setLogoutReason } from "./auth";
 
 type ErrorBody = components["schemas"]["ErrorBody"];
@@ -28,13 +28,28 @@ type Options<O> = ([RequestBodyOf<O>] extends [never] ? { body?: undefined } : {
   ([PathParamsOf<O>] extends [never] ? { params?: undefined } : { params: PathParamsOf<O> }) &
   ([QueryOf<O>] extends [never] ? { query?: undefined } : { query?: QueryOf<O> });
 
+const CODE_TEXT = LABELS_KO.api_error as Record<string, string>;
+const STATUS_TEXT = LABELS_KO.api_status as Record<string, string>;
+
+// The screen shows Korean only: the code's line when the dictionary has one, else one line per status class.
+// A server message that is already Korean (some endpoints send one, e.g. a duplicate code) is kept.
+const HANGUL = /[\uAC00-\uD7A3]/;
+
+function koreanMessage(status: number, code: string, message: string): string {
+  if (HANGUL.test(message)) return message;
+  return CODE_TEXT[code] ?? STATUS_TEXT[String(status)] ?? (status >= 500 ? STATUS_TEXT["5xx"] : STATUS_TEXT.other) ?? "";
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: Record<string, unknown> | undefined;
+  // The server's own (English) message; never shown, kept for diagnosis.
+  readonly serverMessage: string;
 
   constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
-    super(message);
+    super(koreanMessage(status, code, message));
+    this.serverMessage = message;
     this.name = "ApiError";
     this.status = status;
     this.code = code;

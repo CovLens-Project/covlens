@@ -55,6 +55,8 @@ NON_ENUM_SECTIONS = {
     "market_indicator",
     "market_series",
     "market_provider",
+    "api_status",  # screen text per HTTP status when the error code has no label
+    "cause_status",  # FollowUp.cause_status is a free string, not an enum
 }
 
 # Enums that appear in API payloads, and the labels.ko.json section for each.

@@ -66,6 +66,9 @@ function baseDraft(run: RunDetail): ReportDraft {
       ...rows.map((r): ReportSection => ({ key: r.item_key, title: r.title, sentences: [{ text: `${r.title}: ${LABELS_KO.verdict[r.verdict]}`, evidence: [calc(r.item_key)] }] })),
     ],
     validation: { passed: true, issues: [] },
+    watchlist: rows
+      .filter((r) => r.verdict !== "normal")
+      .map((r) => ({ finding_id: r.id, title: r.title, verdict: r.verdict, reason: `${r.verdict}: ${r.reason_codes.join(", ")}`.replace(/: $/, ""), recheck_date: r.next_test_date ?? null })),
   };
 }
 
@@ -120,6 +123,7 @@ export function putDraft(run: RunDetail, body: ReportDraftPut, by: string): Repo
       sentences: s.sentences.map((x) => ({ text: x.text, evidence: (x.evidence_ids ?? []).flatMap((id) => evidence.get(id) ?? []) })),
     })),
     validation: { passed: issues.length === 0, issues },
+    watchlist: prev.watchlist,
   };
   drafts.set(run.id, [...(drafts.get(run.id) ?? []), next]);
   return next;

@@ -4,12 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import type { components } from "@covlens/contracts";
-import { Table, type Column } from "../../../components/ui";
+import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { formatDateTime } from "../../../lib/format";
+import { formatDateTime, periodText } from "../../../lib/format";
 import { RetryRun } from "./RetryRun";
-import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./quarterly.module.css";
 
 type RunSummary = components["schemas"]["RunSummary"];
@@ -19,7 +18,7 @@ type AssetType = components["schemas"]["AssetType"];
 const t = (key: string) => labelFor("quarterly", key);
 const NOT_RECEIVED = "not_received";
 
-const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
+const periodOf = (r: RunSummary) => periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? "";
 const yearOf = (d: string | null | undefined) => (d ? d.slice(0, 4) : "");
 
 type Filters = { asset: string; period: string; status: string; year: string; latest: boolean };
@@ -40,6 +39,15 @@ function Select({ label, value, options, onChange }: { label: string; value: str
   );
 }
 
+function Empty({ text }: { text: string }) {
+  return (
+    <div className={styles.empty}>
+      <h3>{text}</h3>
+      <p>{t("empty_hint")}</p>
+    </div>
+  );
+}
+
 const uniq = (xs: readonly string[]) => [...new Set(xs.filter(Boolean))];
 
 // Wireframe v3 "분기별 점검": due periods to receive, then received checks, both under one filter bar.
@@ -53,7 +61,10 @@ export function QuarterlyScreen() {
   const typeOf = (pid: string): AssetType | undefined => projects.data?.items.find((p) => p.id === pid)?.profile?.asset_type;
   const asset = (ref: { id: string; name: string }) => (
     <span className={styles.asset}>
-      <AssetThumb type={typeOf(ref.id)} /> {ref.name}
+      <span className={styles.thumb} aria-hidden="true">
+        <Icon name={typeOf(ref.id) === "solar" ? "sun" : typeOf(ref.id) === undefined ? "layers" : "approx"} size={16} />
+      </span>
+      {ref.name}
     </span>
   );
 
@@ -77,13 +88,14 @@ export function QuarterlyScreen() {
     { key: "asset", header: t("col_asset"), render: (d) => asset(d.project) },
     { key: "period", header: t("col_period"), render: (d) => d.period_label },
     { key: "test", header: t("col_test_date"), render: (d) => d.test_date ?? t("none") },
-    { key: "status", header: t("col_status"), render: () => <span className={styles.tag}>{t("not_received")}</span> },
+    { key: "status", header: t("col_status"), render: () => <span className={styles.state}>{t("not_received")}</span> },
     { key: "run", header: t("col_latest_run"), render: () => t("none") },
     {
       key: "go",
       header: "",
+      align: "right",
       render: (d) => (
-        <Link className={styles.btnSmall} href={`/runs/new?project_id=${d.project.id}&start=${d.period.start}&end=${d.period.end}`}>
+        <Link className={styles.rowAction} href={`/runs/new?project_id=${d.project.id}&start=${d.period.start}&end=${d.period.end}`}>
           {t("receive")} <span aria-hidden="true">→</span>
         </Link>
       ),
@@ -98,7 +110,7 @@ export function QuarterlyScreen() {
       header: t("col_status"),
       render: (r) => (
         <span>
-          <span className={styles.tag}>{labelFor("run_status", r.status)}</span>
+          <span className={styles.state}>{labelFor("run_status", r.status)}</span>
           {r.status === "failed" ? <RetryRun rid={r.id} /> : null}
         </span>
       ),
@@ -115,9 +127,10 @@ export function QuarterlyScreen() {
     {
       key: "open",
       header: "",
+      align: "right",
       render: (r) => (
-        <Link className={styles.btnSmall} href={`/runs/${r.id}/progress`}>
-          {t("open")}
+        <Link className={styles.rowAction} href={`/runs/${r.id}/progress`}>
+          {t("open")} <span aria-hidden="true">→</span>
         </Link>
       ),
     },
@@ -147,7 +160,8 @@ export function QuarterlyScreen() {
         </h2>
         {due.isPending ? <p role="status">{t("loading")}</p> : null}
         {due.isError ? <p role="alert">{due.error.message}</p> : null}
-        {due.data ? <Table columns={dueColumns} rows={dueRows} rowKey={(d) => `${d.project.id}-${d.period.start}-${d.period.end}`} emptyText={t("due_empty")} /> : null}
+        {due.data && dueRows.length > 0 ? <Table columns={dueColumns} rows={dueRows} rowKey={(d) => `${d.project.id}-${d.period.start}-${d.period.end}`} emptyText={t("due_empty")} /> : null}
+        {due.data && dueRows.length === 0 ? <Empty text={t("due_empty")} /> : null}
       </section>
       <section className={styles.panel} aria-labelledby="q-received">
         <h2 id="q-received">
@@ -155,7 +169,8 @@ export function QuarterlyScreen() {
         </h2>
         {runs.isPending ? <p role="status">{t("loading")}</p> : null}
         {runs.isError ? <p role="alert">{runs.error.message}</p> : null}
-        {runs.data ? <Table columns={runColumns} rows={runRows} rowKey={(r) => r.id} emptyText={t("received_empty")} /> : null}
+        {runs.data && runRows.length > 0 ? <Table columns={runColumns} rows={runRows} rowKey={(r) => r.id} emptyText={t("received_empty")} /> : null}
+        {runs.data && runRows.length === 0 ? <Empty text={t("received_empty")} /> : null}
       </section>
     </div>
   );

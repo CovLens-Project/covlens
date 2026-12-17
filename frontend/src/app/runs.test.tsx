@@ -38,6 +38,8 @@ async function fillStep1(pid: string) {
   const project = await screen.findByLabelText(L.run_intake.field_project);
   await screen.findByRole("option", { name: /Viking/ });
   fireEvent.change(project, { target: { value: pid } });
+  // The project has due periods, so its dates sit behind "날짜 수정" (prototype).
+  fireEvent.click(await screen.findByRole("button", { name: L.run_intake.edit_dates }));
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_start), { target: { value: "2030-04-01" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_end), { target: { value: "2030-06-30" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_reference_date), { target: { value: "2030-06-30" } });
@@ -56,9 +58,21 @@ describe("intake two steps", () => {
     const select = (await screen.findByLabelText(L.run_intake.field_project)) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe(PID_VL));
     expect((screen.getByRole("button", { name: L.run_intake.next }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByRole("button", { name: L.run_intake.edit_dates }));
     fireEvent.change(screen.getByLabelText(L.run_intake.field_period_start), { target: { value: "2030-07-01" } });
     fireEvent.change(screen.getByLabelText(L.run_intake.field_period_end), { target: { value: "2030-06-30" } });
     expect(screen.getByText(L.run_intake.invalid_period)).toBeTruthy();
+  });
+
+  it("picks a due period for the project, fills the dates from it and notes that no check covers it yet", async () => {
+    resetNavigation(`/runs/new?project_id=${PID_VL}`);
+    render(wrap(<IntakeScreen />));
+    const period = (await screen.findByLabelText(L.run_intake.field_period)) as HTMLSelectElement;
+    await waitFor(() => expect(period.options.length).toBeGreaterThan(1));
+    expect(screen.queryByLabelText(L.run_intake.field_period_start)).toBeNull();
+    fireEvent.change(period, { target: { value: period.options[1]?.value ?? "" } });
+    expect(await screen.findByText(`✓ ${L.run_intake.no_same}`)).toBeTruthy();
+    expect((screen.getByRole("button", { name: L.run_intake.next }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   // One intake flow (D-32): no run-mode choice or mock-defaults option on screen or in the request.
@@ -81,7 +95,7 @@ describe("intake two steps", () => {
   it("step 2 lists selected versions without a mock badge and the excluded version with its reason", async () => {
     render(wrap(<IntakeScreen />));
     await toStep2(PID_VL);
-    expect(screen.getByText("VL_조건서.pdf", { selector: "td" })).toBeTruthy();
+    expect(screen.getByText("VL_조건서.pdf", { selector: "span" })).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const ex = screen.getByRole("region", { name: L.run_intake.exclusions_title });
     expect(within(ex).getByText(new RegExp(L.exclusion_reason.superseded))).toBeTruthy();
@@ -93,10 +107,59 @@ describe("intake two steps", () => {
     await toStep2(PID_AT);
     const missing = screen.getByRole("region", { name: L.run_intake.missing_title });
     expect(within(missing).getByText(L.run_intake.missing_note)).toBeTruthy();
-    expect(within(missing).getByText(L.document_role.actuals)).toBeTruthy();
+    // The missing role is its own amber row in the input list, not a bullet of the note.
+    const row = document.querySelector('[data-missing="actuals"]') as HTMLElement;
+    expect(within(row).getByText(L.document_role.actuals)).toBeTruthy();
+    expect(within(row).getByText(L.run_intake.missing_row)).toBeTruthy();
     const conflict = screen.getByRole("alert", { name: L.run_intake.conflict_title });
     expect(within(conflict).getByText(/계약서/)).toBeTruthy();
     expect((screen.getByRole("button", { name: L.run_intake.submit }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("adds the rule and mapping approval rows, the market row and the reference documents to the checklist", async () => {
+    render(wrap(<IntakeScreen />));
+    await toStep2(PID_VL);
+    const rules = (await waitFor(() => {
+      const el = document.querySelector('[data-extra="rules"]');
+      if (!el) throw new Error("rules row missing");
+      return el;
+    })) as HTMLElement;
+    expect(within(rules).getByText("승인 4 / 6")).toBeTruthy();
+    expect(within(rules).getByRole("link", { name: new RegExp(`^${L.run_intake.go_approve}`) }).getAttribute("href")).toBe(`/projects/${PID_VL}/rules`);
+    expect(within(document.querySelector('[data-extra="mappings"]') as HTMLElement).getByText("1 / 2 승인")).toBeTruthy();
+    expect(within(document.querySelector('[data-extra="market"]') as HTMLElement).getByText(L.run_intake.market_none)).toBeTruthy();
+    expect(await within(document.querySelector('[data-extra="reference"]') as HTMLElement).findByText("VL_누락증빙.pdf")).toBeTruthy();
+  });
+
+  it("names the competing versions of a conflict and sends no version choice with the request", async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, () =>
+        HttpResponse.json({
+          inputs: [{ role: "contract", title: "VL_조건서.pdf", version_label: "v2", sha256: "a".repeat(64), is_mock: false }],
+          exclusions: [],
+          missing: [],
+          version_conflicts: [{ role: "contract", candidate_version_ids: ["40000000-0000-4000-8000-000000000001", "40000000-0000-4000-8000-000000000005"] }],
+          warnings: [],
+        }),
+      ),
+      http.post(`${MOCK_API_BASE}/v1/runs`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ existing: false, run: readRun("90000000-0000-4000-8000-0000000000f1") }, { status: 201 });
+      }),
+    );
+    render(wrap(<IntakeScreen />));
+    await toStep2(PID_VL);
+    const list = await waitFor(() => {
+      const el = document.querySelector('[data-candidates="contract"]');
+      if (!el) throw new Error("candidates missing");
+      return el as HTMLElement;
+    });
+    expect(list.textContent).toContain("VL_조건서.pdf · v2 · 유효 2030-01-01 ~ -");
+    expect(list.textContent).toContain("VL_조건서.pdf · v1 · 유효 2029-01-01 ~ 2029-12-31");
+    fireEvent.click(screen.getByRole("button", { name: L.run_intake.submit }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(Object.keys(body as unknown as object).sort()).toEqual(["period", "project_id", "reference_date"]);
   });
 
   it("with no data at all shows screen 68: documents link and no submit", async () => {
@@ -194,6 +257,20 @@ describe("run progress", () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(calls).toBe(seen);
     server.events.removeAllListeners();
+  });
+
+  it("shows a waiting review step as 사람 검토 · 대기, not as publishing in progress or a finished run", async () => {
+    const rid = await createdRun();
+    render(wrap(<ProgressScreen rid={rid} />));
+    await screen.findByRole("link", { name: L.run_progress.go_findings }, { timeout: 3000 });
+    const tile = document.querySelector('[data-stage="st_publish"]') as HTMLElement;
+    expect(tile.getAttribute("data-state")).toBe("hold");
+    expect(tile.textContent).toContain(L.run_progress.st_review);
+    expect(tile.textContent).toContain(L.run_progress.s_wait);
+    expect(tile.textContent).not.toContain(L.run_progress.s_on);
+    expect(screen.getByText(`${L.run_progress.st_review} · ${L.run_progress.s_wait}`)).toBeTruthy();
+    expect(screen.queryByText(L.run_progress.done_note)).toBeNull();
+    expect(screen.getByText(L.run_progress.waiting_review_note)).toBeTruthy();
   });
 
   it("shows the failure reason and stops polling when the run failed", async () => {

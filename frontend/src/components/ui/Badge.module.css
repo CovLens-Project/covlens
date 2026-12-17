@@ -1,25 +1,28 @@
-/* Wireframe v3 .tag: borderless pill, 14px/650, tinted fill per state. */
+/* Prototype .tag (D-59, final cascade of `#view .tag`): pill, 17px/650, a 1px inset ring in the state's line colour.
+   Warn/mismatch/bad keep their tinted fill; every other state is an outlined white pill, and in tables it is a dot
+   plus the state name. Values are prototype px / 0.88. */
 .badge {
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  background: var(--sub);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 var(--hairline) var(--line2);
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 650;
   line-height: 1.65;
   white-space: nowrap;
 }
-.plain { background: var(--ok-bg); color: var(--ok-fg); }
-.muted { background: var(--none-bg); color: var(--none-fg); }
-.caution { background: var(--caution-bg); color: var(--caution-fg); }
-.breach { background: var(--breach-bg); color: var(--breach-fg); }
-.mismatch { background: var(--mismatch-bg); color: var(--mismatch-fg); }
-.decision { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1.25px var(--line2); }
-.neutral { background: var(--sub); color: var(--ink); }
+.plain { background: var(--surface); color: var(--ink); }
+.muted { background: var(--surface); color: var(--none-fg); }
+.caution { background: var(--caution-bg); color: var(--caution-fg); box-shadow: inset 0 0 0 var(--hairline) var(--caution-line); }
+.breach { background: var(--breach-bg); color: var(--breach-fg); box-shadow: inset 0 0 0 var(--hairline) var(--breach-line); }
+.mismatch { background: var(--mismatch-bg); color: var(--mismatch-fg); box-shadow: inset 0 0 0 var(--hairline) var(--mismatch-line); }
+.decision { background: var(--surface); color: var(--ink); }
+.neutral { background: var(--surface); color: var(--ink); }
 /* Inside tables, neutral states are a dot plus the state name (10 doc "필터·상태 배지"). */
-.dot { padding: 0; background: transparent; box-shadow: none; gap: 7px; font-weight: 700; }
+.dot { padding: 0; background: transparent; box-shadow: none; gap: 8px; }
 .dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.dot.muted { font-weight: 600; }
-.onDark { padding: 0; background: transparent; color: inherit; font-size: inherit; font-weight: inherit; }
+.dot.muted { color: var(--muted); }
+.onDark { padding: 0; background: transparent; box-shadow: none; color: inherit; font-size: inherit; font-weight: inherit; }

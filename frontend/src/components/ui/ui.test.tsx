@@ -1,7 +1,7 @@
 import { LABELS_KO, type Flag, type Verdict } from "@covlens/contracts";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Badge, Button, Dialog, FlagBadges, Stepper, Table } from "./index";
+import { Badge, Button, Dialog, FlagBadges, Stepper, Table, Tabs } from "./index";
 import { isActive } from "./AppShell";
 import { labelFor } from "./labels";
 
@@ -146,7 +146,7 @@ describe("labelFor shell groups", () => {
 });
 
 describe("Badge in a table", () => {
-  it("keeps the label but drops the pill for undeterminable only", () => {
+  it("shows a dot plus the name for normal and undeterminable, and keeps the tinted pill for the rest", () => {
     render(
       <>
         <Badge verdict="undeterminable" inTable />
@@ -155,7 +155,7 @@ describe("Badge in a table", () => {
       </>,
     );
     expect(screen.getByText(LABELS_KO.verdict.undeterminable).className).toMatch(/dot/);
-    expect(screen.getByText(LABELS_KO.verdict.normal).className).not.toMatch(/dot/);
+    expect(screen.getByText(LABELS_KO.verdict.normal).className).toMatch(/dot/);
     expect(screen.getByText(LABELS_KO.verdict.suspected_breach).className).not.toMatch(/dot/);
   });
 });
@@ -177,5 +177,25 @@ describe("Stepper", () => {
     expect(screen.getByRole("link", { name: "B" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("link", { name: "C" })).toBeNull();
     expect(screen.getByText("C").getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+describe("Tabs", () => {
+  it("draws an icon square per tab, marks the current one and keeps locked tabs unlinked", () => {
+    render(
+      <Tabs
+        label="tabs"
+        current="b"
+        tabs={[
+          { key: "a", label: "A", icon: "pulse", href: "/a" },
+          { key: "b", label: "B", icon: "file", href: "/b", tail: "1/2" },
+          { key: "c", label: "C", icon: "clock", href: "/c", locked: true },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: /^B/ }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: /^A/ }).querySelector("svg")).not.toBeNull();
+    expect(screen.getByText("1/2")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^C/ })).toBeNull();
   });
 });

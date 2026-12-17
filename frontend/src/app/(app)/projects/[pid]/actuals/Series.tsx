@@ -40,11 +40,14 @@ function Line({ metric, points }: { metric: string; points: readonly ActualPoint
   );
 }
 
+// A date-valued metric (contract_cod, actual_cod) carries its date in flags.date and no number; the value is a calendar date, so no clock time goes with it.
+const dateOf = (p: ActualPoint): string | null => (typeof p.flags?.date === "string" ? p.flags.date : null);
+
 function PointsTable({ points }: { points: readonly ActualPoint[] }) {
   const shown = points.slice(-TABLE_ROW_LIMIT);
   const columns: readonly Column<ActualPoint>[] = [
-    { key: "ts", header: t("col_ts"), render: (p) => formatDateTime(p.ts) },
-    { key: "value", header: t("col_value"), render: (p) => (p.value ? `${p.value}${p.unit ? ` ${p.unit}` : ""}` : "-"), align: "right" },
+    { key: "ts", header: t("col_ts"), render: (p) => (dateOf(p) !== null ? p.ts.slice(0, 10) : formatDateTime(p.ts)) },
+    { key: "value", header: t("col_value"), render: (p) => (p.value ? `${p.value}${p.unit ? ` ${p.unit}` : ""}` : (dateOf(p) ?? "-")), align: "right" },
   ];
   return (
     <>

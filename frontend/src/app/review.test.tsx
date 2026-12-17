@@ -62,6 +62,31 @@ describe("checklist", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("shows the grey hold strip under the run steps with the counts to clear and a button to the first item", async () => {
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const strip = (await screen.findByText(L.run_progress.hold_title)).closest("div") as HTMLElement;
+    await waitFor(() => expect(strip.textContent).toContain("확인할 항목이 4건"));
+    expect(strip.textContent).toContain(`${requestsOf(RID_R2).length}건`);
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review`);
+    // Steps 1 and 2 are done as soon as the run has stopped.
+    expect(document.querySelector('[data-step="findings"]')?.className).toMatch(/done/);
+  });
+
+  it("takes the hold strip counts from the run's own tally when the run carries one", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/runs/${RID_R2}`, { headers: { authorization: "Bearer t" } })).json();
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () =>
+        HttpResponse.json({ ...base, review_tally: { decisions: 5, checklist: 9, checklist_unchecked: 0 } }),
+      ),
+    );
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const strip = (await screen.findByText(L.run_progress.hold_title)).closest("div") as HTMLElement;
+    await waitFor(() => expect(strip.textContent).toContain("5건"));
+    expect(strip.textContent).toContain("확인할 항목이 0건");
+    // Nothing left to check, so the button goes straight to the decisions.
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
+  });
+
   it("shows dates and the delay in days on a COD card, with no zero base and no English unit", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await openCard("상업운전개시일");
@@ -184,7 +209,11 @@ describe("decisions", () => {
     expect(screen.getByText(/가용률 규칙/, { selector: "strong" })).toBeTruthy();
     for (const a of ["approve", "revise", "reject", "supplement", "reject_run"] as const) {
       pickAction(a);
-      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "reject" ? "checkbox" : "radio", { name: /가용률 규칙/ })[0]!);
+      if (a === "approve") {
+        fireEvent.click(screen.getByRole("radio", { name: /해석 B/ }));
+        fireEvent.click(screen.getByRole("radio", { name: "v1" }));
+      }
+      if (a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "reject" ? "checkbox" : "radio", { name: /가용률 규칙/ })[0]!);
       if (a === "revise") fireEvent.change(screen.getByLabelText(L.review.f_metric), { target: { value: "availability" } });
       if (a === "supplement") fireEvent.click(screen.getByRole("checkbox", { name: L.document_role.actuals }));
       expect(submitBtn().disabled).toBe(true);
@@ -215,20 +244,44 @@ describe("decisions", () => {
     expect(screen.queryByText(/value_not_in_clause/)).toBeNull();
   });
 
-  it("sends approve with the chosen interpretation and moves to progress after the confirm dialog", async () => {
+  it("selects every waiting request for approve and sends them in one POST with each chosen option", async () => {
     await openDecisions();
     const sent = captureDecisions();
     pickAction("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /상업운전개시일 해석/ }));
+    for (const name of [/가용률 규칙/, /모델 매핑/, /상업운전개시일 해석/, /VL_조건서/, /원상복구 규칙/, /불가항력 조항/]) expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText(/승인되지 않은 채 발행 단계로/)).toBeNull();
     expect(screen.getByText(L.review.option_required)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /해석 B/ }));
+    expect(screen.getByText(L.review.option_required)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "v1" }));
     fireEvent.change(reasonBox(), { target: { value: "모의 사유" } });
     fireEvent.click(submitBtn());
     const dialog = await screen.findByRole("dialog");
     expect(sent.body).toBeUndefined();
+    expect(within(dialog).queryByText(/승인되지 않은 채/)).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
     await waitFor(() => expect(currentPath()).toBe(`/runs/${RID_R2}/progress`));
-    expect(sent.body).toMatchObject({ decisions: [{ action: "approve", reason: "모의 사유", payload: { interpretation: "B" }, request_id: expect.any(String) }] });
+    const decisions = (sent.body as { decisions: { request_id: string; action: string; payload: unknown }[] }).decisions;
+    expect(decisions).toHaveLength(6);
+    expect(new Set(decisions.map((d) => d.request_id)).size).toBe(6);
+    expect(decisions.every((d) => d.action === "approve")).toBe(true);
+    expect(decisions.map((d) => d.payload)).toContainEqual({ interpretation: "B" });
+  });
+
+  it("warns before approving when some waiting requests stay unselected, naming how many", async () => {
+    await openDecisions();
+    const sent = captureDecisions();
+    pickAction("approve");
+    for (const name of [/모델 매핑/, /상업운전개시일 해석/, /VL_조건서/, /원상복구 규칙/]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(screen.getByText("남은 4건은 승인되지 않은 채 발행 단계로 넘어갑니다.")).toBeTruthy();
+    fireEvent.change(reasonBox(), { target: { value: "일부만" } });
+    fireEvent.click(submitBtn());
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("남은 4건은 승인되지 않은 채 발행 단계로 넘어갑니다.")).toBeTruthy();
+    expect(sent.body).toBeUndefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect((sent.body as { decisions: unknown[] }).decisions).toHaveLength(2);
   });
 
   it("confirms the run with one request-less approve when no request is waiting (F-04)", async () => {
@@ -354,7 +407,8 @@ describe("mock flow", () => {
     await waitFor(() => expect(decisionsOf(RID_R2)).toHaveLength(1));
     cleanup();
     render(wrap(<ProgressScreen rid={RID_R2} />));
-    expect(await screen.findByText(`VL-001-R2 · ${L.run_status.waiting_supplement}`)).toBeTruthy();
+    // The run head no longer prints the status; the supplement note appears only for waiting_supplement.
+    expect(await screen.findByText(L.run_progress.supplement_note)).toBeTruthy();
     expect(screen.getByRole("link", { name: L.run_progress.next_supplement }).getAttribute("href")).toContain("/documents");
   });
 
@@ -397,6 +451,25 @@ describe("review and publish", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: L.review.publish }));
     await waitFor(() => expect(publishOf(RID_R2)).toEqual({ comment: "근거 확인함", follow_ups: [{ item: "정전 기록 받기", owner: null, due: null }] }));
     expect(await screen.findByText(L.review.published_line.replace("{n}", "1"))).toBeTruthy();
+  });
+
+  it("lists the draft's watchlist proposals with task, timing, verdict and a proposal state", async () => {
+    checkAll(RID_R2, MOCK_USERS.reviewer.id);
+    setRunStatus(RID_R2, "waiting_publish");
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    const box = await waitFor(() => {
+      const el = document.querySelector('[data-part="watchlist"]');
+      if (!el) throw new Error("watchlist missing");
+      return el as HTMLElement;
+    });
+    expect(within(box).getByText(L.review.watch_title)).toBeTruthy();
+    const rows = within(box).getAllByRole("row");
+    expect(rows.length).toBeGreaterThan(1);
+    expect(within(box).getByRole("heading", { level: 2 }).textContent).toContain(`${rows.length - 1}건`);
+    const heads = within(box).getAllByRole("columnheader").map((h) => h.textContent);
+    expect(heads).toEqual([L.review.watch_col_task, L.review.watch_col_when, L.review.watch_col_verdict, L.review.watch_col_state]);
+    expect(within(rows[1]!).getByText(L.review.watch_state_proposed)).toBeTruthy();
+    expect(rows[1]!.querySelector("[data-verdict]")).not.toBeNull();
   });
 
   it("does not let an operator publish", async () => {
