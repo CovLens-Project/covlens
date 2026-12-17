@@ -319,8 +319,8 @@ export function FindingsScreen({ rid }: { rid: string }) {
         direction(r, false, (d) =>
           show(
             codFacts(d)?.contractCod ??
-              d.consistency?.contract_value ??
-              d.compliance?.threshold,
+              d.compliance?.threshold ??
+              d.consistency?.contract_value,
           ),
         ),
     },

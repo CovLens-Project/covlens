@@ -142,6 +142,22 @@ describe("findings table", () => {
 });
 
 describe("findings table detail loading", () => {
+  it("puts the rule threshold in the contract column and keeps the clause value for consistency", async () => {
+    const fid = idOf(RID_R2, "availability");
+    const base = findingDetail(fid)!;
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/findings/${fid}`, () =>
+        HttpResponse.json({ ...base, compliance: { ...base.compliance!, threshold: 80 } }),
+      ),
+    );
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const row = await rowFor("가용률");
+    await waitFor(() => expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toContain("80"));
+    const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).not.toContain("87");
+    expect(cells).toContain("89");
+  });
+
   it("marks a row whose detail failed as an error, apart from no value, and retries it", async () => {
     const fid = idOf(RID_R2, "availability");
     let fail = true;
