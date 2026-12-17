@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models import Project
@@ -189,13 +190,13 @@ async def translate_document_clauses(
     for unit in units:
         if unit.error is not None:
             summary["failed"] += 1
-            _store(session, existing, unit, prompt_version, "failed")
+            await _store(session, existing, unit, prompt_version, "failed")
         elif unit.issues or unit.translation is None:
             summary["check_failed"] += 1
-            _store(session, existing, unit, prompt_version, "check_failed")
+            await _store(session, existing, unit, prompt_version, "check_failed")
         else:
             summary["work"] += 1
-            _store(session, existing, unit, prompt_version, "done")
+            await _store(session, existing, unit, prompt_version, "done")
     await session.flush()
     logger.info(
         "clauses translated",
@@ -303,7 +304,7 @@ def _id_issue(detail: str) -> TranslationIssue:
     return TranslationIssue(kind="empty_translation", source_text="", detail=detail)
 
 
-def _store(
+async def _store(
     session: AsyncSession,
     existing: dict[str, ClauseTranslation],
     unit: _Unit,
@@ -321,17 +322,24 @@ def _store(
         notes = None
     row = existing.get(unit.text_hash)
     if row is None:
+        # Versions that share clause text (an amended licence and its predecessor) are processed
+        # by separate jobs, so another job may have written the same key since `existing` was
+        # read. Upsert instead of add, and never let a failure overwrite a passed translation.
         # llm_call_id stays empty: call() does not return the llm_calls row it wrote.
-        session.add(
-            ClauseTranslation(
-                text_hash=unit.text_hash,
-                target_lang=TARGET_LANG,
-                text=text,
-                status=status,
-                check_notes=notes,
-                prompt_version=prompt_version,
-            )
+        stmt = insert(ClauseTranslation).values(
+            text_hash=unit.text_hash,
+            target_lang=TARGET_LANG,
+            text=text,
+            status=status,
+            check_notes=notes,
+            prompt_version=prompt_version,
         )
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["text_hash", "target_lang", "prompt_version"],
+            set_={k: stmt.excluded[k] for k in ("text", "status", "check_notes")},
+            where=(ClauseTranslation.status != "done") | (stmt.excluded.status == "done"),
+        )
+        await session.execute(stmt)
         return
     row.text = text
     row.status = status
