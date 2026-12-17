@@ -259,6 +259,8 @@
     "received_at": "{time} 접수",
     "now_checking": "지금 점검",
     "other_periods": "다른 기간",
+    "open_other": "열기",
+    "verdict_count": "{verdict} {count}",
     "actuals_title": "실적 스냅샷",
     "add_actual": "실적 등록",
     "col_source": "자료",

@@ -33,7 +33,7 @@ function VerdictTags({ run }: { run: RunSummary }) {
       ) : (
         shown.map((v) => (
           <span key={v} className={styles.tag} style={{ background: TONE[v], color: INK[v] }} data-verdict={v}>
-            {labelFor("verdict", v)}
+            {fill(t("verdict_count"), { verdict: labelFor("verdict", v), count: run.counts[v] })}
           </span>
         ))
       )}
@@ -79,7 +79,7 @@ function Overview({ pid }: { pid: string }) {
           </span>
           <h3>{periodOf(latest)}</h3>
           <p className={styles.ovMeta}>
-            <Link href={`/runs/${latest.id}/progress`}>{latest.run_no}</Link> · {labelFor("run_status", latest.status)} · {fill(t("received_at"), { time: formatDateTime(latest.created_at) })}
+            {labelFor("run_status", latest.status)} · {fill(t("received_at"), { time: formatDateTime(latest.created_at) })}
           </p>
         </div>
         <div>
@@ -113,10 +113,13 @@ function Overview({ pid }: { pid: string }) {
               <li key={r.id} className={`${styles.ovRow} ${(worstOf(r) ? STATE[worstOf(r) as Verdict] : styles.stNone)}`} data-run={r.run_no}>
                 <i className={styles.ovDot} />
                 <div>
-                  <b>{periodOf(r)}</b> · <Link href={`/runs/${r.id}/progress`}>{r.run_no}</Link>
+                  <b>{periodOf(r)}</b>
                 </div>
                 <VerdictTags run={r} />
                 <span className={styles.ovSt}>{labelFor("run_status", r.status)}</span>
+                <Link className={styles.ovOpen} href={`/runs/${r.id}/progress`} aria-label={`${periodOf(r)} ${t("open_other")}`}>
+                  {t("open_other")} <span aria-hidden="true">→</span>
+                </Link>
               </li>
             ))}
           </ol>

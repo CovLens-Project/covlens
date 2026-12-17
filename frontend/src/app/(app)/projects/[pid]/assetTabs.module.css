@@ -94,9 +94,10 @@ a.rlabel { margin-top: 4px; }
 .ovList { padding: 4px 28px 12px; border-top: var(--hairline) solid var(--line); background: var(--bg); }
 .ovList h4 { margin: 12px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; color: var(--muted); }
 .ovList ol { list-style: none; margin: 0; padding: 0; }
-.ovRow { display: grid; grid-template-columns: 8px minmax(0, 1fr) minmax(0, auto) 110px; gap: 16px; align-items: center; padding: 11px 0; border-top: var(--hairline) solid var(--line); }
+.ovRow { display: grid; grid-template-columns: 8px minmax(0, 1fr) minmax(0, auto) 110px auto; gap: 16px; align-items: center; padding: 11px 0; border-top: var(--hairline) solid var(--line); }
 .ovRow:first-child { border-top: 0; }
 .ovPills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ovOpen { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; }
 .ovSt { font-size: 13px; color: var(--muted); }
 
 /* Grey strip under the asset tabs (team screen): review summary left, black open button right. */

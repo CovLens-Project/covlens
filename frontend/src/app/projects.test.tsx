@@ -93,10 +93,19 @@ describe("project list and overview", () => {
   it("lists the asset's recent checks with a per-period verdict summary and links every tab", async () => {
     render(wrap(<ProjectOverview pid={PID_VL} />));
     expect(await screen.findByText(L.projects.now_checking)).toBeTruthy();
-    const r2 = (await screen.findByText("VL-001-R2")).closest("[data-run]") as HTMLElement;
-    expect(within(r2).getByText(L.verdict.suspected_breach)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "VL-001-R2" }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/progress");
-    expect(screen.getByText(L.projects.other_periods)).toBeTruthy();
+    await screen.findByText(L.projects.other_periods);
+    // The run number is not shown; the current check is the card, the other periods are rows of the same block.
+    expect(screen.queryByText(/VL-001-R\d/)).toBeNull();
+    const hero = document.querySelector('[data-run="VL-001-R2"]') as HTMLElement;
+    expect(within(hero).getByText(L.projects.now_checking)).toBeTruthy();
+    const rows = [...document.querySelectorAll("ol [data-run]")] as HTMLElement[];
+    expect(rows.map((r) => r.getAttribute("data-run"))).not.toContain("VL-001-R2");
+    const other = rows[0]!;
+    // Pills carry the server's counts for the verdicts that exist, and every row opens its check.
+    const pills = [...other.querySelectorAll("[data-verdict]")].map((e) => e.textContent);
+    expect(pills.length).toBeGreaterThan(0);
+    for (const text of pills) expect(text).toMatch(/ \d+$/);
+    expect(within(other).getByRole("link", { name: new RegExp(L.projects.open_other) }).getAttribute("href")).toMatch(/^\/runs\/[0-9a-f-]+\/progress$/);
     expect(screen.getByRole("link", { name: new RegExp(`^${L.projects.open_findings_short}`) }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/findings");
     for (const [label, path] of [
       [L.projects.tab_documents, "/documents"],
