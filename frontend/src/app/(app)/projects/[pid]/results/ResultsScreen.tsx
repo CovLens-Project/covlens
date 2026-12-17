@@ -50,7 +50,15 @@ export function ResultsScreen({ pid }: { pid: string }) {
           </div>
         ) : null}
         {findings.isError ? <p role="alert">{findings.error.message}</p> : null}
-        {findings.data ? <Table columns={COLUMNS} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} /> : null}
+        {findings.data ? (
+          findings.data.items.length === 0 ? (
+            <div className={styles.empty}>
+              <b>{t("no_results")}</b>
+            </div>
+          ) : (
+            <Table columns={COLUMNS} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} />
+          )
+        ) : null}
       </section>
     </ProjectFrame>
   );

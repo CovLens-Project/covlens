@@ -68,12 +68,28 @@ export function HistoryScreen({ pid }: { pid: string }) {
         <h2 id="hist-runs">{t("runs_title")}</h2>
         {runs.isPending ? <p role="status">{t("loading")}</p> : null}
         {runs.isError ? <p role="alert">{runs.error.message}</p> : null}
-        {runs.data ? <Table columns={runColumns} rows={runs.data.items} rowKey={(r) => r.id} emptyText={t("no_checks")} /> : null}
+        {runs.data ? (
+          runs.data.items.length === 0 ? (
+            <div className={styles.empty}>
+              <b>{t("no_checks")}</b>
+            </div>
+          ) : (
+            <Table columns={runColumns} rows={runs.data.items} rowKey={(r) => r.id} emptyText={t("no_checks")} />
+          )
+        ) : null}
       </section>
       <section className={styles.panel} aria-labelledby="hist-reports">
         <h2 id="hist-reports">{t("reports_title")}</h2>
         {reports.isError ? <p role="alert">{reports.error.message}</p> : null}
-        {reports.data ? <Table columns={reportColumns} rows={reports.data.items} rowKey={(r) => r.run_id} emptyText={t("no_reports")} /> : null}
+        {reports.data ? (
+          reports.data.items.length === 0 ? (
+            <div className={styles.empty}>
+              <b>{t("no_reports")}</b>
+            </div>
+          ) : (
+            <Table columns={reportColumns} rows={reports.data.items} rowKey={(r) => r.run_id} emptyText={t("no_reports")} />
+          )
+        ) : null}
       </section>
     </ProjectFrame>
   );

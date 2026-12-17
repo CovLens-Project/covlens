@@ -1,10 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { components } from "@covlens/contracts";
 import { Button, Icon } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
@@ -17,7 +15,6 @@ import { DocumentsOverview } from "./DocumentsOverview";
 import { DocumentRow, FolderHead } from "./DocumentRows";
 import tabStyles from "../assetTabs.module.css";
 
-type DocumentOut = components["schemas"]["DocumentOut"];
 
 const t = (key: string) => labelFor("documents", key);
 

@@ -20,7 +20,7 @@ const INK: Record<Verdict, string> = { normal: "var(--ok-fg)", caution: "var(--c
 
 const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
 
-const STATE: Record<Verdict, string> = { normal: styles.stOk, caution: styles.stWarn, suspected_breach: styles.stBad, undeterminable: styles.stNone };
+const STATE: Record<Verdict, string | undefined> = { normal: styles.stOk, caution: styles.stWarn, suspected_breach: styles.stBad, undeterminable: styles.stNone };
 // Worst verdict colours the card's dot and bar (same order as the asset list's risk sort).
 const worstOf = (r: RunSummary): Verdict | undefined => (["suspected_breach", "caution", "undeterminable", "normal"] as const).find((v) => r.counts[v] > 0);
 
