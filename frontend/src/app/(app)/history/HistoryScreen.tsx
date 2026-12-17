@@ -10,6 +10,7 @@ import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill, formatDateTime } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
+import { EmptyBox } from "../reports/EmptyBox";
 import { ChipRow, FilterBar, type Chip } from "../reports/FilterBar";
 import reportStyles from "../reports/reports.module.css";
 import styles from "./history.module.css";
@@ -141,7 +142,7 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
   const human = (x: HistoryItem) => x.actor !== "agent";
   const cur = open === null ? undefined : list[open];
 
-  if (items.length === 0) return <p className={reportStyles.muted}>{`${t("audit_empty")} ${t("audit_empty_hint")}`}</p>;
+  if (items.length === 0) return <EmptyBox title={t("audit_empty")} hint={t("audit_empty_hint")} />;
   return (
     <>
       <div className={styles.kinds} role="group" aria-label={t("audit_title")}>
@@ -350,7 +351,7 @@ export function HistoryScreen() {
         <ChipRow label={t("f_asset")} chips={assetChips} value={asset} onChange={(v) => setParams({ project: v, period: "", run: "" })} />
         <ChipRow label={t("f_period")} chips={periodChips} value={period} onChange={(v) => setParams({ period: v, run: "" })} />
       </FilterBar>
-      <div className={styles.afilter}>
+      <div className={reportStyles.hfbar}>
         {select(t("f_reason"), reason, reasons.map((x) => ({ value: x, label: labelFor("check_reason", x) })), "reason")}
         {select(t("f_status"), status, statuses.map((x) => ({ value: x, label: labelFor("run_status", x) })), "status")}
         <input
@@ -373,7 +374,8 @@ export function HistoryScreen() {
             {t("load_error")}
           </p>
         ) : null}
-        {runs.data ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText={`${t("runs_empty")} ${t("runs_empty_hint")}`} selectedKey={selected?.id} /> : null}
+        {runs.data && rows.length === 0 ? <EmptyBox title={t("runs_empty")} hint={t("runs_empty_hint")} /> : null}
+        {runs.data && rows.length > 0 ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText="" selectedKey={selected?.id} /> : null}
       </section>
       {selected ? <RunDetailPanel key={selected.id} run={selected} runs={allRuns} report={reportOf(selected.id)} assetName={nameOf(selected.project.id) || selected.project.name} type={typeOf(selected.project.id)} /> : null}
       <section className={reportStyles.panel} aria-labelledby="hist-audit">

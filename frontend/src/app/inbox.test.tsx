@@ -52,7 +52,8 @@ describe("review queue (follow-ups)", () => {
     fireEvent.change(screen.getByLabelText(I.f_asset), { target: { value: PID_AT } });
     expect(screen.getAllByRole("link", { name: I.open_btn })).toHaveLength(1);
     fireEvent.change(screen.getByLabelText(I.f_status), { target: { value: "overdue" } });
-    expect(screen.getByText(`${I.empty} ${I.empty_hint}`)).toBeTruthy();
+    expect(screen.getByText(I.empty)).toBeTruthy();
+    expect(screen.getByText(I.empty_hint)).toBeTruthy();
   });
 });
 

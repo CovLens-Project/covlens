@@ -1,5 +1,5 @@
 /* Wireframe v3 login (.lgwrap): black 2/5 side, form card on the right. */
-.page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); max-width: 1456px; min-height: 78vh; margin: 7vh auto; border: 1.25px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; background: var(--bg); }
+.page { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); max-width: 1456px; min-height: 700px; margin: max(0px, calc((100vh / 0.88 - 700px) / 2)) auto; border: 1px solid var(--line); border-radius: var(--radius-panel); overflow: hidden; background: var(--bg); }
 .intro { display: flex; flex-direction: column; justify-content: space-between; gap: var(--s5); padding: var(--s6); background: var(--black); color: var(--on-black); }
 .brand { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.5px; }
 .brandSub { margin: 0; color: var(--on-black-2); }
@@ -7,11 +7,12 @@
 .hero p { margin: 0; color: var(--on-black-2); font-size: 20px; font-weight: 700; }
 .footer { margin: 0; color: var(--on-black-2); }
 .formSide { display: flex; align-items: center; justify-content: center; padding: var(--s6); }
-.card { display: grid; gap: var(--s3); width: 100%; max-width: 460px; padding: var(--s6); border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.card { display: grid; gap: 12px; width: 100%; max-width: 460px; padding: 32px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .card h1 { margin: 0; font-size: 30px; font-weight: var(--fw-title); letter-spacing: -1.2px; }
-.hint { margin: 0 0 var(--s2); color: var(--muted); }
 .field { display: grid; gap: 6px; font-size: 15px; font-weight: 700; }
-.field input { width: 100%; min-height: 48px; padding: 11px 13px !important; }
+.field input { width: 100%; min-height: 52px; padding: 11px 13px !important; }
 .error { margin: 0; color: var(--breach-fg); }
 .submit { width: 100%; margin-top: var(--s2); }
+/* The prototype's login button stays solid black; the disabled state is carried by the attribute and cursor. */
+button.submit:disabled { background: var(--black); border-color: var(--black); color: var(--on-black); cursor: not-allowed; }
 @media (max-width: 800px) { .page { grid-template-columns: 1fr; } }

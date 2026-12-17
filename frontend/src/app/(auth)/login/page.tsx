@@ -60,7 +60,6 @@ export default function LoginPage() {
       <main id="main" className={styles.formSide}>
         <form className={styles.card} onSubmit={onSubmit} noValidate>
           <h1>{t("login_title")}</h1>
-          <p className={styles.hint}>{t("login_hint")}</p>
           <MockAccounts />
           <label className={styles.field}>
             {t("email")}
