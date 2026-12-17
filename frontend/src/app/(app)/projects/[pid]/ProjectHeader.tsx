@@ -62,7 +62,8 @@ function ReviewBand({ project }: { project: ProjectDetail | undefined }) {
   const run = project?.latest_run;
   const tally = run?.review_tally;
   const open = tally ? tally.decisions + tally.checklist_unchecked : pending;
-  if (!project || open <= 0 || !run) return null;
+  // Requests left open on a run that already went past review are history, not work.
+  if (!project || open <= 0 || !run || run.status !== "waiting_review") return null;
   return (
     <div className={tabStyles.reviewBand} role="status">
       <p>

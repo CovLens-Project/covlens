@@ -2,7 +2,9 @@ import { LABELS_KO } from "@covlens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MOCK_USERS } from "../mocks/handlers";
+import { http, HttpResponse } from "msw";
+import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
+import { server } from "../mocks/server";
 import { PID_AT, PID_VL } from "../mocks/data";
 import { resetNavigation } from "../mocks/navigation";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -95,6 +97,18 @@ describe("asset tabs", () => {
     expect(band.textContent).toContain("담당자가 결정할 항목이 2건, 읽고 넘길 항목이 3건 있습니다");
     // 2030-10-01T00:30Z is 09:30 in Korea.
     expect(await screen.findByText("10-01 09:30 접수")).toBeTruthy();
+  });
+
+  it("hides the review strip once the latest run is past review, even with old requests still counted", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/projects/${PID_VL}`)).json();
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid`, () =>
+        HttpResponse.json({ ...base, latest_run: { ...base.latest_run, status: "published", review_tally: { decisions: 7, checklist: 4, checklist_unchecked: 0 } } }),
+      ),
+    );
+    render(wrap(<ResultsScreen pid={PID_VL} />));
+    expect(await screen.findByText("10-01 09:30 접수")).toBeTruthy();
+    expect(screen.queryByText(L.projects.review_band_title)).toBeNull();
   });
 
   it("shows the empty results text for an asset that was never checked", async () => {
