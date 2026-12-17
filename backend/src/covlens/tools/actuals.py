@@ -113,6 +113,17 @@ def outage_summary(session: Session, input_set_id: uuid.UUID, period: Period) ->
             .order_by(OutageEvent.start_ts, OutageEvent.outage_id)
         )
     )
+    # The pairing is stored per project when the log is ingested; only a document this run
+    # pinned may allow a deduction, so a version left out of the input set counts for nothing.
+    pinned = set(
+        session.scalars(
+            select(RunInput.document_version_id).where(RunInput.input_set_id == input_set_id)
+        )
+    )
+
+    def approved(e: OutageEvent) -> bool:
+        return is_deductible(e) and e.approval_doc_version_id in pinned
+
     outages: list[OutageInput] = []
     unknown: list[str] = []
     for e in events:
@@ -120,7 +131,7 @@ def outage_summary(session: Session, input_set_id: uuid.UUID, period: Period) ->
             unknown.append(e.outage_id)
             continue
         outages.append(
-            OutageInput(outage_id=e.outage_id, outage_mwh=e.energy_mwh, deducted=is_deductible(e))
+            OutageInput(outage_id=e.outage_id, outage_mwh=e.energy_mwh, deducted=approved(e))
         )
     total = sum((o.outage_mwh for o in outages), Decimal(0))
     deducted = sum((o.outage_mwh for o in outages if o.deducted), Decimal(0))
@@ -133,7 +144,7 @@ def outage_summary(session: Session, input_set_id: uuid.UUID, period: Period) ->
         notice_only_outage_ids=[
             o.outage_id
             for o in outages
-            if not o.deducted and by_id[o.outage_id].notice_doc_version_id is not None
+            if not o.deducted and by_id[o.outage_id].notice_doc_version_id in pinned
         ],
         source_row_ids=[e.id for e in events],
         document_version_ids=sorted({e.document_version_id for e in events}),

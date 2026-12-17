@@ -128,12 +128,11 @@ class World:
     def vl_inputs(self, *, model: bool = True) -> None:
         with Session(self.engine) as s, s.begin():
             log = self.version(s, "actuals", "MOCK_vl_outage_log.csv")
+            # Pinned like intake pins them: only a pinned approval allows a deduction.
             approval = self.version(
-                s, "approval", "MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf", pin=False
+                s, "approval", "MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf"
             )
-            notice = self.version(
-                s, "notice", "MOCK_vl_outage_notification_OUT-2025-03.pdf", pin=False
-            )
+            notice = self.version(s, "notice", "MOCK_vl_outage_notification_OUT-2025-03.pdf")
             save_outages(s, log, read_outage_csv(OUTAGE_CSV))
             # Explicit links: the shared test project keeps documents of earlier tests.
             links = [
