@@ -191,7 +191,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
       ) : null}
       {run.data && review.data ? (
         <>
-          <ReportSummary run={run.data} />
+          <ReportSummary run={run.data} editHref={publishing && canDecide ? `/runs/${rid}/report` : undefined} />
           {checklist.data ? (
             left > 0 ? (
               <p className={runStyles.error}>{fill(t("left_line"), { count: left })}</p>

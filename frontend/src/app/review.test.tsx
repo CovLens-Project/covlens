@@ -62,6 +62,16 @@ describe("checklist", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("shows the grey hold strip under the run steps with the counts to clear and a button to the first item", async () => {
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const strip = (await screen.findByText(L.run_progress.hold_title)).closest("div") as HTMLElement;
+    await waitFor(() => expect(strip.textContent).toContain("확인할 항목이 4건"));
+    expect(strip.textContent).toContain(`${requestsOf(RID_R2).length}건`);
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review`);
+    // Steps 1 and 2 are done as soon as the run has stopped.
+    expect(document.querySelector('[data-step="findings"]')?.className).toMatch(/done/);
+  });
+
   it("shows dates and the delay in days on a COD card, with no zero base and no English unit", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await openCard("상업운전개시일");
@@ -354,7 +364,8 @@ describe("mock flow", () => {
     await waitFor(() => expect(decisionsOf(RID_R2)).toHaveLength(1));
     cleanup();
     render(wrap(<ProgressScreen rid={RID_R2} />));
-    expect(await screen.findByText(`VL-001-R2 · ${L.run_status.waiting_supplement}`)).toBeTruthy();
+    // The run head no longer prints the status; the supplement note appears only for waiting_supplement.
+    expect(await screen.findByText(L.run_progress.supplement_note)).toBeTruthy();
     expect(screen.getByRole("link", { name: L.run_progress.next_supplement }).getAttribute("href")).toContain("/documents");
   });
 

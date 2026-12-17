@@ -89,6 +89,7 @@
 .sig[data-verdict-count="suspected_breach"] b { color: var(--breach-fg); }
 .sig > span { padding: 0; background: transparent; box-shadow: none; color: var(--muted); font-size: 17px; font-weight: 700; }
 .rsigrep { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex: 1 1 320px; margin-left: auto; padding: 8px 12px; }
+.rsigbtns { display: inline-flex; gap: 8px; }
 .tag { display: inline-flex; padding: 2px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; background: var(--sub); }
 .tag[data-tone="warn"] { background: var(--caution-bg); color: var(--caution-fg); }
 .tag[data-tone="ok"] { background: var(--ok-bg); color: var(--ok-fg); }

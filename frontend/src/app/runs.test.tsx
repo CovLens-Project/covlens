@@ -38,6 +38,8 @@ async function fillStep1(pid: string) {
   const project = await screen.findByLabelText(L.run_intake.field_project);
   await screen.findByRole("option", { name: /Viking/ });
   fireEvent.change(project, { target: { value: pid } });
+  // The project has due periods, so its dates sit behind "날짜 수정" (prototype).
+  fireEvent.click(await screen.findByRole("button", { name: L.run_intake.edit_dates }));
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_start), { target: { value: "2030-04-01" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_period_end), { target: { value: "2030-06-30" } });
   fireEvent.change(screen.getByLabelText(L.run_intake.field_reference_date), { target: { value: "2030-06-30" } });
@@ -56,9 +58,21 @@ describe("intake two steps", () => {
     const select = (await screen.findByLabelText(L.run_intake.field_project)) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe(PID_VL));
     expect((screen.getByRole("button", { name: L.run_intake.next }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(await screen.findByRole("button", { name: L.run_intake.edit_dates }));
     fireEvent.change(screen.getByLabelText(L.run_intake.field_period_start), { target: { value: "2030-07-01" } });
     fireEvent.change(screen.getByLabelText(L.run_intake.field_period_end), { target: { value: "2030-06-30" } });
     expect(screen.getByText(L.run_intake.invalid_period)).toBeTruthy();
+  });
+
+  it("picks a due period for the project, fills the dates from it and notes that no check covers it yet", async () => {
+    resetNavigation(`/runs/new?project_id=${PID_VL}`);
+    render(wrap(<IntakeScreen />));
+    const period = (await screen.findByLabelText(L.run_intake.field_period)) as HTMLSelectElement;
+    await waitFor(() => expect(period.options.length).toBeGreaterThan(1));
+    expect(screen.queryByLabelText(L.run_intake.field_period_start)).toBeNull();
+    fireEvent.change(period, { target: { value: period.options[1]?.value ?? "" } });
+    expect(await screen.findByText(`✓ ${L.run_intake.no_same}`)).toBeTruthy();
+    expect((screen.getByRole("button", { name: L.run_intake.next }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   // One intake flow (D-32): no run-mode choice or mock-defaults option on screen or in the request.
@@ -93,7 +107,10 @@ describe("intake two steps", () => {
     await toStep2(PID_AT);
     const missing = screen.getByRole("region", { name: L.run_intake.missing_title });
     expect(within(missing).getByText(L.run_intake.missing_note)).toBeTruthy();
-    expect(within(missing).getByText(L.document_role.actuals)).toBeTruthy();
+    // The missing role is its own amber row in the input list, not a bullet of the note.
+    const row = document.querySelector('[data-missing="actuals"]') as HTMLElement;
+    expect(within(row).getByText(L.document_role.actuals)).toBeTruthy();
+    expect(within(row).getByText(L.run_intake.missing_row)).toBeTruthy();
     const conflict = screen.getByRole("alert", { name: L.run_intake.conflict_title });
     expect(within(conflict).getByText(/계약서/)).toBeTruthy();
     expect((screen.getByRole("button", { name: L.run_intake.submit }) as HTMLButtonElement).disabled).toBe(false);

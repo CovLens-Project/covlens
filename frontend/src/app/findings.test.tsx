@@ -245,8 +245,9 @@ describe("finding detail", () => {
   it("summarises a COD item with dates and delay days, not 0 and -152 days", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
     const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
-    const card = within(head).getByRole("region", { name: L.findings.compliance_title });
-    expect(card.textContent).toContain(`${L.findings.threshold}: 2019-06-30`);
+    const card = within(head).getByRole("region", { name: L.findings.compare_title });
+    const basis = within(head).getByRole("region", { name: L.findings.basis_title });
+    expect(basis.textContent).toContain("2019-06-30");
     expect(card.textContent).toContain("2019-11-29");
     expect(card.textContent).toContain(`${L.findings.cod_delay}: 152일`);
     expect(card.textContent).not.toContain(L.findings.margin);

@@ -216,55 +216,72 @@ function CodPanel({ cod }: { cod: CodFacts }) {
 function Directions({ f }: { f: FindingDetail }) {
   const c = f.consistency;
   const p = f.compliance;
-  const d = f.deviation;
   const hours = marginHours(f);
   // A date item (COD): the dates and the delay come from the calc record; the generic value/threshold are not dates.
   const cod = codFacts(f);
+  const cell = f.evidence.find((e) => e.kind === "model_cell");
   return (
     <div className={styles.cards}>
-      <section className={styles.card} aria-label={t("consistency_title")}>
-        <span className={styles.cardIcon} aria-hidden="true">
-          <Icon name="layers" size={20} />
-        </span>
-        <h3>{t("consistency_title")}</h3>
-        <p className={styles.big}>
-          {c ? consistencyLabel(c.result) : t("no_value")}
-        </p>
-        <p>
-          {t("contract_value")}: {show(c?.contract_value)}
-        </p>
-        <p>
-          {t("model_value")}: {show(c?.model_value)}
-        </p>
-      </section>
-      <section className={styles.card} aria-label={t("compliance_title")}>
-        <span className={styles.cardIcon} aria-hidden="true">
-          <Icon name="check" size={20} />
-        </span>
-        <h3>{t("compliance_title")}</h3>
-        <p className={styles.big}>
-          {cod ? show(cod.actualCod) : show(p?.value)}
-        </p>
-        <p>
-          {t("threshold")}: {cod ? show(cod.contractCod) : show(p?.threshold)}
-        </p>
-        <p>
-          {cod ? t("cod_delay") : t("margin")}:{" "}
-          {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)}{" "}
-          {hours}
-        </p>
-      </section>
-      <section className={styles.card} aria-label={t("deviation_title")}>
+      <section className={styles.card} aria-label={t("compare_title")}>
         <span className={styles.cardIcon} aria-hidden="true">
           <Icon name="alert" size={20} />
         </span>
-        <h3>{t("deviation_title")}</h3>
-        <p className={styles.big}>{d ? showQuantity(d) : t("no_value")}</p>
+        <h3>{t("compare_title")}</h3>
+        <p className={styles.big}>{cod ? show(cod.actualCod) : show(p?.value)}</p>
         <p>
-          {d ? (d.material ? t("material") : t("not_material")) : t("no_value")}
+          {cod ? t("cod_delay") : t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
         </p>
       </section>
+      <section className={styles.card} aria-label={t("basis_title")}>
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Icon name="check" size={20} />
+        </span>
+        <h3>{t("basis_title")}</h3>
+        <p className={styles.big}>{cod ? show(cod.contractCod) : show(p?.threshold)}</p>
+        <p>{t("basis_note")}</p>
+      </section>
+      <section className={styles.card} aria-label={t("assumption_title")}>
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Icon name="layers" size={20} />
+        </span>
+        <h3>{t("assumption_title")}</h3>
+        <p className={styles.big}>
+          {show(c?.model_value)}
+          {cell && cell.kind === "model_cell" ? <span className={styles.cellChip}>{`${cell.sheet}!${cell.cell}`}</span> : null}
+        </p>
+        <p>{t("assumption_note")}</p>
+      </section>
     </div>
+  );
+}
+
+// "어떻게 나온 판정인가": the consistency and deviation results the three cards do not carry.
+function HowSection({ f }: { f: FindingDetail }) {
+  const c = f.consistency;
+  const d = f.deviation;
+  if (!c && !d) return null;
+  return (
+    <section className={styles.sec} aria-label={t("how_title")}>
+      <h2>{t("how_title")}</h2>
+      <dl className={styles.how}>
+        {c ? (
+          <>
+            <dt>{t("consistency_title")}</dt>
+            <dd>
+              {consistencyLabel(c.result)} · {t("contract_value")}: {show(c.contract_value)} · {t("model_value")}: {show(c.model_value)}
+            </dd>
+          </>
+        ) : null}
+        {d ? (
+          <>
+            <dt>{t("deviation_title")}</dt>
+            <dd>
+              {showQuantity(d)} · {d.material ? t("material") : t("not_material")}
+            </dd>
+          </>
+        ) : null}
+      </dl>
+    </section>
   );
 }
 
@@ -330,6 +347,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           <Directions f={f} />
         </section>
 
+        <HowSection f={f} />
         <section className={styles.sec} aria-label={t("calc_title")}>
           <h2>{t("calc_title")}</h2>
           {cod ? <CodPanel cod={cod} /> : null}

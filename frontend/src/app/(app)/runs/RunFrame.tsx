@@ -27,6 +27,9 @@ export function runMeta(run: RunDetail): string {
   return [run.period_label ?? `${run.period.start} ~ ${run.period.end}`, `${p("reference_date")} ${run.reference_date}`].join(" · ");
 }
 
+// "12-17 19:44": the run's creation time, UTC, as the prototype's run title shows it.
+const intakeAt = (iso: string) => fill(p("intake_at"), { at: `${iso.slice(5, 10)} ${iso.slice(11, 16)}` });
+
 function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistResponse"] | undefined) {
   const running = STILL_RUNNING.includes(run.status);
   const c = run.counts;
@@ -36,7 +39,7 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
   return {
     running,
     checklistDone,
-    progress: fill(p("tail_run"), { run_no: run.run_no, status: labelFor("run_status", run.status) }),
+    progress: [intakeAt(run.created_at), ...(c.undeterminable > 0 ? [p("some_undeterminable")] : [])].join(" · "),
     findings: running ? p("tail_locked") : fill(p("tail_items"), { count: items }),
     checklist: running
       ? p("tail_locked")
@@ -50,7 +53,7 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
 // Run header shared by the four run steps (wireframe v3 .qhead): asset picker, run line,
 // pinned inputs and the step bar with each step's tail.
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
-  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${run.run_no}` }]);
+  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${intakeAt(run.created_at)}` }]);
   const router = useRouter();
   const [inputsOpen, setInputsOpen] = useState(false);
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("/v1/projects", { query: { limit: 500 } }) });
@@ -58,6 +61,11 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
     queryKey: ["checklist", run.id],
     enabled: !STILL_RUNNING.includes(run.status),
     queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid: run.id } }),
+  });
+  const review = useQuery({
+    queryKey: ["review", run.id],
+    enabled: run.status === "waiting_review",
+    queryFn: () => api.get("/v1/runs/{rid}/review", { params: { rid: run.id } }),
   });
   const list = projects.data?.items ?? [];
   const self = list.find((x) => x.id === run.project.id);
@@ -67,7 +75,8 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
   const step = (key: RunStepKey, label: string, icon: Step["icon"], href: string): Step => {
     const i = ORDER.indexOf(key);
     const locked = (tails.running && i > 0) || (key === "decide" && !tails.checklistDone && !published);
-    const done = i < at || (key === "progress" && !tails.running) || (key === "decide" && published);
+    // Once the run has stopped its findings exist, so steps 1 and 2 are done wherever the reader is.
+    const done = i < at || ((key === "progress" || key === "findings") && !tails.running) || (key === "decide" && published) || (key === "checklist" && tails.checklistDone);
     return { key, label, icon, href, sub: tails[key], state: locked ? "locked" : done ? "done" : undefined };
   };
   const steps: Step[] = [
@@ -76,6 +85,20 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
     step("checklist", labelFor("review", "checklist_title"), "list", `/runs/${run.id}/review`),
     step("decide", labelFor("review", "decide_title"), "report", `/runs/${run.id}/review/decide`),
   ];
+
+  // Grey strip under the steps (prototype .qhold): what is left before the report can go out, one black button.
+  const unchecked = checklist.data ? checklist.data.items.filter((i) => i.status === "unchecked").length : 0;
+  const hold =
+    run.status === "waiting_review" && review.data && checklist.data
+      ? {
+          title: p("hold_title"),
+          note: fill(p("hold_note"), { decide: review.data.requests.length, check: unchecked }),
+          href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`,
+          action: p("hold_open"),
+        }
+      : run.status === "waiting_publish"
+        ? { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") }
+        : null;
 
   // Picking another asset opens its latest run, or the quarterly list when it has none.
   function pick(pid: string) {
@@ -127,6 +150,16 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
         <div className={styles.frameSteps}>
           <Stepper steps={steps} current={current} label={p("steps_title")} title={p("soon")} />
         </div>
+        {hold ? (
+          <div className={styles.hold} role="status">
+            <span>
+              <b>{hold.title}</b> · {hold.note}
+            </span>
+            <Link className={styles.primary} href={hold.href}>
+              {hold.action} <span aria-hidden="true">→</span>
+            </Link>
+          </div>
+        ) : null}
       </section>
       {children}
     </div>

@@ -62,11 +62,15 @@ function errorText(error: Error): string {
 function SidePanel({
   form,
   projectName,
+  periodLabel,
+  sameCount,
   onFix,
   ready,
 }: {
   form: Form;
   projectName: string;
+  periodLabel?: string;
+  sameCount?: number;
   onFix?: () => void;
   ready: boolean;
 }) {
@@ -83,6 +87,12 @@ function SidePanel({
       <dl>
         <dt>{t("side_project")}</dt>
         <dd>{projectName === "" ? "-" : projectName}</dd>
+        {periodLabel ? (
+          <>
+            <dt>{t("field_period")}</dt>
+            <dd>{periodLabel}</dd>
+          </>
+        ) : null}
         <dt>{t("side_period")}</dt>
         <dd>
           {form.start !== "" && form.end !== ""
@@ -99,6 +109,13 @@ function SidePanel({
         ) : null}
       </dl>
       {ready ? <p className={styles.ikOk}>✓ {t("ready")}</p> : null}
+      {!ready && sameCount !== undefined ? (
+        <p className={sameCount === 0 ? styles.ikOk : styles.ikNote}>
+          {sameCount === 0
+            ? `✓ ${t("no_same")}`
+            : fill(t("same_exists"), { count: sameCount })}
+        </p>
+      ) : null}
     </aside>
   );
 }
@@ -127,6 +144,21 @@ function PreviewView({
                   <small>
                     {i.version_label} · {i.sha256.slice(0, 8)}
                   </small>
+                </span>
+              </li>
+            ))}
+            {preview.missing.map((m) => (
+              <li
+                key={`missing-${m}`}
+                className={styles.ikMiss}
+                data-missing={m}
+              >
+                <span className={styles.ikMark} aria-hidden="true">
+                  ✕
+                </span>
+                <b>{roleLabel(m)}</b>
+                <span className={styles.ikVal}>
+                  <span>{t("missing_row")}</span>
                 </span>
               </li>
             ))}
@@ -169,11 +201,6 @@ function PreviewView({
         <section aria-label={t("missing_title")} className={styles.warn}>
           <h3>{t("missing_title")}</h3>
           <p>{t("missing_note")}</p>
-          <ul className={styles.list}>
-            {preview.missing.map((m) => (
-              <li key={m}>{roleLabel(m)}</li>
-            ))}
-          </ul>
         </section>
       ) : null}
       {preview.warnings.length > 0 ? (
@@ -222,6 +249,29 @@ export function IntakeScreen() {
     queryKey: ["projects"],
     queryFn: () => api.get("/v1/projects"),
   });
+  const due = useQuery({
+    queryKey: ["checks-due"],
+    queryFn: () => api.get("/v1/checks/due"),
+  });
+  const runs = useQuery({
+    queryKey: ["runs", {}],
+    queryFn: () => api.get("/v1/runs"),
+  });
+  const [editDates, setEditDates] = useState(false);
+  const periodOptions = (due.data?.items ?? []).filter(
+    (d) => d.project.id === form.projectId,
+  );
+  const picked = periodOptions.find(
+    (d) => d.period.start === form.start && d.period.end === form.end,
+  );
+  // Without a due period to pick, the dates are typed directly (the prototype's "날짜 수정" opens the same fields).
+  const showDates = periodOptions.length === 0 || editDates;
+  const sameCount = (runs.data?.items ?? []).filter(
+    (r) =>
+      r.project.id === form.projectId &&
+      r.period.start === form.start &&
+      r.period.end === form.end,
+  ).length;
   const projectName =
     projects.data?.items.find((p) => p.id === form.projectId)?.name ?? "";
 
@@ -329,40 +379,67 @@ export function IntakeScreen() {
                 </div>
                 <hr className={styles.ikHr} />
                 <span className={styles.ikLabelText}>{t("field_period")}</span>
-                <div className={styles.grid2}>
-                  <label className={styles.field}>
-                    {t("field_period_start")}
-                    <input
-                      type="date"
-                      value={form.start}
-                      onChange={(e) => set({ start: e.target.value })}
-                    />
-                  </label>
-                  <label className={styles.field}>
-                    {t("field_period_end")}
-                    <input
-                      type="date"
-                      value={form.end}
-                      onChange={(e) => set({ end: e.target.value })}
-                    />
-                  </label>
-                  <label className={styles.field}>
-                    {t("field_reference_date")}
-                    <input
-                      type="date"
-                      value={form.reference}
-                      onChange={(e) => set({ reference: e.target.value })}
-                    />
-                  </label>
-                  <label className={styles.field}>
-                    {t("field_tz")}
-                    <input
-                      type="text"
-                      value={form.tz}
-                      onChange={(e) => set({ tz: e.target.value })}
-                    />
-                  </label>
-                </div>
+                {periodOptions.length > 0 ? (
+                  <select
+                    className={styles.ikSelect}
+                    aria-label={t("field_period")}
+                    value={
+                      picked
+                        ? `${picked.period.start}|${picked.period.end}`
+                        : ""
+                    }
+                    onChange={(e) => {
+                      const [start = "", end = ""] = e.target.value.split("|");
+                      set({ start, end, reference: end });
+                    }}
+                  >
+                    <option value="">{t("period_placeholder")}</option>
+                    {periodOptions.map((d) => (
+                      <option
+                        key={`${d.period.start}|${d.period.end}`}
+                        value={`${d.period.start}|${d.period.end}`}
+                      >
+                        {d.period_label}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {showDates ? (
+                  <div className={styles.grid2}>
+                    <label className={styles.field}>
+                      {t("field_period_start")}
+                      <input
+                        type="date"
+                        value={form.start}
+                        onChange={(e) => set({ start: e.target.value })}
+                      />
+                    </label>
+                    <label className={styles.field}>
+                      {t("field_period_end")}
+                      <input
+                        type="date"
+                        value={form.end}
+                        onChange={(e) => set({ end: e.target.value })}
+                      />
+                    </label>
+                    <label className={styles.field}>
+                      {t("field_reference_date")}
+                      <input
+                        type="date"
+                        value={form.reference}
+                        onChange={(e) => set({ reference: e.target.value })}
+                      />
+                    </label>
+                    <label className={styles.field}>
+                      {t("field_tz")}
+                      <input
+                        type="text"
+                        value={form.tz}
+                        onChange={(e) => set({ tz: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                ) : null}
                 {form.start !== "" && form.end !== "" && !periodInvalid ? (
                   <div className={styles.ikTimeline}>
                     <div className={styles.ikTrack}>
@@ -381,6 +458,15 @@ export function IntakeScreen() {
                       </span>
                     </div>
                   </div>
+                ) : null}
+                {periodOptions.length > 0 ? (
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => setEditDates(!editDates)}
+                  >
+                    {t("edit_dates")}
+                  </button>
                 ) : null}
                 {periodInvalid ? (
                   <p role="alert" className={styles.error}>
@@ -423,6 +509,16 @@ export function IntakeScreen() {
           <SidePanel
             form={form}
             projectName={projectName}
+            periodLabel={picked?.period_label}
+            sameCount={
+              step === 1 &&
+              form.projectId !== "" &&
+              form.start !== "" &&
+              form.end !== "" &&
+              runs.data
+                ? sameCount
+                : undefined
+            }
             onFix={step === 2 ? () => setStep(1) : undefined}
             ready={ready}
           />

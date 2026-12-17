@@ -51,7 +51,7 @@ function ReportDialog({ run, draft, onClose }: { run: RunDetail; draft: ReportDr
 }
 
 // Report summary bar (wireframe v3 .rsig): verdict counts on the left, the report version card on the right.
-export function ReportSummary({ run }: { run: RunDetail }) {
+export function ReportSummary({ run, editHref }: { run: RunDetail; editHref?: string }) {
   const draft = useReportDraft(run);
   const [reading, setReading] = useState(false);
   const c = run.counts;
@@ -79,7 +79,14 @@ export function ReportSummary({ run }: { run: RunDetail }) {
               </span>{" "}
               <b>{fill(t("report_ver"), { n: draft.data.version })}</b>
             </span>
-            <Button onClick={() => setReading(true)}>{t("read_report")}</Button>
+            <span className={styles.rsigbtns}>
+              {editHref ? (
+                <Link className={runStyles.ghost} href={editHref}>
+                  {t("go_edit")}
+                </Link>
+              ) : null}
+              <Button onClick={() => setReading(true)}>{t("read_report")}</Button>
+            </span>
           </>
         ) : (
           <span className={runStyles.muted}>{draft.isPending && HAS_DRAFT.includes(run.status) ? t("loading") : t("draft_pending")}</span>
@@ -176,11 +183,6 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
         )}
       </section>
       <div className={styles.qpub}>
-        {canPublish ? (
-          <Link className={runStyles.ghost} href={`/runs/${run.id}/report`}>
-            {t("go_edit")}
-          </Link>
-        ) : null}
         <Link className={runStyles.ghost} href={`/runs/${run.id}/audit`}>
           {t("go_audit")}
         </Link>

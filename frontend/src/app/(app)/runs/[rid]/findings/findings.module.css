@@ -46,6 +46,10 @@ h2.asub.asub { margin: var(--s5) 0 var(--s2); font-size: 15px; font-weight: 800;
 .big { margin: 0 0 6px; color: var(--muted); font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
 .card p.big { color: var(--muted); }
 /* sections inside the one detail panel: thin rule above, black bar before the heading (prototype .dsec) */
+.cellChip { display: inline-block; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: var(--sub); color: var(--ink); font-size: 16px; font-weight: 700; vertical-align: middle; }
+.how { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+.how dt { color: var(--muted); }
+.how dd { margin: 0; }
 .sec { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
 .sec > h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 17px; font-weight: 800; letter-spacing: 0; }
 .sec > h2::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--ink); }

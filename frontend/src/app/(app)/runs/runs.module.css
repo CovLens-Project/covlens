@@ -29,6 +29,8 @@
 .qfixList li { display: grid; grid-template-columns: 150px 1fr; gap: 22px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 16px; overflow-wrap: anywhere; }
 .qfixList small { color: var(--muted); font-size: 15px; }
 .frameSteps { margin-top: 12px; }
+.hold { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: var(--sub); color: var(--ink); font-size: 16px; }
+.hold b { font-weight: 800; }
 
 /* intake (prototype .iksteps / .ikcols / .iksum / .ikfoot): steps top right, form left, summary card right, footer rule */
 .ikHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s4); flex-wrap: wrap; margin-bottom: 4px; }
@@ -67,6 +69,9 @@
 .ikChk li { display: grid; grid-template-columns: 32px 150px minmax(0, 1fr); gap: 12px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
 .ikChk li:first-child { border-top: 0; }
 .ikMark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ok-bg); color: var(--ok-fg); font-size: 15px; font-weight: 800; }
+.ikChk li.ikMiss { background: var(--caution-bg); color: var(--caution-fg); }
+.ikMiss .ikMark { background: var(--surface); color: var(--caution-fg); border: 1.5px solid currentColor; }
+.ikNote { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--caution-bg); color: var(--caution-fg); font-weight: 700; }
 .ikVal { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .ikVal small { color: var(--muted); font-size: 15px; }
 .ikFoot { display: flex; align-items: center; gap: 10px; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
