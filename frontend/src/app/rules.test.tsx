@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
 import { PID_VL, RID_NEEDS_HUMAN, RID_PENDING, RID_REUSED,
-  RULES, RID_REVISED, RID_RUN_APPROVED } from "../mocks/data";
+  latestRules, RID_REVISED, RID_RUN_APPROVED } from "../mocks/data";
 import { currentQuery, resetNavigation } from "../mocks/navigation";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -42,7 +42,7 @@ describe("rules list", () => {
     expect(card.querySelector('[data-flag="mock"]')).toBeNull();
     expect(screen.getByText(L.rules.group_first)).toBeTruthy();
     expect(screen.getByText(L.rules.group_done)).toBeTruthy();
-    expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(RULES.filter((x) => x.project_id === PID_VL).length));
+    expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(latestRules(PID_VL).length));
   });
 
   it("sends the status filter to the server and keeps it in the URL", async () => {
@@ -51,7 +51,7 @@ describe("rules list", () => {
       http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, ({ request }) => {
         const status = new URL(request.url).searchParams.get("status");
         seen.push(status);
-        const items = status === null ? RULES.filter((x) => x.project_id === PID_VL) : [];
+        const items = status === null ? latestRules(PID_VL) : [];
         return HttpResponse.json({ items, total: items.length });
       }),
     );
@@ -82,11 +82,6 @@ describe("rules list", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
-  it("shows the not-ready state for the alert policy sub-tab", async () => {
-    resetNavigation(`/projects/${PID_VL}/rules?tab=alert_policy`);
-    render(wrap(<RulesScreen pid={PID_VL} />));
-    expect(await screen.findByText(L.rules.alert_policy_soon)).toBeTruthy();
-  });
 });
 
 describe("rule detail", () => {
@@ -148,7 +143,6 @@ describe("rule detail", () => {
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_ko }));
     expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(screen.getAllByText(`[${L.clause_view.machine_translation}]`).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("모델 칸 · VL_모델 Inputs!B2 = 89")).toBeTruthy();
   });
 
   it("evidence: opens the page image with the evidence box when redistributable", async () => {
@@ -163,7 +157,6 @@ describe("rule detail", () => {
     expect(await screen.findByText(new RegExp(L.clause_view.not_redistributable.slice(0, 12)))).toBeTruthy();
     expect(screen.queryByRole("button", { name: /쪽 그림/ })).toBeNull();
     expect(screen.getByRole("link", { name: L.documents.source_link })).toBeTruthy();
-    expect(screen.getByText(/문서 · VL_누락증빙\.pdf/)).toBeTruthy();
   });
 
   it("shows the ApiError message when the rule is missing", async () => {

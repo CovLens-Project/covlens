@@ -1,5 +1,5 @@
 import type { components } from "@covlens/contracts";
-import { PID_VL, PROJECTS } from "./data";
+import { PID_AT, PID_VL, PROJECTS } from "./data";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type FindingRow = components["schemas"]["FindingRow"];
@@ -10,6 +10,7 @@ type Evidence = FindingDetail["evidence"][number];
 // Invented scenes that echo CASE-1 to CASE-3 in shape only; every value is made up and marked mock (CLAUDE.md rules 2 and 3).
 export const RID_R1 = "90000000-0000-4000-8000-0000000000f1";
 export const RID_R2 = "90000000-0000-4000-8000-0000000000f2";
+export const RID_FAILED = "90000000-0000-4000-8000-0000000000f3";
 export const ISET_R1 = "a0000000-0000-4000-8000-0000000000f1";
 export const ISET_R2 = "a0000000-0000-4000-8000-0000000000f2";
 
@@ -264,8 +265,28 @@ export function seededRuns(base: Pick<RunDetail, "steps" | "inputs">): Map<strin
       { title: "상·하한 정산", rule_titles: ["가용률 배율 조항", "정산 시점 조항"], reason: "not_yet_due", due_date: "2033-03-31" },
       { title: "규제 시작일", rule_titles: ["규제 시작일 연기 결정"], reason: "out_of_period", due_date: "2028-01-01" },
     ] };
+  // A run that stopped in the compare step (screen 64); it belongs to the other asset so the VL scenes stay as they are.
+  const failedSteps = base.steps.map((s) => (s.node === "compare" ? { ...s, status: "failed" as const, ended_at: null } : s.stage === 3 || s.node === "compare" ? { ...s, status: "pending" as const, ended_at: null } : s));
+  const failed: RunDetail = {
+    ...common,
+    id: RID_FAILED,
+    run_no: "ATS-001-R1",
+    project: { id: PID_AT, code: "ATS-001", name: "AT Solar" },
+    status: "failed",
+    current_node: "compare",
+    period: { start: "2030-01-01", end: "2030-03-31", tz: "UTC" },
+    period_label: "2030 1분기",
+    reference_date: "2030-03-31",
+    counts: { caution: 0, human_check: 0, normal: 0, pending_approval: 0, suspected_breach: 0, undeterminable: 0, excluded: 0, unevaluated: 0 },
+    steps: failedSteps,
+    warnings: [{ code: "COMPARE_FAILED", message: "대조 단계에서 계산 입력을 읽지 못했습니다." }],
+    revision: 1,
+    input_set_id: null,
+    parent_run_id: null,
+  };
   return new Map([
     [RID_R1, first],
     [RID_R2, second],
+    [RID_FAILED, failed],
   ]);
 }

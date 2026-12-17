@@ -2,11 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
+import { errorText } from "../../../../../lib/errors";
 import { ProjectFrame } from "../ProjectHeader";
+import { OutagesPanel, SeriesPanel } from "./Series";
 import styles from "../assetTabs.module.css";
 
 type ActualSnapshot = components["schemas"]["ActualSnapshot"];
@@ -14,7 +17,30 @@ type ActualSnapshot = components["schemas"]["ActualSnapshot"];
 const t = (key: string) => labelFor("projects", key);
 
 export function ActualsScreen({ pid }: { pid: string }) {
-  const list = useQuery({ queryKey: ["actuals", pid], queryFn: () => api.get("/v1/projects/{pid}/actuals", { params: { pid } }) });
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  // Metric and period live in the URL (frontend/CLAUDE.md); the server does the filtering.
+  const metric = search.get("metric") ?? "";
+  const from = search.get("from") ?? "";
+  const to = search.get("to") ?? "";
+  function setParam(key: "metric" | "from" | "to", value: string) {
+    const next = new URLSearchParams(search.toString());
+    if (value === "") next.delete(key);
+    else next.set(key, value);
+    const qs = next.toString();
+    router.replace(qs === "" ? pathname : `${pathname}?${qs}`);
+  }
+  // The unfiltered answer also feeds the metric picker so choosing one does not empty the picker.
+  const list = useQuery({ queryKey: ["actuals", pid, "", "", ""], queryFn: () => api.get("/v1/projects/{pid}/actuals", { params: { pid } }) });
+  const filtered = metric !== "" || from !== "" || to !== "";
+  const detail = useQuery({
+    queryKey: ["actuals", pid, metric, from, to],
+    enabled: filtered,
+    queryFn: () => api.get("/v1/projects/{pid}/actuals", { params: { pid }, query: { metric: metric || undefined, from: from || undefined, to: to || undefined } }),
+  });
+  const view = filtered ? detail : list;
+  const metrics = [...new Set((list.data?.series ?? []).map((p) => p.metric))];
   const columns: readonly Column<ActualSnapshot>[] = [
     { key: "title", header: t("col_source"), render: (a) => <span className={styles.strong}>{a.title}</span> },
     { key: "period", header: t("col_target_period"), render: (a) => a.period_label },
@@ -43,9 +69,40 @@ export function ActualsScreen({ pid }: { pid: string }) {
           </Link>
         </div>
         {list.isPending ? <p role="status">{t("loading")}</p> : null}
-        {list.isError ? <p role="alert">{list.error.message}</p> : null}
+        {list.isError ? <p role="alert">{errorText(list.error, t("load_error"))}</p> : null}
         {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(a) => a.id} emptyText={t("no_actuals")} /> : null}
       </section>
+      <section className={styles.panel} aria-label={t("actuals_filter")}>
+        <h2>{t("actuals_filter")}</h2>
+        <div className={styles.row}>
+          <label>
+            {t("f_metric")}
+            <select value={metric} onChange={(e) => setParam("metric", e.target.value)}>
+              <option value="">{t("f_all_metrics")}</option>
+              {metrics.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("f_from")}
+            <input type="date" value={from} max={to || undefined} onChange={(e) => setParam("from", e.target.value)} />
+          </label>
+          <label>
+            {t("f_to")}
+            <input type="date" value={to} min={from || undefined} onChange={(e) => setParam("to", e.target.value)} />
+          </label>
+        </div>
+      </section>
+      {view.isError ? <p role="alert">{errorText(view.error, t("load_error"))}</p> : null}
+      {view.data ? (
+        <>
+          <SeriesPanel series={view.data.series ?? []} />
+          <OutagesPanel outages={view.data.outages ?? []} />
+        </>
+      ) : null}
     </ProjectFrame>
   );
 }

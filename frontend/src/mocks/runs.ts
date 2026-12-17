@@ -66,7 +66,10 @@ export function isWaitingReview(rid: string): boolean {
 
 function withOverride(run: RunDetail): RunDetail {
   const o = statusOverride.get(run.id);
-  return o === undefined ? run : { ...run, status: o, current_node: o === "waiting_review" ? run.current_node : null };
+  if (o === undefined) return run;
+  // A retried run's failed step is finished by the time it stops again.
+  const steps = run.steps.map((st) => (st.status === "failed" ? { ...st, status: "done" as const, ended_at: "2030-07-02T00:00:00Z" } : st));
+  return { ...run, steps, status: o, current_node: o === "waiting_review" ? run.current_node : null };
 }
 
 const NODES: readonly { node: string; label: string; stage: 1 | 2 | 3 }[] = [

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@covlens/contracts";
 import { MappingStatusBadge, Table, type Column } from "../../../../../components/ui";
@@ -8,6 +9,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
+import { AlertPolicy } from "./AlertPolicy";
 import { RuleCards } from "./RuleCards";
 
 type RuleStatus = components["schemas"]["RuleStatus"];
@@ -39,7 +41,12 @@ function ErrorLine({ error }: { error: Error }) {
 function MappingsTable({ pid }: { pid: string }) {
   const list = useQuery({ queryKey: ["mappings", pid], queryFn: () => api.get("/v1/projects/{pid}/mappings", { params: { pid } }) });
   const columns: readonly Column<MappingOut>[] = [
-    { key: "metric", header: m("col_metric"), render: (x) => x.metric },
+    { key: "metric", header: m("col_metric"), render: (x) => (
+        <Link className={styles.link} href={`/projects/${pid}/rules/mappings/${x.id}`}>
+          {x.metric}
+        </Link>
+      ),
+    },
     { key: "cell", header: m("col_cell"), render: (x) => `${x.sheet}!${x.cell}` },
     {
       key: "status",
@@ -97,7 +104,7 @@ export function RulesScreen({ pid }: { pid: string }) {
         <section className={styles.panel}>
           <h2>{r(`subtab_${tab}`)}</h2>
           {tab === "mappings" ? <MappingsTable pid={pid} /> : null}
-          {tab === "alert_policy" ? <p className={styles.muted}>{r("alert_policy_soon")}</p> : null}
+          {tab === "alert_policy" ? <AlertPolicy pid={pid} /> : null}
         </section>
       )}
     </ProjectFrame>

@@ -1,12 +1,12 @@
 import type { components } from "@covlens/contracts";
 import { DID_ACTUALS, PID_AT, PID_VL } from "./data";
-import { RID_R1, RID_R2 } from "./findings";
+import { RID_FAILED, RID_R1, RID_R2 } from "./findings";
 import { readRun } from "./runs";
 
 type RunSummary = components["schemas"]["RunSummary"];
 type ActualSnapshot = components["schemas"]["ActualSnapshot"];
 
-const PERIOD_LABEL: Record<string, string> = { [RID_R1]: "2030/31 1분기", [RID_R2]: "2030/31 1분기" };
+const PERIOD_LABEL: Record<string, string> = { [RID_R1]: "2030/31 1분기", [RID_R2]: "2030/31 1분기", [RID_FAILED]: "2030 1분기" };
 
 export function runSummary(rid: string): RunSummary {
   const run = readRun(rid);
@@ -41,3 +41,6 @@ export function dueChecksFor(projectId: string | null): DueCheck[] {
   ];
   return projectId === null ? all : all.filter((d) => d.project.id === projectId);
 }
+
+// The failed run is not in the lists: the other screens count runs per asset. It is opened by id.
+export const failedRunSummary = (): RunSummary => runSummary(RID_FAILED);

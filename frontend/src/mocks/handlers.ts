@@ -10,7 +10,8 @@ import { findingDetail, listFindings } from "./findings";
 import { auditOf } from "./audit";
 import { allChecked, checklistOf, putChecklist, putDraft, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
-import { CLAUSES, DOCUMENTS, MAPPINGS, RULES, VID_CONTRACT } from "./data";
+import { alertPolicyFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
+import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, latestMappings, latestRules } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type FollowUpPatch = components["schemas"]["FollowUpPatch"];
@@ -29,6 +30,7 @@ type ProjectUpdate = components["schemas"]["ProjectUpdate"];
 type ClauseOut = components["schemas"]["ClauseOut"];
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type MappingOut = components["schemas"]["MappingOut"];
+type MappingDetail = components["schemas"]["MappingDetail"];
 type PageImageResponse = components["schemas"]["PageImageResponse"];
 type RunRequest = components["schemas"]["RunRequest"];
 type FindingRow = components["schemas"]["FindingRow"];
@@ -179,9 +181,11 @@ export const handlers = [
     const p = updateProject(String(params.pid), (await request.json()) as ProjectUpdate);
     return p ? HttpResponse.json(p) : notFound();
   }),
-  http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ params }) => {
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ params, request }) => {
     const items = actualsFor(String(params.pid));
-    return HttpResponse.json({ items, total: items.length });
+    const q = new URL(request.url).searchParams;
+    const extra = actualsSeriesFor(String(params.pid), { metric: q.get("metric"), from: q.get("from"), to: q.get("to") });
+    return HttpResponse.json({ items, total: items.length, ...extra });
   }),
   http.get(`${MOCK_API_BASE}/v1/checks/due`, ({ request }) => {
     const items = dueChecksFor(new URL(request.url).searchParams.get("project_id"));
@@ -309,7 +313,8 @@ export const handlers = [
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, ({ params, request }) => {
     const status = new URL(request.url).searchParams.get("status");
-    const items: RuleVersionOut[] = RULES.filter((r) => r.project_id === params.pid)
+    // Newest version per slot only, the status filter on that newest version (D-46).
+    const items: RuleVersionOut[] = latestRules(String(params.pid))
       .filter((r) => status === null || status === "" || r.status === status)
       .map((r): RuleVersionOut => ({
         id: r.id,
@@ -336,9 +341,37 @@ export const handlers = [
     return r ? HttpResponse.json(r) : notFound();
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/mappings`, ({ params }) => {
-    const items: MappingOut[] = MAPPINGS.filter((m) => m.project_id === params.pid);
+    const items: MappingOut[] = latestMappings(String(params.pid));
     const out: ListResponse<MappingOut> = { items, total: items.length };
     return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/mappings/:mid`, ({ params }) => {
+    const m = MAPPINGS_ALL.find((x) => x.id === params.mid);
+    const extra = MAPPING_DETAILS[String(params.mid)];
+    if (!m) return HttpResponse.json(errorBody("MAPPING_NOT_FOUND", "Mapping not found"), { status: 404 });
+    const out: MappingDetail = { ...m, row_label: null, value: null, unit: null, formula: null, formula_refs: [], approvals: [], document_version_id: "40000000-0000-4000-8000-000000000002", ...extra };
+    return HttpResponse.json(out);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/projects/:pid/alert-policy`, ({ params }) => {
+    const out = alertPolicyFor(String(params.pid));
+    return out ? HttpResponse.json(out) : notFound();
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/coverage`, ({ params }) => {
+    const out = coverageFor(String(params.rid));
+    return out ? HttpResponse.json(out) : HttpResponse.json(errorBody("COVERAGE_NOT_FOUND", "Coverage report not found"), { status: 404 });
+  }),
+  http.get(`${MOCK_API_BASE}/v1/runs/:rid/market-snapshots`, ({ params }) => {
+    const items = marketFor(String(params.rid));
+    return HttpResponse.json({ items, total: items.length });
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:retry`, ({ params }) => {
+    const rid = String(params.rid);
+    const run = peekRun(rid);
+    if (!run) return notFound();
+    if (run.status !== "failed") return HttpResponse.json({ error: { code: "RUN_NOT_FAILED", message: "Run has not failed", details: { status: run.status } } }, { status: 409 });
+    // No graph to continue: the retried run lands at the review stop, like the other mock transitions.
+    setRunStatus(rid, "waiting_review");
+    return HttpResponse.json({ status: "queued" }, { status: 202 });
   }),
   http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, async ({ request }) => HttpResponse.json(previewFor((await request.json()) as RunRequest))),
   http.post(`${MOCK_API_BASE}/v1/runs`, async ({ request }) => {
