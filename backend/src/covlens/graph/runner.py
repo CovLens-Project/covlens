@@ -110,6 +110,17 @@ class GraphRunner:
     async def start_run(self, run_id: uuid.UUID) -> None:
         await self._drive(run_id, await self._initial_state(run_id))
 
+    async def retry_run(self, run_id: uuid.UUID) -> None:
+        """Continue a failed run from its last checkpoint; the failed node runs again.
+
+        A run that failed before its first checkpoint has nothing to continue from and starts
+        over.
+        """
+        if not (await self._graph.aget_state(self._config(run_id))).values:
+            await self.start_run(run_id)
+            return
+        await self._drive(run_id, None)
+
     async def paused_node(self, run_id: uuid.UUID) -> str | None:
         snapshot = await self._graph.aget_state(self._config(run_id))
         return snapshot.next[0] if snapshot.next else None
@@ -129,7 +140,7 @@ class GraphRunner:
         material is registered (03 §2.3)."""
         await self._recorder.set_run(str(run_id), RunStatus.WAITING_SUPPLEMENT)
 
-    async def _drive(self, run_id: uuid.UUID, graph_input: RunState | Command[Any]) -> None:
+    async def _drive(self, run_id: uuid.UUID, graph_input: RunState | Command[Any] | None) -> None:
         config = self._config(run_id)
         try:
             await self._graph.ainvoke(graph_input, config)

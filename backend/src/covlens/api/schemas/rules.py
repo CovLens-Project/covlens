@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from pydantic import Field
@@ -54,3 +55,25 @@ class MappingOut(ApiModel):
     status: MappingStatus
     definition_note: str | None = None
     is_mock: bool
+
+
+class FormulaRef(ApiModel):
+    """A cell the mapped cell's formula reads. Unresolved when the model snapshot lacks it."""
+
+    sheet: str
+    cell: str
+    row_label: str | None = None
+    value: Decimal | str | None = None
+    unit: str | None = None
+    resolved: bool
+
+
+class MappingDetail(MappingOut):
+    document_version_id: UUID
+    row_label: str | None = None
+    value: Decimal | str | None = None
+    unit: str | None = None
+    # The cell's own formula, when the model stores one (screen 19).
+    formula: str | None = None
+    formula_refs: list[FormulaRef] = Field(default_factory=list)
+    approvals: list[ApprovalRecord] = Field(default_factory=list)

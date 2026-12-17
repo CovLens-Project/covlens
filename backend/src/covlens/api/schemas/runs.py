@@ -129,3 +129,45 @@ class RunPreviewResponse(ApiModel):
 class RunCreateResponse(ApiModel):
     run: RunDetail
     existing: bool
+
+
+class RetryResponse(ApiModel):
+    status: RunStatus
+
+
+class CoverageSlot(ApiModel):
+    slot_key: str
+    status: str
+    rule_version_id: UUID | None = None
+    reason: str | None = None
+
+
+class CoverageType(ApiModel):
+    clause_type: str
+    always_extract: bool
+    labelled_clauses: int
+    has_rule: bool
+    # No rule was made for this type; `confirmed_absent` says a reviewer confirmed that the
+    # documents hold no such clause (D-43 (4)).
+    missing: bool
+    confirmed_absent: bool
+    slots: list[CoverageSlot] = Field(default_factory=list)
+
+
+class CoverageResponse(ApiModel):
+    run_id: UUID
+    input_set_id: UUID
+    slot_template_version: str
+    created_at: datetime
+    types: list[CoverageType]
+
+
+class MarketSnapshotOut(ApiModel):
+    id: UUID
+    provider: str
+    indicator: str
+    period_start: datetime
+    period_end: datetime
+    summary: dict[str, object]
+    attribution: str
+    fetched_at: datetime

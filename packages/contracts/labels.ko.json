@@ -1211,6 +1211,8 @@
     "paragraph_empty": "문장이 없는 문단입니다. 문장을 쓰거나 문단을 지우세요"
   },
   "api_error": {
+    "INVALID_PERIOD": "기간이 올바르지 않습니다. 시작이 끝보다 늦지 않게 지정해 주세요.",
+    "PROJECT_NOT_FOUND": "사업을 찾을 수 없습니다.",
     "CHECKLIST_LOCKED": "체크리스트를 모두 확인해야 결정을 제출할 수 있습니다.",
     "RUN_NOT_WAITING_REVIEW": "이 실행은 검토 대기 상태가 아닙니다.",
     "INVALID_DECISION": "이 결정은 적용할 수 없습니다.",
@@ -1222,7 +1224,10 @@
     "RULE_VERSION_NOT_FOUND": "찾을 수 없는 규칙 버전입니다.",
     "RUN_NOT_WAITING_SUPPLEMENT": "이 실행은 보완 대기 상태가 아닙니다.",
     "SUPPLEMENT_NOT_RECORDED": "재개할 보완 결정 기록이 없습니다.",
-    "FORBIDDEN": "이 작업을 할 권한이 없습니다."
+    "FORBIDDEN": "이 작업을 할 권한이 없습니다.",
+    "RUN_NOT_FAILED": "실패한 실행만 다시 시도할 수 있습니다.",
+    "COVERAGE_NOT_FOUND": "이 실행의 커버리지 보고서가 아직 없습니다.",
+    "MAPPING_NOT_FOUND": "모델 매핑을 찾을 수 없습니다."
   },
   "invalid_decision_reason": {
     "reason_blank": "사유가 비어 있습니다.",
@@ -1251,6 +1256,7 @@
     "auto_publish_blocked": "자동 발행 보류",
     "publish_resume_consumed": "발행 재개 처리",
     "supplement_resumed": "보완 후 점검 재개",
+    "run_retried": "실패한 실행 재시도",
     "run_invalidated": "새 문서 판으로 실행 무효화",
     "rule_approved": "규칙 승인",
     "rule_revised": "규칙 수정",

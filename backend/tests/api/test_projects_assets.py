@@ -374,7 +374,9 @@ def test_actuals_figures_and_snapshots(
     asset = _asset(db)
     url = f"/v1/projects/{asset.id}"
     assert client.get(url, headers=auth).json()["actuals_count"] == 0
-    assert client.get(f"{url}/actuals", headers=auth).json() == {"items": [], "total": 0}
+    assert client.get(f"{url}/actuals", headers=auth).json() == {
+        "items": [], "total": 0, "series": [], "outages": [],
+    }  # fmt: skip
 
     version = _version(db, asset, "MOCK actuals Q1", label="2025-Q1")
     for day, unit in ((1, "MWh"), (3, "MWh"), (2, "days")):
