@@ -1,51 +1,54 @@
 # 세션 인계
 
-마지막 갱신: 2026-12-17 10:05 KST · Orchestrator 세션(클라우드, Opus · High) · main `83e5557`
+마지막 갱신: 2026-12-17 17:45 KST · Orchestrator 세션(클라우드, Opus · High) · main `63a71a5`
 
 ## 지금 어디까지
 
-부가 API(F-06)와 부가 화면(G-09)을 끝냈다. 조회 4개 #108(D-46), 규칙·실행 #109(D-48), 문서 관리 #110(D-47), 화면 #111·#113. 시연 자료 시드 I-01도 #112로 병합했다(D-49). 실제 전체 실행(I-02) 점검표는 `docs/demo/CHECKLIST.md`. 남은 것은 로컬 PC에서 시드·실제 실행(I-02), 대본 정리(I-03), 배포(H-02·H-03).
+I-02(실제 문서·실제 API 전체 실행)를 끝냈다. 4회차까지 판정이 01 §6과 일치했다. 화면 대조에서 나온 표시 문제(I-49)는 #129~#135로 고쳤다. 마지막 확인 실행 2개(`fdd9c7ae`, `21d09e11`)의 판정과 숫자도 같았다. 기록은 `docs/reviews/i02_2026-12-17.md` §6~§9에 있다. 누적 비용은 2.60달러다. 남은 단계는 대본 정리(I-03)와 배포(H-02·H-03)다.
 
 ## 진행 중인 작업
 
-없음
+| 작업 | 브랜치 · worktree | 상태 | 다음 행동 |
+| --- | --- | --- | --- |
+| G-08 COD 지연 표기 | fix/G-08-cod-delay-display · /home/claude/wt/G08D | verified, 자동 병합 대기 | 병합되면 worktree 정리 |
+| D-08 초안 입력 쉼표 | fix/D-08-draft-number-grouping · /home/claude/wt/D08N | verified, 자동 병합 대기 | 병합되면 worktree와 DB `covlens_test_d08n` 정리 |
 
 ## 열린 PR
 
-없음
+| PR | 작업 | 라벨 | 기다리는 것 |
+| --- | --- | --- | --- |
+| #134 | G-08 COD 지연 표기 통일 | verified | CI 뒤 자동 병합 |
+| #135 | D-08 초안 입력 쉼표·소수점 꼬리 | verified | CI 뒤 자동 병합 |
 
 ## 사람에게서 기다리는 것
 
-- **I-02 진행 결정(카드).** 로컬 PC에서 시드와 CASE-1~3 실제 실행. 예상 비용 약 3~6달러(실행당 `LLM_BUDGET_USD_PER_RUN=2`). 프로젝트 책임자가 `.env`의 `ANTHROPIC_API_KEY`를 직접 넣어야 한다.
-- 7회차 평가는 프로젝트 책임자가 말할 때만(로컬 PC, 약 45분, `caffeinate`).
-- 용어집·번역어 도메인 검토(I-28, I-46), XREF-04·05·E-06 정답 원문 확인(`verified: false`).
-- AWS 준비 스크립트 실행과 API 도메인 선택(sslip.io 추천, 미정). H-02 전.
+- 7회차 평가: 프로젝트 책임자가 말할 때만 돌린다(로컬 PC, 약 45분, `caffeinate`).
+- 용어집·번역어 도메인 검토(I-28, I-46). XREF-04·05와 E-06 정답의 원문 확인(`verified: false`). CASE-3 `xref:7.1(e)` 행이 실제 불일치인지 원문 확인.
+- AWS 준비 스크립트 실행과 API 도메인 선택. H-02 전에 필요하다.
 
 ## 다음에 할 일 (순서대로)
 
-1. **I-02(승인 시).** 로컬 PC의 RC에 `docs/demo/CHECKLIST.md` 0~4 순서를 지시. 매니페스트는 로컬 PC `SOURCES_DIR/demo_manifest.yaml`(저장소 밖). AT-13은 D-49(원본 PDF + 사람이 옮긴 발췌 docx 별도 문서). 결과는 `docs/reviews/`, 이슈는 ISSUE_LOG.
-2. **I-03 대본 정리**(I-02 뒤).
-3. **H-02·H-03**(프로젝트 책임자 AWS 실행 뒤, needs-human).
-4. **F-06·G-09 후속**
-   - 매핑 상세에 조항 근거·계약 값 칸(계약 `MappingDetail` 확장), 규칙 근거 `page_image_url`·`bbox` 채우기
-   - 실적 서버 집계 질의(`bucket=month`, D-48 남은 것)
-   - 조항 종류·지표 코드 라벨 절
-   - `DocumentUpdate` 역할, `DocumentVersionUpdate` 판 라벨·언어·재배포 여부
-   - 번역 재요청 진행 중 상태 칸
-   - 판 비교 같은 조항 번호 중복, 판 삭제 경합 창(D-47)
-   - 시드 파일 단위 실패 경로 테스트, 오류 출력의 상대 경로·예외 트레이스
-   - 목 데이터 영어 조각("mock check …", "Mock clause …") 정리
-5. 이전 후속(그대로): `reclaim_stale` 판 상태, 요청 이유 `why` 구조, `compare._clause_evidence` 공개, `market_snapshots` 유니크 제약, 평가 개선 뒤 7회차, 화면 계약 메모(RunCounts excluded 등).
+1. #134·#135 병합을 확인하고 worktree를 정리한다.
+2. **I-03 대본 정리.** i02 리뷰 §9 기준이다. 시연 실행 ID는 CASE-2 `fdd9c7ae`, CASE-3 `21d09e11`.
+3. **H-02·H-03**(프로젝트 책임자의 AWS 실행 뒤, needs-human).
+4. **I-02 후속 후보**
+   - 발행 대기 실행 종료 API(`7c46fe62`가 waiting_publish로 남음)
+   - Watchlist 구조 저장(D-xx 제안)
+   - 발행본 시장 요약 블록
+   - 날짜형 준수 값을 API가 직접 준다
+   - 가설 숫자 코드 검증
+   - FollowUpFinding item_key
+   - 규칙·커버리지 "기록만" 표시
+   - 03 §2.3·05 §2.5 표 갱신
+   - compose env_file
+   - `lib/format.ts`의 `"${value} ${unit}"` 함수가 한국어 단위를 띄운다(쓰는 곳 확인)
+5. **F-06·G-09 후속**: 이전 인계와 같다. 매핑 상세 근거 칸, 실적 서버 집계, `DocumentUpdate` 역할, 번역 재요청 상태, 판 비교 중복, 시드 실패 경로 테스트, 목 데이터 영어 조각.
 
 ## 최근 결정·이슈
 
-- D-44 규칙 반려 상태, 결정 대상 검사, 새 판 무효화
-- D-45 Elexon 경로·나누기·요약·출처
-- D-46 P1 조회 "최신" 기준, is_mock 파생
-- D-47 문서 판 관리(번역 재요청 작업 `clause.translate`, 삭제 기준)
-- D-48 실패한 실행 다시 시도, 실적 조회 확장
-- D-49 시연 시드 매니페스트, AT-13 발췌 등록
-- I-27 해결(Elexon은 로컬 PC의 RC로 실제 시험)
+- D-50~D-56: I-02 수정. 재계산 FK, 재시도 재개, 규칙 거절 뒤 재계산, 판정 무관 유형은 기록만(D-54), COD 부속 항목·형제 조항 교차참조 행(D-56)
+- I-48 해결: I-02 실행·판정
+- I-49 해결: 화면 대조 표시 문제(#129~#135)
 
 ## 환경 메모
 

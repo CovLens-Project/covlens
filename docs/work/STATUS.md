@@ -57,5 +57,5 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | H-02 | todo | | H-01 |
 | H-03 | todo | | H-02 |
 | I-01 | done | PR #112 (1a39890). AT-13 발췌는 D-49 방식, 로컬 PC 실행 대기 | A-03, F-02 |
-| I-02 | todo | | D-08, G-08, I-01, E-05 |
+| I-02 | done | 실행·화면 대조 기록 docs/reviews/i02_2026-12-17.md, 수정 #118~#135. 누적 2.60달러 | D-08, G-08, I-01, E-05 |
 | I-03 | todo | | I-02 |
