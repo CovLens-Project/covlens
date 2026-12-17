@@ -12,6 +12,9 @@ import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { FindingDetailScreen } from "./(app)/runs/[rid]/findings/[fid]/FindingDetailScreen";
 import { PublicationExtras } from "./(app)/reports/PublicationBody";
 import { WatchlistTable } from "./(app)/runs/[rid]/review/WatchlistTable";
+import { ProgressScreen } from "./(app)/runs/[rid]/progress/ProgressScreen";
+import { AuditScreen } from "./(app)/runs/[rid]/audit/AuditScreen";
+import { PID_VL } from "../mocks/data";
 import { OutagesPanel, SeriesPanel } from "./(app)/projects/[pid]/actuals/Series";
 
 vi.mock("next/navigation", async () => await import("../mocks/navigation"));
@@ -95,5 +98,52 @@ describe("actuals numbers", () => {
     const outage = { id: "o1", outage_id: "OUT-1", start_ts: "2030-04-01T00:00:00Z", end_ts: "2030-04-02T00:00:00Z", energy_mwh: "98200.5" };
     render(<OutagesPanel outages={[outage] as never} />);
     expect(screen.getByText("98,200.5")).toBeTruthy();
+  });
+});
+
+const RUN = {
+  id: "r1", run_no: "RUN-G12", project: { id: PID_VL, code: "VL-001", name: "Viking Link" },
+  period: { start: "2030-04-01", end: "2030-06-30", tz: "UTC" }, reference_date: "2030-06-30", counts: {},
+  created_at: "2030-10-01T09:00:00Z", updated_at: "2030-10-01T09:00:00Z", inputs: [], exclusions: [], missing: [], warnings: [],
+};
+
+describe("a failed run", () => {
+  it("names the step it stopped at when no failure message was stored", async () => {
+    const steps = [
+      { node: "intake", label: "intake", stage: 1, status: "done" },
+      { node: "publish", label: "publish", stage: 6, status: "failed" },
+    ];
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json({ ...RUN, status: "failed", steps })));
+    render(wrap(<ProgressScreen rid="r1" />));
+    const box = await screen.findByRole("alert", { name: L.run_progress.failed_title });
+    expect(box.textContent).toContain(`${L.run_node.publish} 단계에서 멈췄습니다`);
+    expect(box.textContent).not.toContain(L.run_progress.failed_none);
+  });
+
+  it("falls back to the step still running when none is marked failed", async () => {
+    const steps = [
+      { node: "intake", label: "intake", stage: 1, status: "done" },
+      { node: "compare", label: "compare", stage: 4, status: "running" },
+    ];
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json({ ...RUN, status: "failed", steps })));
+    render(wrap(<ProgressScreen rid="r1" />));
+    const box = await screen.findByRole("alert", { name: L.run_progress.failed_title });
+    expect(box.textContent).toContain(`${L.run_node.compare} 단계에서 멈췄습니다`);
+  });
+});
+
+describe("audit events", () => {
+  it("lists events that repeat in the same second without a duplicate key warning", async () => {
+    const event = { actor: "system:explain", at: "2030-10-01T09:00:00Z", event: "hypothesis_check", target: "f1", data: {} };
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/runs/:rid/audit`, () =>
+        HttpResponse.json({ events: [event, event], input_sets: [], llm_calls: [], rule_version_ids: [], previous_run: null, next_run: null }),
+      ),
+    );
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(wrap(<AuditScreen rid={RID_R2} />));
+    expect((await screen.findAllByText(L.audit_event.hypothesis_check)).length).toBe(2);
+    expect(spy.mock.calls.flat().join(" ")).not.toContain("same key");
+    spy.mockRestore();
   });
 });

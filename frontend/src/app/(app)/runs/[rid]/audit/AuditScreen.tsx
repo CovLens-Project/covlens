@@ -81,8 +81,9 @@ export function AuditScreen({ rid }: { rid: string }) {
               { key: "event", header: a("col_event"), render: (e) => <span data-event={e.event}>{eventLabel(e.event)}</span> },
               { key: "target", header: a("col_target"), render: (e) => e.target ?? "" },
             ]}
-            rows={d.events}
-            rowKey={(e) => `${e.at}-${e.actor}-${e.event}-${e.target ?? ""}`}
+            // The same actor can log the same event on the same target in one second (one per finding), so the position joins the key.
+            rows={d.events.map((e, i) => ({ ...e, i }))}
+            rowKey={(e) => `${e.i}-${e.at}-${e.actor}-${e.event}-${e.target ?? ""}`}
             emptyText={a("events_none")}
           />
         )}
@@ -141,8 +142,8 @@ export function AuditScreen({ rid }: { rid: string }) {
               { key: "tokens", header: a("col_tokens"), render: (c) => `${c.input_tokens.toLocaleString("en-US")} · ${c.output_tokens.toLocaleString("en-US")}` },
               { key: "cost", header: a("col_cost"), render: (c) => c.cost_usd.toFixed(4) },
             ]}
-            rows={d.llm_calls}
-            rowKey={(c) => `${c.task}-${c.model}`}
+            rows={d.llm_calls.map((c, i) => ({ ...c, i }))}
+            rowKey={(c) => `${c.i}-${c.task}-${c.model}`}
             emptyText={a("llm_none")}
           />
         )}

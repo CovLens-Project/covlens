@@ -698,6 +698,7 @@
     "review_done_open": "검토 · 발행",
     "failed_title": "실패 사유",
     "failed_none": "기록된 실패 사유가 없습니다.",
+    "failed_at_step": "{step} 단계에서 멈췄습니다. 자세한 사유는 기록되지 않았습니다.",
     "warnings_title": "경고",
     "loading": "불러오는 중",
     "back_to_project": "사업 개요",
