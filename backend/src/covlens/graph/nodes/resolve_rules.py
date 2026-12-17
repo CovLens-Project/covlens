@@ -345,7 +345,11 @@ async def _extraction_key(scope: Scope, slot: SlotSpec, bundle: Bundle) -> str:
             "metrics": [m.model_dump(mode="json") for m in cfg.metrics],
             "formulas": cfg.formulas,
             "slots": [s.model_dump(mode="json") for s in cfg.slots],
-            "bundle": sorted({c.text_hash for c in bundle.clauses}),
+            # Number and document too: the prompt labels clauses by number, and the conflict
+            # check compares documents.
+            "bundle": sorted(
+                {(str(c.document_version_id), c.clause_no, c.text_hash) for c in bundle.clauses}
+            ),
             "defined_terms": bundle.defined_terms,
             "prompts": {t.name: prompt_for(t).version for t in tasks},
             "tasks": [[t.name, t.model, t.effort, t.max_tokens, t.escalates_to] for t in tasks],
