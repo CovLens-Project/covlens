@@ -327,3 +327,24 @@ def test_model_assumption_metric_must_be_a_metric_with_a_deviation_formula(
     del data["formulas"]["model_deviation"]  # type: ignore[attr-defined]
     with pytest.raises(ValueError, match="model_deviation"):
         _load_dict(tmp_path, data)
+
+
+def test_cod_subitems_are_configured_for_at_only() -> None:
+    at = load_project("at")
+    assert [(s.key, s.needs_role) for s in at.subitems["cod"]] == [
+        ("delay_cause", DocumentRole.NOTICE),
+        ("signed_original", DocumentRole.SIGNED_TERMS),
+    ]
+    assert load_project("vl").subitems == {}
+    assert load_project("generic").subitems == {}
+
+
+def test_subitems_of_an_unknown_item_or_role_are_rejected(tmp_path: Path) -> None:
+    raw = _raw("at")
+    for bad in (
+        {"nope": [{"key": "k", "needs_role": "notice"}]},
+        {"cod": [{"key": "k", "needs_role": "no_such_role"}]},
+        {"cod": [{"key": "k", "needs_role": "notice"}, {"key": "k", "needs_role": "notice"}]},
+    ):
+        with pytest.raises(ValidationError):
+            _load_dict(tmp_path, {**raw, "subitems": bad})

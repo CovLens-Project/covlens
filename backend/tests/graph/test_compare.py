@@ -270,12 +270,71 @@ async def test_case3_shape_from_db_rows(at: World, sessions: Sessions) -> None:
     at.at_rules()
     await run_node(at.state(), sessions)
     found = await findings(sessions, at)
-    (cod,) = found.values()
+    cod = found[COD_KEY]
     assert cod.verdict == Verdict.SUSPECTED_BREACH
     assert cod.reason_codes == ["COMPLIANCE_NOT_MET"]
     records = await calcs_of(sessions, cod)
     assert records["at.cod_delay_days"].result["value"] == 152.0
     assert records["at.termination_right_date"].result["results"]["reached"] is False
+    assert set(found) == {COD_KEY, f"{COD_KEY}/delay_cause", f"{COD_KEY}/signed_original"}
+
+
+COD_KEY = "cod_obligation:contract_cod:at.cod_delay_days"
+
+
+async def test_cod_subitems_wait_for_a_person_or_for_the_document(
+    at: World, sessions: Sessions
+) -> None:
+    # D-56 (1): the signed terms are pinned, the delay notice is not.
+    at.at_inputs()
+    at.at_rules()
+    await run_node(at.state(), sessions)
+    found = await findings(sessions, at)
+    cause = found[f"{COD_KEY}/delay_cause"]
+    assert (cause.verdict, cause.reason_codes) == (Verdict.UNDETERMINABLE, ["MISSING_INPUT"])
+    assert cause.evidence == []
+    original = found[f"{COD_KEY}/signed_original"]
+    assert original.verdict == Verdict.UNDETERMINABLE
+    assert original.reason_codes == ["INTERPRETATION_UNRESOLVED"]
+    assert Flag.HUMAN_CHECK.value in original.flags
+    (doc,) = original.evidence
+    assert doc["kind"] == "document" and doc["role"] == "signed_terms"
+    # The COD item itself is the same as without sub-items.
+    assert found[COD_KEY].verdict == Verdict.SUSPECTED_BREACH
+    assert found[COD_KEY].reason_codes == ["COMPLIANCE_NOT_MET"]
+
+
+async def test_cod_subitem_with_its_document_pinned_is_held_for_a_person(
+    at: World, sessions: Sessions
+) -> None:
+    at.at_inputs()
+    with Session(at.engine) as s, s.begin():
+        at.version(s, "notice", "MOCK_at_delay_notice.pdf")
+    at.at_rules()
+    await run_node(at.state(), sessions)
+    cause = (await findings(sessions, at))[f"{COD_KEY}/delay_cause"]
+    assert cause.reason_codes == ["INTERPRETATION_UNRESOLVED"]
+    assert Flag.HUMAN_CHECK.value in cause.flags
+    assert [e["role"] for e in cause.evidence] == ["notice"]
+
+
+async def test_cod_subitems_do_not_grow_on_rerun(at: World, sessions: Sessions) -> None:
+    at.at_inputs()
+    at.at_rules()
+    await run_node(at.state(), sessions)
+    first = {k: f.id for k, f in (await findings(sessions, at)).items()}
+    await run_node(at.state(), sessions)
+    second = {k: f.id for k, f in (await findings(sessions, at)).items()}
+    assert len(first) == 3
+    assert second == first
+
+
+async def test_held_cod_item_has_no_subitems(at: World, sessions: Sessions) -> None:
+    at.at_inputs()  # signed terms and actuals, but no rules: nothing is calculated
+    at.rule("cod_obligation", "contract_cod", "at.cod_delay_days", None, comparator="by_date")
+    await run_node(at.state(prep={"actuals": failed()}), sessions)
+    found = await findings(sessions, at)
+    assert list(found) == [COD_KEY]
 
 
 async def test_model_branch_failure_blocks_only_model_dependent_items(

@@ -167,6 +167,15 @@ class OutageFacts(BaseModel):
     has_approval: bool  # an approval document is paired with the outage (03 §4.4)
 
 
+class SubitemFacts(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    needs_role: str
+    present: bool  # a document of that role is in this run's inputs
+    evidence_ids: list[str] = []
+
+
 class OutageTreatment(BaseModel):
     judge_input: JudgeInput
     result: JudgeResult
@@ -611,6 +620,25 @@ def assess_outage(outage: OutageFacts, ctx: CheckContext, rules: list[RuleSpec])
         evidence_ids=[f"outage:{outage.outage_id}"],
     )
     return OutageTreatment(judge_input=judge_input, result=judge(judge_input), deducted=deducted)
+
+
+# --- sub-items a person decides (D-56 (1)) ----------------------------------------------------
+
+
+def assess_subitem(facts: SubitemFacts, ctx: CheckContext, rules: list[RuleSpec]) -> Assessment:
+    """A sub-item whose answer (does the delay reason exempt, is the signed contract the model
+    contract) is a person's call. Without the needed document it is missing input; with it, held
+    for a person. The check item's own verdict is not touched."""
+    judge_input = _judge_input(
+        rules,
+        ctx,
+        missing_inputs=[] if facts.present else [facts.needs_role],
+        interpretation_unresolved=facts.present,
+        has_formula=True,
+        has_criterion=True,
+        evidence_ids=facts.evidence_ids if facts.present else None,
+    )
+    return Assessment(judge_input=judge_input, result=judge(judge_input))
 
 
 # --- routing ---------------------------------------------------------------------------------

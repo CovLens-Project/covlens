@@ -64,6 +64,17 @@ class Slot(_Strict):
     expected_formula: str | None = None
 
 
+class Subitem(_Strict):
+    """A sub-item of a check item that code cannot decide (D-56 (1)).
+
+    It needs a document of `needs_role` in the run inputs; without one it is undeterminable for
+    missing input, with one a person decides. It never changes the check item's verdict.
+    """
+
+    key: str
+    needs_role: DocumentRole
+
+
 class Metric(_Strict):
     key: str
     name_ko: str
@@ -229,6 +240,8 @@ class ProjectConfig(_Strict):
     factor_tree: list[FactorTree]
     cause_dictionary: list[CauseEntry]
     market_indicators: list[Literal["MID", "SYSTEM_PRICE"]] | None = None
+    # D-56 (1): per check item (a key of `required_inputs`), the sub-items a person must settle.
+    subitems: dict[str, list[Subitem]] = {}
     clause_patterns: list[ClausePattern]
     # D-36 (2): documents of some roles are numbered differently (reference documents use bare
     # dotted paragraph numbers), so a role can name another pattern set.
@@ -241,6 +254,16 @@ class ProjectConfig(_Strict):
         _check_parents(self.clause_patterns)
         for patterns in self.clause_profiles.values():
             _check_parents(patterns)
+        return self
+
+    @model_validator(mode="after")
+    def _subitems_valid(self) -> Self:
+        for item, subitems in self.subitems.items():
+            if item != self.check_item:
+                raise ValueError(f"subitems: unknown check item {item!r}")
+            keys = [s.key for s in subitems]
+            if len(set(keys)) != len(keys):
+                raise ValueError(f"subitems of {item!r}: duplicate key")
         return self
 
     @model_validator(mode="after")
