@@ -215,6 +215,10 @@ describe("publication (screen 47)", () => {
     expect(screen.getByText("약정 점검 결과")).toBeTruthy();
     expect(screen.getByText(L.publication.watchlist)).toBeTruthy();
     expect(screen.getByText(/가용률이 기준에 근접합니다/)).toBeTruthy();
+    // A proposal now names its item and carries the verdict of its finding.
+    const watch = document.querySelector('[data-part="watchlist"]') as HTMLElement;
+    expect(within(watch).getByText("누적 정전")).toBeTruthy();
+    expect(watch.querySelectorAll("[data-verdict]")).toHaveLength(3);
     // Stored code strings show as labels (I-49).
     expect(screen.getByText(`${L.verdict.caution}: ${L.reason_code.MARGIN_BELOW_THRESHOLD} · ${L.reason_code.INTERPRETATION_UNRESOLVED}`)).toBeTruthy();
     expect(screen.getByText(`${L.verdict.undeterminable}: ${L.reason_code.NO_EVIDENCE}`)).toBeTruthy();

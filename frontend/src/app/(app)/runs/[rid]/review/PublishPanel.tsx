@@ -14,6 +14,7 @@ import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { t } from "./format";
 import { RejectRun } from "./RejectRun";
+import { WatchlistTable } from "./WatchlistTable";
 import { IssueList } from "../report/IssueList";
 import { issuesFromDetails } from "../report/draftIssues";
 
@@ -134,6 +135,7 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
 
   return (
     <>
+      <WatchlistTable items={draft.data?.watchlist ?? []} />
       <section className={runStyles.panel} aria-label={t("comment_title")}>
         <h2 className={runStyles.panelTitle}>{t("comment_title")}</h2>
         <textarea className={styles.memo} aria-label={t("comment_title")} placeholder={t("comment_ph")} value={comment} onChange={(e) => setComment(e.target.value)} disabled={!canPublish} />

@@ -903,6 +903,15 @@
     "col_verdict": "판정"
   },
   "review": {
+    "watch_title": "Watchlist 제안",
+    "watch_count": "{count}건",
+    "watch_none": "제안 없음",
+    "watch_col_task": "할 일",
+    "watch_col_when": "시점 · 조건",
+    "watch_col_verdict": "판정",
+    "watch_col_state": "상태",
+    "watch_state_proposed": "제안",
+    "watch_recheck": "재확인 {date}",
     "checklist_title": "체크리스트",
     "decide_title": "검토 · 발행",
     "loading": "불러오는 중",

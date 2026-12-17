@@ -438,6 +438,25 @@ describe("review and publish", () => {
     expect(await screen.findByText(L.review.published_line.replace("{n}", "1"))).toBeTruthy();
   });
 
+  it("lists the draft's watchlist proposals with task, timing, verdict and a proposal state", async () => {
+    checkAll(RID_R2, MOCK_USERS.reviewer.id);
+    setRunStatus(RID_R2, "waiting_publish");
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    const box = await waitFor(() => {
+      const el = document.querySelector('[data-part="watchlist"]');
+      if (!el) throw new Error("watchlist missing");
+      return el as HTMLElement;
+    });
+    expect(within(box).getByText(L.review.watch_title)).toBeTruthy();
+    const rows = within(box).getAllByRole("row");
+    expect(rows.length).toBeGreaterThan(1);
+    expect(within(box).getByRole("heading", { level: 2 }).textContent).toContain(`${rows.length - 1}건`);
+    const heads = within(box).getAllByRole("columnheader").map((h) => h.textContent);
+    expect(heads).toEqual([L.review.watch_col_task, L.review.watch_col_when, L.review.watch_col_verdict, L.review.watch_col_state]);
+    expect(within(rows[1]!).getByText(L.review.watch_state_proposed)).toBeTruthy();
+    expect(rows[1]!.querySelector("[data-verdict]")).not.toBeNull();
+  });
+
   it("does not let an operator publish", async () => {
     login("operator");
     setRunStatus(RID_R2, "waiting_publish");
