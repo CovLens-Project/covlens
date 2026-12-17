@@ -31,7 +31,7 @@ export function PublicationScreen({ pubid }: { pubid: string }) {
       </p>
       <section className={styles.panel} aria-labelledby="pub-title">
         <h2 id="pub-title">{fill(p("page_title"), { version: pub.version })}</h2>
-        <p className={styles.meta}>{joinMeta([pub.project?.name, pub.period_label && periodText({ period_label: pub.period_label }), pub.run_no, fill(p("approved_at"), { at: formatDateTime(pub.published_at) })])}</p>
+        <p className={styles.meta}>{joinMeta([pub.project?.name, periodText(pub), pub.run_no, fill(p("approved_at"), { at: formatDateTime(pub.published_at) })])}</p>
         <div className={styles.rpv}>
           <div>
             <PublicationDoc pub={pub} />

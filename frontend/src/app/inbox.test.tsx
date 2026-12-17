@@ -104,6 +104,18 @@ describe("one follow-up", () => {
     expect(document.body.textContent).not.toMatch(/slot:cod|COMPLIANCE_NOT_MET|unexplained|owner: -|reopened/);
   });
 
+  it("shows the server's display title for a finding instead of its synthetic key", async () => {
+    const base = followUpOf(FUID_OPEN)!;
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/follow-ups/:fuid`, () =>
+        HttpResponse.json({ ...base, findings: [{ title: "vl.availability/OUT-7", display_title: "가용률 · 정전 OUT-7", verdict: "caution", note: null }] }),
+      ),
+    );
+    render(wrap(<FollowUpScreen fuid={FUID_OPEN} />));
+    expect(await screen.findByText("가용률 · 정전 OUT-7")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("vl.availability/OUT-7");
+  });
+
   it("needs a note to record or close, then closes with the note in the log", async () => {
     render(wrap(<FollowUpScreen fuid={FUID_OPEN} />));
     const close = await screen.findByRole("button", { name: I.close });

@@ -26,7 +26,7 @@ const t = (key: string) => labelFor("report_list", key);
 type ReportState = "draft" | "published" | "superseded";
 const stateOf = (r: ReportListItem): ReportState => (!r.published ? "draft" : r.superseded ? "superseded" : "published");
 const keyOf = (r: ReportListItem) => (r.publication_id ? `pub:${r.publication_id}` : `draft:${r.run_id}`);
-const periodOf = (r: ReportListItem) => r.period_label ?? "";
+const periodOf = (r: ReportListItem) => periodText(r) ?? "";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
@@ -34,7 +34,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // No file leaves through the API (CLAUDE.md 보안: no original-file download endpoint).
 function download(p: Publication) {
   const name = p.project?.name ?? "";
-  const period = p.period_label ?? "";
+  const period = periodText(p) ?? "";
   const body = p.cause_report.map((s) => `<h2>${esc(rowTitle(s.key, s.title))}</h2><ul>${s.sentences.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>`).join("");
   // Same lines as the screen's market section; omitted when the bundle has none (old publications carry null).
   const market = p.market ?? [];
@@ -66,7 +66,7 @@ function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: 
   return (
     <section className={styles.panel} aria-labelledby="rep-preview">
       <h2 id="rep-preview">{fill(t("pub_title"), { version: p.version })}</h2>
-      <p className={styles.meta}>{joinMeta([name, p.period_label && periodText({ period_label: p.period_label }), p.run_no, fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
+      <p className={styles.meta}>{joinMeta([name, periodText(p), p.run_no, fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
       <div className={styles.rpv}>
         <div>
           <PublicationDoc pub={p} />

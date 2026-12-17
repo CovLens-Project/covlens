@@ -36,7 +36,7 @@ export function ReportDoc({ name, period, date, sections, children }: { name: st
   return (
     <div className={styles.doc}>
       <h3>{name}</h3>
-      <p className={styles.rmeta}>{joinMeta([period && periodText({ period_label: period }), date ? fill(t("reference_date"), { date }) : null])}</p>
+      <p className={styles.rmeta}>{joinMeta([period, date ? fill(t("reference_date"), { date }) : null])}</p>
       <ol>
         {children}
         <ReportSections sections={sections} />
@@ -62,7 +62,7 @@ export function PublicationDoc({ pub }: { pub: Publication }) {
   const name = pub.project?.name ?? "";
   const rows = verdictRows(pub.verdict_table);
   return (
-    <ReportDoc name={name} period={pub.period_label ?? ""} date={pub.reference_date} sections={pub.cause_report}>
+    <ReportDoc name={name} period={periodText(pub) ?? ""} date={pub.reference_date} sections={pub.cause_report}>
       <li data-part="verdict_table">
         <h4>{p("verdict_table")}</h4>
         {rows.length === 0 ? (

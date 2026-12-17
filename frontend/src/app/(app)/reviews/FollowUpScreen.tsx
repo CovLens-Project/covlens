@@ -66,7 +66,7 @@ function basisOf(f: FollowUpDetail): { title: string; body: ReactNode }[] {
       body: (
         <Table<FollowUpFinding>
           columns={[
-            { key: "item", header: t("col_f_item"), render: (x) => rowTitle(x.title, x.title) },
+            { key: "item", header: t("col_f_item"), render: (x) => x.display_title ?? rowTitle(x.title, x.title) },
             { key: "verdict", header: t("col_f_verdict"), render: (x) => <Badge verdict={x.verdict} inTable /> },
             { key: "note", header: t("col_f_note"), render: (x) => reasonsText(x.note) },
           ]}

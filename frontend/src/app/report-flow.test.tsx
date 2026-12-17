@@ -203,6 +203,14 @@ describe("publication (screen 47)", () => {
     expect(meta.startsWith("·")).toBe(false);
   });
 
+  it("heads the issued report with its start ~ end when the period has no label", async () => {
+    const base = publicationOf(PUB_AT2)!;
+    server.use(http.get(`${MOCK_API_BASE}/v1/publications/:pubid`, () => HttpResponse.json({ ...base, period_label: null, period_start: "2030-04-01", period_end: "2030-06-30" })));
+    render(wrap(<PublicationScreen pubid={PUB_AT2} />));
+    // Once in the page header line and once in the document head.
+    expect(await screen.findAllByText(/2030-04-01 ~ 2030-06-30/, { selector: "p" })).toHaveLength(2);
+  });
+
   it("shows the verdict table, cause report, watchlist, questionnaire, comment and the previous version link", async () => {
     render(wrap(<PublicationScreen pubid={PUB_AT2} />));
     expect(await screen.findByText(L.publication.verdict_table)).toBeTruthy();
