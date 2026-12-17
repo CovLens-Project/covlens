@@ -7,6 +7,7 @@ import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill, formatDateTime } from "../../../../../lib/format";
+import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
 import { STAGES, runRefetchInterval, stageState, stageEndedAt, type StageState } from "./format";
@@ -110,6 +111,7 @@ function Body({ run }: { run: RunDetail }) {
               ))}
             </ul>
           )}
+          <RetryRun rid={run.id} />
         </section>
       ) : null}
       <Stages run={run} />

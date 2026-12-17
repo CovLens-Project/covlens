@@ -8,6 +8,7 @@ import { Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
+import { RetryRun } from "./RetryRun";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./quarterly.module.css";
 
@@ -92,7 +93,16 @@ export function QuarterlyScreen() {
     { key: "asset", header: t("col_asset"), render: (r) => asset(r.project) },
     { key: "period", header: t("col_period"), render: (r) => periodOf(r) },
     { key: "test", header: t("col_test_date"), render: () => t("none") },
-    { key: "status", header: t("col_status"), render: (r) => <span className={styles.tag}>{labelFor("run_status", r.status)}</span> },
+    {
+      key: "status",
+      header: t("col_status"),
+      render: (r) => (
+        <span>
+          <span className={styles.tag}>{labelFor("run_status", r.status)}</span>
+          {r.status === "failed" ? <RetryRun rid={r.id} /> : null}
+        </span>
+      ),
+    },
     {
       key: "run",
       header: t("col_latest_run"),

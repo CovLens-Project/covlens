@@ -7,6 +7,7 @@ type DocumentVersionOut = components["schemas"]["DocumentVersionOut"];
 type ClauseOut = components["schemas"]["ClauseOut"];
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
 type MappingOut = components["schemas"]["MappingOut"];
+type MappingDetail = components["schemas"]["MappingDetail"];
 
 const MOCK_S3_URL = "https://mock-s3.local";
 
@@ -229,7 +230,10 @@ function rule(n: number, over: Partial<RuleVersionDetail>): RuleVersionDetail {
   };
 }
 
+// Oldest first: the list shows only the newest version of each slot (D-46); the old one stays reachable by id.
+export const RID_OLD_AV01 = rid(6);
 export const RULES: RuleVersionDetail[] = [
+  rule(6, { status: "human_revised", slot_key: "AV-01", threshold: { value: 85, unit: "%" }, author: "user:mock-reviewer" }),
   rule(1, {
     status: "reused",
     quote: "Mock clause A. Minimum availability for the sample quarter is 87%.",
@@ -249,7 +253,6 @@ export const RULES: RuleVersionDetail[] = [
         page_image_url: `${MOCK_S3_URL}/covlens/pages/1.png`,
         source_url: "https://example.test/mock-source",
       },
-      { kind: "model_cell", evidence_id: "cell:mock:Inputs!B2", sheet: "VL_모델 Inputs", cell: "B2", value: 89, model_version: "모델 v1", is_mock: true },
     ],
   }),
   rule(2, {
@@ -276,7 +279,6 @@ export const RULES: RuleVersionDetail[] = [
         page_image_url: null,
         source_url: "https://example.test/mock-source",
       },
-      { kind: "document", evidence_id: "doc:mock:failed", document_title: "VL_누락증빙.pdf", role: "reference", is_mock: true },
     ],
   }),
   rule(3, {
@@ -313,8 +315,43 @@ export const RULES: RuleVersionDetail[] = [
   }),
 ];
 
+// Newest per slot (created order = array order), ordered by slot_key then id like GET /projects/{pid}/rules.
+export function latestRules(pid: string): RuleVersionDetail[] {
+  const newest = new Map<string, RuleVersionDetail>();
+  for (const r of RULES.filter((x) => x.project_id === pid)) newest.set(r.slot_key, r);
+  return [...newest.values()].sort((a, b) => a.slot_key.localeCompare(b.slot_key) || a.id.localeCompare(b.id));
+}
+
+// Older mapping of the same metric, kept so the list shows only the newest one per metric (D-46).
+const OLD_MAPPING: MappingOut = { id: "b0000000-0000-4000-8000-000000000009", project_id: PID_VL, metric: "가용률", sheet: "VL_모델 Inputs", cell: "B1", status: "approved", definition_note: "이전 위치", is_mock: true };
+export const MAPPINGS_ALL: MappingOut[] = [OLD_MAPPING];
 export const MAPPINGS: MappingOut[] = [
   { id: "b0000000-0000-4000-8000-000000000001", project_id: PID_VL, metric: "가용률", sheet: "VL_모델 Inputs", cell: "B2", status: "proposed", definition_note: "모델 가정 위치입니다.", is_mock: true },
   { id: "b0000000-0000-4000-8000-000000000002", project_id: PID_VL, metric: "보고 기한", sheet: "VL_모델 Inputs", cell: "B5", status: "approved", definition_note: null, is_mock: true },
   { id: "b0000000-0000-4000-8000-000000000003", project_id: PID_VL, metric: "정전 시간", sheet: "VL_모델 Outages", cell: "C9", status: "run_approved", definition_note: "이 실행에만 쓰는 위치", is_mock: true },
 ];
+MAPPINGS_ALL.push(...MAPPINGS);
+
+export function latestMappings(pid: string): MappingOut[] {
+  const newest = new Map<string, MappingOut>();
+  for (const m of MAPPINGS_ALL.filter((x) => x.project_id === pid)) newest.set(m.metric, m);
+  return [...newest.values()];
+}
+
+// Detail extras per mapping id (screen 19): the cell value, its row label and the cell's own formula.
+export const MAPPING_DETAILS: Record<string, Pick<MappingDetail, "row_label" | "value" | "unit" | "formula" | "formula_refs" | "approvals" | "document_version_id">> = {
+  "b0000000-0000-4000-8000-000000000001": { row_label: "가용률", value: "89", unit: "%", formula: null, formula_refs: [], approvals: [], document_version_id: "40000000-0000-4000-8000-000000000002" },
+  "b0000000-0000-4000-8000-000000000002": {
+    row_label: "보고 기한",
+    value: "10",
+    unit: "일",
+    formula: "=Inputs!B3+Inputs!B4",
+    formula_refs: [
+      { sheet: "VL_모델 Inputs", cell: "B3", row_label: "기본 기한", value: "8", unit: "일", resolved: true },
+      { sheet: "VL_모델 Inputs", cell: "B4", row_label: null, value: null, unit: null, resolved: false },
+    ],
+    approvals: [{ approved_by: USER_REVIEWER, approved_at: "2030-07-01T09:00:00Z", run_id: null, revoked_reason: null }],
+    document_version_id: "40000000-0000-4000-8000-000000000002",
+  },
+  "b0000000-0000-4000-8000-000000000003": { row_label: "정전 시간", value: "12.5", unit: "h", formula: null, formula_refs: [], approvals: [{ approved_by: USER_OPERATOR, approved_at: "2030-10-02T09:00:00Z", run_id: RUN.id, revoked_reason: null }], document_version_id: "40000000-0000-4000-8000-000000000002" },
+};

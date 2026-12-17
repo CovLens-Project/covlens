@@ -9,6 +9,7 @@ import { Badge, FlagBadges, Table, type Column } from "../../../../../components
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
+import { CoveragePanel, MarketPanel } from "../../RunCoverage";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
@@ -313,6 +314,12 @@ export function FindingsScreen({ rid }: { rid: string }) {
           {list.data ? <Table columns={columns} rows={rows} rowKey={(r) => r.id} emptyText={all.length === 0 ? t("empty") : t("no_match")} /> : null}
           <Excluded run={run.data} />
         </section>
+      ) : null}
+      {run.data ? (
+        <>
+          <CoveragePanel rid={rid} />
+          <MarketPanel rid={rid} />
+        </>
       ) : null}
       {run.data ? (
         allChecked ? (
