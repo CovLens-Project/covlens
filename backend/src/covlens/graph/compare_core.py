@@ -18,6 +18,7 @@ from covlens.domain.formulas import CalcResult, calc, is_registered
 from covlens.domain.formulas.registry import round_display
 from covlens.domain.formulas.vl import OutageInput
 from covlens.domain.judge import JudgeInput, JudgeResult, judge
+from covlens.domain.number_words import PeriodUnit, parse_whole_number, period_unit
 from covlens.domain.periods import parse_period_key
 from covlens.domain.reason_codes import ReasonCode
 from covlens.domain.types import Flag, ItemExclusionReason, RuleStatus, Verdict
@@ -39,7 +40,8 @@ _COMPANION_OF = {c: primary for primary, companions in FAMILIES.items() for c in
 
 _VERSION_SUFFIX = re.compile(r"^(?P<base>.+)\.v(?P<version>\d+)$")
 _PERCENT_UNITS = {"%", "pct", "percent"}
-_ENERGY_UNITS = {"mwh"}
+_ENERGY_UNITS = {"mwh", "mwh/year", "mwh/yr", "mwh/a", "mwh per year"}
+MIN_RATIO_FROM_MWH = "vl.minimum_ratio_from_mwh"
 _ONE_HUNDRED = Decimal(100)
 
 # Weakest status first: the item takes the most blocking status among the rules it relies on.
@@ -56,6 +58,7 @@ _STATUS_ORDER = (
 PRIMARY_RESULT: dict[str, str] = {
     "vl.availability": "availability_pct",
     "vl.margin_to_min": "margin_mwh",
+    MIN_RATIO_FROM_MWH: "minimum_ratio",
     "vl.target_gap": "gap_mwh",
     "vl.model_deviation": "deviation_mwh",
     "vl.deviation_factors": "residual_mwh",
@@ -294,6 +297,10 @@ def _decimal(value: str | None) -> Decimal | None:
         return None
 
 
+def _is_energy(rule: RuleSpec) -> bool:
+    return rule.unit.strip().lower() in _ENERGY_UNITS
+
+
 def _ratio(rule: RuleSpec) -> Decimal | None:
     value = _decimal(rule.threshold)
     if value is None:
@@ -353,12 +360,27 @@ def assess_availability(
         missing.append("hours_in_relevant_year")
     if model_rule is not None and facts.model_ratio is None and "fin_model" not in missing:
         missing.append("fin_model")
-    minimum = _ratio(min_rule) if min_rule else None
-    if min_rule is not None and minimum is None:
-        missing.append(f"threshold:{min_rule.rule_id}")
+    # An energy minimum is turned into a ratio by calc below; the capacity and hours it needs
+    # are reported above, so only a usable figure is checked here.
+    minimum_mwh: Decimal | None = None
+    minimum: Decimal | None = None
+    if min_rule is not None:
+        if _is_energy(min_rule):
+            minimum_mwh = _decimal(min_rule.threshold)
+            capacity_hours = (facts.rated_capacity_mw, facts.hours_in_relevant_year)
+            if minimum_mwh is not None and None not in capacity_hours:
+                ceiling = _need(capacity_hours[0]) * _need(capacity_hours[1])
+                if ceiling <= 0 or not 0 <= minimum_mwh / ceiling <= 1:
+                    minimum_mwh = None
+            if minimum_mwh is None:
+                missing.append(f"threshold:{min_rule.rule_id}")
+        else:
+            minimum = _ratio(min_rule)
+            if minimum is None:
+                missing.append(f"threshold:{min_rule.rule_id}")
     target_mwh, target_ratio = None, None
     if target_rule is not None:
-        if target_rule.unit.strip().lower() in _ENERGY_UNITS:
+        if _is_energy(target_rule):
             target_mwh = _decimal(target_rule.threshold)
         else:
             target_ratio = _ratio(target_rule)
@@ -367,7 +389,7 @@ def assess_availability(
     held = _held_or_none(group, ctx, missing)
     if held is not None:
         return held
-    min_rule, minimum = _need(min_rule), _need(minimum)
+    min_rule = _need(min_rule)
     capacity = _need(facts.rated_capacity_mw)
     hours = _need(facts.hours_in_relevant_year)
 
@@ -382,6 +404,18 @@ def assess_availability(
     )
     actual = _num(availability, "actual_availability_mwh")
     mpa = _num(availability, "max_possible_availability_mwh", intermediate=True)
+    calcs: dict[str, CalcResult] = {"availability": availability}
+    if minimum_mwh is not None:
+        # The record keeps the MWh figure and the division, so the report shows where the
+        # ratio came from (I-48 P4).
+        conversion = calc(
+            MIN_RATIO_FROM_MWH,
+            1,
+            {"minimum_mwh": minimum_mwh, "max_possible_availability_mwh": mpa},
+        )
+        calcs["minimum_ratio"] = conversion
+        minimum = _num(conversion, "minimum_ratio")
+    minimum = _need(minimum)
     margin = calc(
         AVAILABILITY,
         _version(min_rule),
@@ -393,7 +427,7 @@ def assess_availability(
         },
     )
     margin_mwh = _num(margin, "margin_mwh")
-    calcs = {"availability": availability, "margin": margin}
+    calcs["margin"] = margin
     measures: dict[str, Any] = {"margin_ratio": margin_mwh / mpa}
 
     if target_rule is not None:
@@ -472,17 +506,23 @@ def assess_availability(
 # --- COD (AT Solar) --------------------------------------------------------------------------
 
 
-def _whole(rule: RuleSpec) -> int | None:
-    value = _decimal(rule.threshold)
-    return int(value) if value is not None and value == value.to_integral_value() else None
+def _whole(rule: RuleSpec, expected: PeriodUnit) -> int | None:
+    """The threshold as a whole number of `expected` units; digits or a spelled-out number."""
+    parsed = parse_whole_number(rule.threshold)
+    if parsed is None:
+        return None
+    for unit in (parsed.unit, period_unit(rule.unit)):
+        if unit is not None and unit != expected:
+            return None
+    return parsed.value
 
 
 def assess_cod(group: RuleGroup, facts: CodFacts, ctx: CheckContext) -> Assessment:
     delay_rule = group.primary
     term_rule, limit_rule = _find(group, TERMINATION), _find(group, CHANGE_LIMIT)
     missing = list(facts.missing_inputs)
-    months = _whole(term_rule) if term_rule else None
-    years = _whole(limit_rule) if limit_rule else None
+    months = _whole(term_rule, PeriodUnit.MONTH) if term_rule else None
+    years = _whole(limit_rule, PeriodUnit.YEAR) if limit_rule else None
     for rule, value in ((term_rule, months), (limit_rule, years)):
         if rule is not None and value is None:
             missing.append(f"threshold:{rule.rule_id}")
