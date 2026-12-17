@@ -553,6 +553,7 @@
     "col_status": "상태",
     "col_note": "정의 메모",
     "no_note": "메모 없음",
+    "check_title": "재무모델 확인",
     "col_value": "값",
     "col_item": "항목",
     "col_excel_value": "엑셀 값",

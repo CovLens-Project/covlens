@@ -54,7 +54,7 @@ function ConsistencyTable({ items }: { items: readonly MappingOut[] }) {
   if (rows.length === 0) return null;
   const mismatched = rows.filter((x) => x.consistency?.result === "mismatch").length;
   return (
-    <section aria-label={m("consistency_title")} data-testid="mapping-consistency">
+    <section aria-label={m("consistency_title")} data-testid="mapping-consistency" className={styles.consBox}>
       <p className={styles.consHead}>
         <b>{m("consistency_title")}</b> - {fill(m("consistency_count"), { total: rows.length, differ: mismatched })}
         {mismatched > 0 ? <span className={styles.consPill} data-result="mismatch">{labelFor("finding_consistency", "mismatch")}</span> : null}
@@ -109,7 +109,7 @@ function MappingsTable({ pid }: { pid: string }) {
   return (
     <>
       <div className={styles.panelHeadRow}>
-        <h2>{r("subtab_mappings")}</h2>
+        <h2>{m("check_title")}</h2>
         <span className={styles.row}>
           <span className={styles.reqBadge}>{r("required")}</span>
           {proposed > 0 ? <span className={styles.reqBadge}>{labelFor("rule_status", "pending_approval")} {proposed}</span> : null}

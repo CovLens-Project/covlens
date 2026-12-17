@@ -34,6 +34,8 @@ export function dashboard(period: string | null): DashboardResponse {
     ],
     attention_findings: listFindings(RID_R2, { input_set_id: null, type: null, state: null })
       .filter((f) => f.verdict !== "normal")
+      // The server orders by verdict only: suspected breach, caution, undeterminable.
+      .sort((a, b) => ["suspected_breach", "caution", "undeterminable"].indexOf(a.verdict) - ["suspected_breach", "caution", "undeterminable"].indexOf(b.verdict))
       .map((finding) => ({ finding, project: ref(PID_VL), run_no: r2.run_no, period_label: "2030/31 1분기" })),
     risky_assets: [...PROJECTS],
     recent_runs: [
