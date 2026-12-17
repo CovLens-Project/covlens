@@ -526,6 +526,27 @@ async def test_second_pass_adds_no_rows(
     assert (count, reports) == (1, 1)
 
 
+async def test_a_rejected_rule_is_neither_extracted_again_nor_revived_on_re_entry(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    async with sessions() as s, s.begin():  # what `_reject` writes (D-39 (3))
+        rule = await s.scalar(select(RuleVersion).where(RuleVersion.run_id == world.run_id))
+        assert rule is not None
+        rule.status = "rejected"
+    calls = len(backend.requests)
+    again = await call_node(world.state(), sessions, deps)
+    assert len(backend.requests) == calls
+    rules = await rules_of(sessions, world.run_id)
+    assert rules[SLOT].status == "rejected" and str(rules[SLOT].id) in again["rule_version_ids"]
+    async with sessions() as s:
+        count = len(
+            (await s.scalars(select(RuleVersion).where(RuleVersion.run_id == world.run_id))).all()
+        )
+    assert count == 1
+
+
 # --- always-extract types nobody found (D-43 (4)) ---------------------------------------------
 
 

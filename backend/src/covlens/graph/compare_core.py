@@ -267,6 +267,21 @@ def _held(rules: list[RuleSpec], ctx: CheckContext, missing: list[str]) -> Asses
     return Assessment(judge_input=judge_input, result=judge(judge_input))
 
 
+def assess_rejected(rules: list[RuleSpec], ctx: CheckContext) -> Assessment:
+    """A person rejected a rule this item relies on (07 D-07): no calculation, the item is
+    undeterminable for that reason. The rule's own formula may be only a companion's, so the
+    whole group is held, not just its lead."""
+    judge_input = _judge_input(rules, ctx)
+    result = judge(judge_input).model_copy(
+        update={
+            "verdict": Verdict.UNDETERMINABLE,
+            "reason_codes": [ReasonCode.RULE_REJECTED],
+            "flags": [],
+        }
+    )
+    return Assessment(judge_input=judge_input, result=result)
+
+
 def assess_unevaluable(
     rules: list[RuleSpec], ctx: CheckContext, *, missing_inputs: list[str]
 ) -> Assessment:

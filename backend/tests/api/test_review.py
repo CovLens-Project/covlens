@@ -554,7 +554,7 @@ def test_approve_all_queues_one_resume_job(
     r1 = world.request("rule", rule.id)
     r2 = world.request("mapping", world.mapping().id)
     r3 = world.request("rule", world.rule("other").id)
-    resp = _decide(client, reviewer_auth, world.run, _ok(r1), _ok(r2), _ok(r3, "reject"))
+    resp = _decide(client, reviewer_auth, world.run, _ok(r1), _ok(r2), _ok(r3))
     assert resp.status_code == 202, resp.text
     assert resp.json() == {"route": "approve", "status": "queued"}
     job = _single_job(world.db)
@@ -626,6 +626,16 @@ def test_confirming_a_run_needs_a_reason(
     for body in ({"action": "approve", "reason": "  "}, {"action": "approve", "reason": ""}):
         assert _decide(client, reviewer_auth, world.run, body).status_code == 422
     assert _jobs(world.db) == []
+
+
+def test_rejecting_a_rule_recalculates_its_items(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    # 07 D-07: a rejected rule makes the items that use it undeterminable, which compare writes.
+    r1 = world.request("rule", world.rule().id)
+    resp = _decide(client, reviewer_auth, world.run, _ok(r1, "reject"))
+    assert resp.status_code == 202, resp.text
+    assert resp.json() == {"route": "revise_rules", "status": "queued"}
 
 
 def test_revise_routes_to_revise_rules(

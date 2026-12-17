@@ -37,6 +37,7 @@ from covlens.db.models import (
 )
 from covlens.domain.config import ProjectConfig, load_project
 from covlens.domain.formulas import CalcResult
+from covlens.domain.reason_codes import ReasonCode
 from covlens.domain.types import RuleStatus, TranslationStatus
 from covlens.graph.compare_core import (
     PRIMARY_RESULT,
@@ -48,10 +49,12 @@ from covlens.graph.compare_core import (
     OutageTreatment,
     RuleGroup,
     RuleSpec,
+    aggregate_status,
     assess_availability,
     assess_cod,
     assess_missing_slot,
     assess_outage,
+    assess_rejected,
     assess_unusable,
     exclusion_for,
     group_rules,
@@ -394,6 +397,7 @@ async def _store(
             "evidence": evidence,
             "alert_policy_version": a.result.alert_policy_version,
         }
+        rejected = ReasonCode.RULE_REJECTED in a.result.reason_codes
         if finding is None:
             finding = Finding(
                 run_id=run_id, input_set_id=input_set, item_key=key, overridden_by_review=False,
@@ -409,6 +413,8 @@ async def _store(
                 delete(InterpretationResult).where(InterpretationResult.finding_id == finding.id)
             )
             await session.execute(delete(CalcRecord).where(CalcRecord.finding_id == finding.id))
+        if rejected:  # a person decided this; the screen shows it as such (D-39 (3))
+            finding.overridden_by_review = True
         for record in a.calcs.values():
             session.add(calc_row(finding.id, record))
         ids.append(finding.id)
@@ -492,7 +498,9 @@ async def run(state: RunState) -> dict[str, Any]:
                 continue
             item = Item(keys[i], lead, assess_unusable(lead, ctx))
             ids = (run_id, input_set)
-            if group.family == "vl.margin_to_min":
+            if aggregate_status(group.rules) == RuleStatus.REJECTED:
+                item.assessment = assess_rejected(group.rules, ctx)
+            elif group.family == "vl.margin_to_min":
                 facts, summary, cell = await read_availability_facts(
                     session, group=group, project=project, config=config, ids=ids,
                     period=period, model_failed=model_failed, actuals_failed=actuals_failed,
