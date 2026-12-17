@@ -12,13 +12,18 @@ import uuid
 from collections.abc import Collection
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.db.models import Approval, ReviewDecision, ReviewRequest, RuleVersion
+from covlens.db.models import Approval, AuditEvent, ReviewDecision, ReviewRequest, RuleVersion
 from covlens.domain.types import ApprovalScope, DecisionAction, RuleStatus
 
 BASIS_CHANGED = "basis_changed"
+EXTRACTED_EVENT = "rule_extracted"
+EXTRACTION_REUSED_EVENT = "rule_extraction_reused"
+# Only a rule still waiting for a person is copied: approved rules take the approval path in
+# `get`, and a rejected, revised or superseded one says the extraction was not accepted as is.
+_COPYABLE = (RuleStatus.PENDING_APPROVAL.value, RuleStatus.NEEDS_HUMAN.value)
 _RULE = "rule"
 _FEEDBACK_ACTIONS = (DecisionAction.REJECT.value, DecisionAction.REVISE.value)
 
@@ -140,3 +145,54 @@ async def prior_feedback(
         )
         for decision, rule_id in (await session.execute(query)).all()
     ]
+
+
+def record_extraction(
+    session: AsyncSession,
+    rule: RuleVersion,
+    *,
+    extraction_key: str,
+    copied_from: uuid.UUID | None = None,
+) -> None:
+    """What one extraction read, as one key over every input that can change its result.
+    `rule_versions` keeps only the cited clauses, so this audit record is what lets a later run
+    see that nothing it would read has changed (no schema change)."""
+    session.add(
+        AuditEvent(
+            run_id=rule.run_id,
+            actor="system:resolve_rules",
+            event=EXTRACTED_EVENT if copied_from is None else EXTRACTION_REUSED_EVENT,
+            target=str(rule.id),
+            data={
+                "slot_key": rule.slot_key,
+                "extraction_key": extraction_key,
+                **({"copied_from": str(copied_from)} if copied_from else {}),
+            },
+        )
+    )
+
+
+async def find_unchanged_extraction(
+    session: AsyncSession, project_id: uuid.UUID, slot_key: str, *, extraction_key: str
+) -> RuleVersion | None:
+    """The newest earlier extraction of the slot that still waits for a person and was made from
+    exactly this input. Any reject or revise on the slot (a sibling copy included) means a
+    person said no to a reading of it, so nothing is offered then and the slot is extracted
+    again with that feedback in its prompt."""
+    if await prior_feedback(session, project_id, slot_key, limit=1):
+        return None
+    return (
+        await session.scalars(
+            select(RuleVersion)
+            .join(AuditEvent, AuditEvent.target == cast(RuleVersion.id, String))
+            .where(
+                AuditEvent.event.in_((EXTRACTED_EVENT, EXTRACTION_REUSED_EVENT)),
+                AuditEvent.data["extraction_key"].as_string() == extraction_key,
+                RuleVersion.project_id == project_id,
+                RuleVersion.slot_key == slot_key,
+                RuleVersion.status.in_(_COPYABLE),
+            )
+            .order_by(AuditEvent.at.desc(), RuleVersion.created_at.desc())
+            .limit(1)
+        )
+    ).first()

@@ -18,6 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 from covlens.db.models import (
     Approval,
+    AuditEvent,
     Clause,
     CoverageReport,
     LlmCall,
@@ -36,7 +37,7 @@ from covlens.graph.state import RunState
 from covlens.ingest.clauses import clause_evidence_id, hash_clause_text
 from covlens.llm.calllog import InMemoryCallLog, SqlCallLog
 from covlens.llm.fake import FakeBackend, FakeReply
-from covlens.llm.schemas import RuleDraft, Threshold
+from covlens.llm.schemas import Interpretation, InterpretationSet, RuleDraft, Threshold
 from covlens.search.chunks import ClauseText, store_clause_chunks
 from covlens.search.embedder import FakeEmbedder
 from covlens.tools import rules_memory
@@ -643,3 +644,227 @@ async def test_an_unconfirmed_missing_type_request_is_pending_for_the_gate(
     async with sessions() as s:
         pending = await pending_missing_types(s, world.run_id, world.input_set)
     assert {r.impact["clause_type"] for r in pending} == ALWAYS | {SLOT_TYPE}
+
+
+# --- an extraction whose evidence did not change is not asked again (D-04 follow-up) ----------
+
+
+def draft_reading(world: World, label: str) -> Interpretation:
+    return Interpretation(
+        label=label, description="reading", metric="availability_pct", comparator=">=",
+        threshold=Threshold(value="93.4", unit="%"), evidence_ids=[world.evidence["SC4"]],
+    )  # fmt: skip
+
+
+async def first_extraction(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend, *, ambiguous_one: bool
+) -> RuleVersion:
+    if ambiguous_one:
+        queue(backend, "extract_rule", ambiguous(world))
+        queue(backend, "extract_rule_escalated", ambiguous(world))
+        backend.queue(
+            "compare_interpretations",
+            FakeReply(output=InterpretationSet(interpretations=[
+                draft_reading(world, "with outages"), draft_reading(world, "without outages"),
+            ])),
+        )  # fmt: skip
+    else:
+        queue(backend, "extract_rule", draft(world))
+    await call_node(world.state(), sessions, deps)
+    return (await rules_of(sessions, world.run_id))[SLOT]
+
+
+async def test_unchanged_evidence_copies_the_pending_rule_without_a_call(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    source = await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    calls = len(backend.requests)
+    state = next_run(world, versions=world.versions)
+    out = await call_node(state, sessions, deps)
+    assert len(backend.requests) == calls
+    assert out["prep"]["rules"] == {"status": "ok", "reason": None, "work": 0, "reuse": 1}
+    copy = (await rules_of(sessions, uuid.UUID(state["run_id"])))[SLOT]
+    assert copy.id != source.id and copy.status == "pending_approval"
+    # the source is named in the audit event only, so version numbers do not climb per run
+    assert copy.supersedes_id is None and copy.threshold == source.threshold
+    async with sessions() as s:
+        events = (
+            await s.scalars(select(AuditEvent).where(AuditEvent.target == str(copy.id)))
+        ).all()
+    assert [e.event for e in events] == ["rule_extraction_reused"]
+    assert events[0].data["copied_from"] == str(source.id)
+
+
+async def test_a_needs_human_copy_brings_its_readings_and_request(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    source = await first_extraction(world, sessions, deps, backend, ambiguous_one=True)
+    assert source.status == "needs_human"
+    calls = len(backend.requests)
+    state = next_run(world, versions=world.versions)
+    await call_node(state, sessions, deps)
+    assert len(backend.requests) == calls
+    run_id = uuid.UUID(state["run_id"])
+    copy = (await rules_of(sessions, run_id))[SLOT]
+    assert copy.status == "needs_human" and copy.interpretations == source.interpretations
+    [request] = await requests_of(sessions, run_id, "interpretation")
+    assert request.target_id == copy.id and request.options is not None
+
+
+async def test_a_changed_evidence_clause_extracts_again(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    with world.engine.begin() as conn:  # a clause that is in the bundle but not cited
+        conn.execute(text("UPDATE clauses SET text_hash = 'changed' WHERE clause_no = 'SC5'"))
+    queue(backend, "extract_rule", draft(world))
+    state = next_run(world, versions=world.versions)
+    out = await call_node(state, sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1 and out["prep"]["rules"]["reuse"] == 0
+    assert tasks(backend).count("extract_rule") == 2
+
+
+async def test_a_changed_prompt_extracts_again(
+    world: World,
+    sessions: Sessions,
+    deps: NodeDeps,
+    backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    real = resolve_rules.prompt_for
+
+    def newer(spec: Any) -> Any:
+        prompt = real(spec)
+        return type("P", (), {"version": prompt.version + "-new"})()
+
+    monkeypatch.setattr(resolve_rules, "prompt_for", newer)
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1
+
+
+async def test_a_rejected_extraction_is_not_copied(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    source = await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    async with sessions() as s, s.begin():
+        (await s.get(RuleVersion, source.id)).status = "rejected"  # type: ignore[union-attr]
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1 and out["prep"]["rules"]["reuse"] == 0
+
+
+async def reject(sessions: Sessions, world: World, rule: RuleVersion, run_id: uuid.UUID) -> None:
+    async with sessions() as s, s.begin():
+        request = ReviewRequest(
+            run_id=run_id, input_set_id=world.input_set, kind="rule", target_id=rule.id,
+            why="needs_human", status="resolved",
+        )  # fmt: skip
+        s.add(request)
+        await s.flush()
+        s.add(
+            ReviewDecision(
+                request_id=request.id,
+                run_id=run_id,
+                reviewer_id=world.user,
+                action="reject",
+                reason="wrong threshold",
+                payload=None,
+            )
+        )
+        (await s.get(RuleVersion, rule.id)).status = "rejected"  # type: ignore[union-attr]
+
+
+async def test_a_rejected_copy_stops_its_siblings_from_being_copied(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)  # A
+    second = next_run(world, versions=world.versions)
+    await call_node(second, sessions, deps)  # B, a copy of A
+    copy = (await rules_of(sessions, uuid.UUID(second["run_id"])))[SLOT]
+    await reject(sessions, world, copy, uuid.UUID(second["run_id"]))
+    calls = tasks(backend).count("extract_rule")
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert tasks(backend).count("extract_rule") == calls + 1
+    assert out["prep"]["rules"]["work"] == 1 and out["prep"]["rules"]["reuse"] == 0
+
+
+async def test_a_changed_slot_definition_extracts_again(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    base = load_project("vl")
+    slots = [s.model_copy(update={"query": "a different query"}) for s in base.slots
+             if s.slot_key == SLOT]  # fmt: skip
+    changed = base.model_copy(update={"slots": slots})
+    monkeypatch.setattr(resolve_rules, "load_project", lambda _key: changed)
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1 and out["prep"]["rules"]["reuse"] == 0
+
+
+async def test_changed_project_metrics_extract_again(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    base = load_project("vl")
+    metrics = [m.model_copy(update={"unit": "changed"}) for m in base.metrics]
+    changed = base.model_copy(
+        update={"metrics": metrics, "slots": [s for s in base.slots if s.slot_key == SLOT]}
+    )
+    monkeypatch.setattr(resolve_rules, "load_project", lambda _key: changed)
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1 and out["prep"]["rules"]["reuse"] == 0
+
+
+async def test_a_cited_clause_flag_change_extracts_again(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    with world.engine.begin() as conn:  # the reference check reads this flag
+        conn.execute(
+            text(
+                "INSERT INTO clause_refs (id, from_clause_id, to_clause_no, kind, broken, "
+                "mismatch) SELECT gen_random_uuid(), id, '9.9', 'cross_ref', true, false "
+                "FROM clauses WHERE clause_no = 'SC4'"
+            )
+        )
+    queue(backend, "extract_rule", draft(world))
+    out = await call_node(next_run(world, versions=world.versions), sessions, deps)
+    assert out["prep"]["rules"]["work"] == 1
+
+
+async def test_human_and_approved_rules_do_not_take_the_copy_path(
+    world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    # An approved earlier rule: reused through long-term memory, linked by supersedes_id.
+    source = await first_extraction(world, sessions, deps, backend, ambiguous_one=False)
+    async with sessions() as s, s.begin():
+        await rules_memory.approve_rule(
+            s, source.id, world.user, run_id=world.run_id, approved_at=dt.datetime.now(dt.UTC)
+        )
+    state = next_run(world, versions=world.versions)
+    await call_node(state, sessions, deps)
+    reused = (await rules_of(sessions, uuid.UUID(state["run_id"])))[SLOT]
+    assert reused.status == "reused" and reused.supersedes_id == source.id
+    async with sessions() as s:
+        events = await s.scalars(select(AuditEvent).where(AuditEvent.target == str(reused.id)))
+        assert [e.event for e in events] == []
+    # A human-revised rule of the run wins over everything.
+    third = next_run(world, versions=world.versions)
+    async with sessions() as s, s.begin():
+        human = add_rule(
+            world, uuid.UUID(third["run_id"]), author=f"user:{world.user}",
+            status="human_revised", hashes=[],
+        )  # fmt: skip
+        human.input_set_id = uuid.UUID(third["input_set_id"])
+        s.add(human)
+    calls = len(backend.requests)
+    await call_node(third, sessions, deps)
+    got = (await rules_of(sessions, uuid.UUID(third["run_id"])))[SLOT]
+    assert got.id == human.id and len(backend.requests) == calls
