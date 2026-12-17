@@ -26,7 +26,9 @@ from covlens.db.models import (
     RuleVersion,
 )
 from covlens.domain.config import FactorTree, ProjectConfig, load_project
+from covlens.domain.draft_checks import find_code_tokens
 from covlens.domain.formulas import CalcResult, calc
+from covlens.domain.names_ko import EXTRA_METRIC_NAMES
 from covlens.domain.types import HypothesisOutcome, RuleStatus
 from covlens.graph.compare_core import (
     AVAILABILITY,
@@ -382,30 +384,50 @@ async def _explain_finding(
     )
     metrics = [MetricInfo(key=m.key, name_ko=m.name_ko, unit=m.unit) for m in scope.config.metrics]
     metrics += [
-        MetricInfo(key=k, name_ko=k, unit=_MWH)
+        MetricInfo(key=k, name_ko=EXTRA_METRIC_NAMES.get(k, k), unit=_MWH)
         for k in (METRIC_TOTAL_OUTAGE, METRIC_DEDUCTED_OUTAGE)
     ]
-    payload = build_hypotheses_payload(
-        summary,
-        [Fact(label=f["key"], value=str(f["value"]), unit=f["unit"]) for f in factors],
-        [CauseInfo(key=c.key, name_ko=c.name_ko) for c in scope.config.cause_dictionary],
-        [
-            EvidenceItem(evidence_id=e["evidence_id"], text=e["excerpt"], label=e["clause_no"])
-            for e in evidence
-        ],
-        metrics=metrics,
-    )
+    causes = [CauseInfo(key=c.key, name_ko=c.name_ko) for c in scope.config.cause_dictionary]
+    factor_facts = [Fact(label=f["key"], value=str(f["value"]), unit=f["unit"]) for f in factors]
+    evidence_items = [
+        EvidenceItem(evidence_id=e["evidence_id"], text=e["excerpt"], label=e["clause_no"])
+        for e in evidence
+    ]
+    # Clause numbers and document ids are shown as they are: not codes (find_code_tokens).
+    shown_labels = [e["clause_no"] for e in evidence]
     ctx = scope.deps.llm_context(scope.run_id, NODE)
     ctx.evidence_ids = sorted(known)
     proposed: list[Any] = []
-    try:
-        answer = await call("hypotheses", payload, ctx=ctx)
-        if not isinstance(answer, HypothesisSet):
-            raise TypeError("hypotheses answer has the wrong type")
+    feedback: list[str] = []
+    # One regeneration when a sentence shows a code or key, then a warning (D-06, 03 §4.8 style).
+    for attempt in range(2):
+        payload = build_hypotheses_payload(
+            summary, factor_facts, causes, evidence_items, metrics=metrics,
+            prior_feedback=feedback,
+        )  # fmt: skip
+        try:
+            answer = await call("hypotheses", payload, ctx=ctx)
+            if not isinstance(answer, HypothesisSet):
+                raise TypeError("hypotheses answer has the wrong type")
+        except LlmError as exc:
+            scope.warn("llm_failed", "hypotheses unavailable", item_key=finding.item_key,
+                       error=type(exc).__name__)  # fmt: skip
+            break
         proposed = list(answer.hypotheses)
-    except LlmError as exc:
-        scope.warn("llm_failed", "hypotheses unavailable", item_key=finding.item_key,
-                   error=type(exc).__name__)  # fmt: skip
+        feedback = [
+            f"hypothesis {n + 1}: code_token ({t}) - use the Korean name given in the input"
+            for n, h in enumerate(proposed)
+            for t in find_code_tokens(h.statement, shown_labels)
+        ]
+        if not feedback:
+            break
+        if attempt == 0:
+            _audit(scope, finding, "hypothesis_code_token_retry", {"count": len(feedback)})
+    for n, h in enumerate(proposed):
+        tokens = find_code_tokens(h.statement, shown_labels)
+        if tokens:
+            scope.warn("code_token_in_hypothesis", "a hypothesis shows a code or key",
+                       item_key=finding.item_key, hypothesis=n + 1, tokens=tokens)  # fmt: skip
 
     deviation = finding.deviation if isinstance(finding.deviation, dict) else {}
     gap = _dec(deviation.get("value")) if deviation.get("unit") == _MWH else None
@@ -444,7 +466,16 @@ async def _explain_finding(
                 # 03 §4.7: an unsettled cause should grow the questions; say so, don't pass.
                 scope.warn("no_questions", "unexplained finding got no question",
                            item_key=finding.item_key)  # fmt: skip
-            for q in asked.questions:
+            for n, q in enumerate(asked.questions):
+                tokens = find_code_tokens(f"{q.text} {q.reason}", shown_labels)
+                if tokens:
+                    scope.warn(
+                        "code_token_in_question",
+                        "a question shows a code or key",
+                        item_key=finding.item_key,
+                        question=n + 1,
+                        tokens=tokens,
+                    )
                 scope.session.add(
                     Question(explanation_id=explanation.id, to_role=q.to_role, text=q.text,
                              reason=q.reason)

@@ -264,6 +264,63 @@ async def test_unexplained_finding_with_no_open_hypothesis_still_gets_a_question
     assert "unexplained" in asked.system_prompt and "최소 하나" in asked.system_prompt
 
 
+def _coded_then(backend: FakeBackend, second: str) -> None:
+    check = actuals_check("total_outage_mwh")
+    first = HypothesisSet(
+        hypotheses=[LlmHypothesis(statement="actual_availability_mwh 가 낮다.", check=check)]
+    )
+    again = HypothesisSet(hypotheses=[LlmHypothesis(statement=second, check=check)])
+    backend.queue("hypotheses", FakeReply(output=first), FakeReply(output=again))
+
+
+async def test_hypothesis_with_a_code_is_asked_again_once(
+    vl: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    make_world(vl)
+    state = await explain_state(vl, sessions)
+    _coded_then(backend, "실제 가용량이 모델 가정보다 낮은 이유를 확인해야 한다.")
+    update = await run_explain(state, sessions, deps)
+    asked = [r for r in backend.requests if r.spec.name == "hypotheses"]
+    assert len(asked) == 2
+    assert "prior_feedback" not in json.loads(asked[0].payload.input)
+    assert "actual_availability_mwh" in json.loads(asked[1].payload.input)["prior_feedback"][0]
+    exp = await explanation_of(sessions, vl)
+    (hyp,) = await rows(sessions, Hypothesis, explanation_id=exp.id)
+    assert "_" not in hyp.text
+    assert not [w for w in update["warnings"] if w["code"] == "code_token_in_hypothesis"]
+
+
+async def test_hypothesis_code_left_after_the_retry_is_a_warning(
+    vl: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    make_world(vl)
+    state = await explain_state(vl, sessions)
+    _coded_then(backend, "deviation_mwh 의 원인을 확인해야 한다.")
+    update = await run_explain(state, sessions, deps)
+    assert len([r for r in backend.requests if r.spec.name == "hypotheses"]) == 2
+    (warning,) = [w for w in update["warnings"] if w["code"] == "code_token_in_hypothesis"]
+    assert warning["tokens"] == ["deviation_mwh"]
+
+
+async def test_hypothesis_input_of_the_node_has_names_and_grouped_numbers(
+    vl: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    make_world(vl)
+    state = await explain_state(vl, sessions)
+    script(backend, actuals_check("total_outage_mwh"))
+    await run_explain(state, sessions, deps)
+    (asked,) = [r for r in backend.requests if r.spec.name == "hypotheses"]
+    raw = asked.payload.input
+    for key in ("actual_availability_mwh", "model_mwh", "deviation_mwh", "model_assumption"):
+        assert key not in raw, key
+    body = json.loads(raw)
+    names = [f["name"] for f in body["finding"]["facts"]] + [
+        f["name"] for f in body["factor_breakdown"]
+    ]
+    assert "실제 가용량" in names and "모델이 가정한 정전분" in names
+    assert "10,641,400" in [f["value"] for f in body["finding"]["facts"]]
+
+
 async def test_no_supported_hypothesis_is_unexplained(
     vl: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
 ) -> None:

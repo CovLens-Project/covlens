@@ -26,6 +26,7 @@ from covlens.domain.names_ko import (
     REASON,
     VERDICT,
     fact_name,
+    factor_name,
 )
 from covlens.domain.types import EvidenceKind, HypothesisOutcome
 from covlens.llm.backend import LlmPayload
@@ -126,25 +127,7 @@ class DecisionNote(BaseModel):
     reason: str = ""
 
 
-def _finding(finding: FindingSummary) -> dict[str, object]:
-    return {
-        "item_key": finding.item_key,
-        "verdict": finding.verdict,
-        "reason_codes": finding.reason_codes,
-        "unexplained": finding.unexplained,
-        "facts": [
-            {
-                "label": clip(f.label, MAX_LABEL_CHARS),
-                "value": f.value,
-                "unit": f.unit,
-                "evidence_id": f.evidence_id,
-            }
-            for f in finding.facts[:MAX_FACTS]
-        ],
-    }
-
-
-def _draft_finding(finding: FindingSummary) -> dict[str, object]:
+def _draft_finding(finding: FindingSummary, *, group_digits: bool = False) -> dict[str, object]:
     """Names, not codes: the draft prompt sees Korean names only (I-49 (3)).
 
     The item key is left out on purpose: the code names the section, and the key would only
@@ -158,13 +141,39 @@ def _draft_finding(finding: FindingSummary) -> dict[str, object]:
             {
                 "name": f.name_ko or fact_name(f.label)[0],
                 "meaning": f.description_ko or fact_name(f.label)[1],
-                "value": f.value,
+                "value": format_number(f.value) if group_digits else f.value,
                 "unit": f.unit,
                 "evidence_id": f.evidence_id,
             }
             for f in finding.facts[:MAX_FACTS]
         ],
     }
+
+
+def format_number(value: str) -> str:
+    """Thousands separators for the model's input: "11658780.00" -> "11,658,780.00".
+
+    Only the grouping changes, so the value is the code's own; the number check reads the
+    grouped form back as the same value (`translation_check.canon`).
+    """
+    text = value.strip()
+    if not re.fullmatch(r"-?\d+(?:\.\d+)?", text):
+        return value
+    sign = "-" if text.startswith("-") else ""
+    whole, _, frac = text.lstrip("-").partition(".")
+    return f"{sign}{int(whole):,}" + (f".{frac}" if frac else "")
+
+
+def _named_finding(finding: FindingSummary) -> dict[str, object]:
+    """Finding for the hypothesis and question prompts: names and grouped numbers, no codes."""
+    return _draft_finding(finding, group_digits=True)
+
+
+def _named_results(results: Sequence[HypothesisResult]) -> list[dict[str, object]]:
+    return [
+        {**r, "outcome": HYPOTHESIS_OUTCOME.get(str(r["outcome"]), r["outcome"])}
+        for r in _results(results)
+    ]
 
 
 def _results(results: Sequence[HypothesisResult]) -> list[dict[str, object]]:
@@ -185,8 +194,14 @@ def build_hypotheses_payload(
     evidence: Sequence[EvidenceItem],
     *,
     metrics: Sequence[MetricInfo] = (),
+    prior_feedback: Sequence[str] = (),
 ) -> LlmPayload:
-    """Fixed context first (cacheable), the per-finding facts last (03 §6)."""
+    """Fixed context first (cacheable), the per-finding facts last (03 §6).
+
+    The finding and the factors carry Korean names, never the keys (D-06 / I-49). Only the
+    metric and cause keys stay in the fixed context: the check arguments and `cause_key`
+    must be written with them, and the prompt forbids them in a sentence.
+    """
     fixed = (
         "metrics (query_actuals may use these keys only):\n"
         + _dump([{"key": m.key, "name_ko": m.name_ko, "unit": m.unit} for m in metrics])
@@ -194,9 +209,14 @@ def build_hypotheses_payload(
         + _dump([{"key": c.key, "name_ko": c.name_ko} for c in causes[:MAX_CAUSES]])
     )
     body = {
-        "finding": _finding(finding),
+        "finding": _named_finding(finding),
         "factor_breakdown": [
-            {"label": clip(f.label, MAX_LABEL_CHARS), "value": f.value, "unit": f.unit}
+            {
+                "name": f.name_ko or factor_name(f.label)[0],
+                "meaning": f.description_ko or factor_name(f.label)[1],
+                "value": format_number(f.value),
+                "unit": f.unit,
+            }
             for f in factors[:MAX_FACTS]
         ],
         "evidence": [
@@ -208,6 +228,8 @@ def build_hypotheses_payload(
             for e in evidence[:MAX_EVIDENCE_ITEMS]
         ],
     }
+    if prior_feedback:
+        body["prior_feedback"] = [clip(f, MAX_TEXT_CHARS) for f in prior_feedback[:MAX_FEEDBACK]]
     return LlmPayload(input=_dump(body), fixed_context=fixed)
 
 
@@ -220,7 +242,7 @@ def build_questions_payload(
         for r in results
         if r.outcome in (HypothesisOutcome.NO_EVIDENCE, HypothesisOutcome.UNCERTAIN)
     ]
-    body = {"finding": _finding(finding), "open_hypotheses": _results(open_ones)}
+    body = {"finding": _named_finding(finding), "open_hypotheses": _named_results(open_ones)}
     return LlmPayload(input=_dump(body))
 
 

@@ -2,8 +2,9 @@
 
 입력은 앞쪽 고정 문맥과 JSON이다.
 - 고정 문맥: `metrics`(조회에 쓸 수 있는 지표 키), `cause_dictionary`(원인 사전: 키와 한국어 이름).
-- `finding`: 대상 항목(`item_key`), 판정(`verdict`), 사유 코드(`reason_codes`), 원인 미확정 여부(`unexplained`), 계산 결과·기준값(`facts`: 코드가 준 값).
-- `factor_breakdown`: 코드가 계산한 요인 분해 결과.
+- `finding`: 판정(`verdict`: 한국어 이름), 사유(`reasons`: 한국어 이름), 원인 미확정 여부(`unexplained`), 계산 결과·기준값(`facts`: 각각 `name`(이름), `meaning`(뜻), `value`(값), `unit`(단위)).
+- `factor_breakdown`: 코드가 계산한 요인 분해 결과. 각각 `name`, `meaning`, `value`, `unit`.
+- `prior_feedback`(있을 때만): 앞선 답에서 코드가 찾은 문제. 고쳐서 다시 쓴다.
 - `evidence`: 근거 발췌. 항목마다 `evidence_id`, `label`, `text`.
 
 규칙:
@@ -15,8 +16,9 @@
   - 목록에 없는 인자 이름을 쓰지 않는다.
 - `cause_key`는 `cause_dictionary`의 키만 쓴다. 맞는 항목이 없거나 사전이 비어 있으면 null로 둔다.
 - `evidence_ids`에는 입력에 있던 `evidence_id`만 적는다. 만들어 내지 않는다. 근거가 없으면 빈 목록이다.
+- `statement`에는 영어 코드·영문 키·산식 ID(예: `actual_availability_mwh`, `deviation_mwh`, `model_assumption`, `vl.margin_to_min`)를 쓰지 않는다. 입력에 주어진 한국어 이름(`name`, `verdict`, `reasons`, 원인 사전의 `name_ko`)으로만 부른다. 지표 키와 `cause_key`는 해당 필드에만 쓴다.
 - 결과를 단정하지 않는다. `statement`는 "~일 수 있다", "~인지 확인이 필요하다"처럼 확인할 가능성으로 쓴다. 지지됐다·반박됐다·위반이다 같은 결론은 쓰지 않는다. 결과(`outcome`)는 출력에 넣지 않는다.
-- 숫자를 새로 계산하지 않는다. 합계, 비율, 차이를 직접 만들지 않고, `statement`에 숫자를 쓸 때는 입력의 `facts`와 `factor_breakdown`에 있는 값을 그대로 인용한다. 입력에 없는 숫자는 쓰지 않는다.
+- 숫자를 새로 계산하지 않는다. 합계, 비율, 차이를 직접 만들지 않고, `statement`에 숫자를 쓸 때는 입력의 `facts`와 `factor_breakdown`에 있는 `value`를 주어진 그대로(천 단위 쉼표 포함) 인용하고 단위를 붙인다. 입력에 없는 숫자는 쓰지 않는다.
 - 입력 밖의 정보(일반 상식, 다른 계약, 기억에 있는 수치)로 원인을 지어내지 않는다.
 - `위반 확정`, `계약 위반이다` 같은 법적 결론 표현을 쓰지 않는다.
 
