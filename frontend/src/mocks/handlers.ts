@@ -11,7 +11,7 @@ import { auditOf } from "./audit";
 import { allChecked, checklistOf, putChecklist, putDraft, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { alertPolicyFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
-import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, latestMappings, latestRules } from "./data";
+import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, VID_MODEL, clausesOf, latestMappings, latestRules } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type FollowUpPatch = components["schemas"]["FollowUpPatch"];
@@ -28,6 +28,11 @@ type ProjectSummary = components["schemas"]["ProjectSummary"];
 type ProjectCreate = components["schemas"]["ProjectCreate"];
 type ProjectUpdate = components["schemas"]["ProjectUpdate"];
 type ClauseOut = components["schemas"]["ClauseOut"];
+type DocumentUpdate = components["schemas"]["DocumentUpdate"];
+type DocumentVersionUpdate = components["schemas"]["DocumentVersionUpdate"];
+type ClauseDiffItem = components["schemas"]["ClauseDiffItem"];
+type VersionCompareResponse = components["schemas"]["VersionCompareResponse"];
+type TranslationRequestOut = components["schemas"]["TranslationRequestOut"];
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type MappingOut = components["schemas"]["MappingOut"];
 type MappingDetail = components["schemas"]["MappingDetail"];
@@ -67,7 +72,20 @@ export function errorBody(code: string, message: string): ErrorResponse {
 // Documents registered through the mock upload flow; each reports "running" once, then "done".
 const registered = new Map<string, { doc: DocumentDetail; reads: number }>();
 
+// Edits, deletions and retries change a private copy so the exported fixtures stay as written.
+let docs: DocumentDetail[] = structuredClone(DOCUMENTS);
+// Versions asked to be processed again: the first reads say queued, then running, then done.
+const reprocessing = new Map<string, number>();
+// Clauses whose translation was requested again; a second request is refused like the queue would.
+const translationQueued = new Set<string>();
+// Versions a run or a cell mapping points to (409 on delete); the mock has no runs to look them up in.
+const PINNED_VERSIONS = new Set<string>([VID_CONTRACT]);
+const MAPPED_VERSIONS = new Set<string>([VID_MODEL]);
+
 export function resetMockState(): void {
+  docs = structuredClone(DOCUMENTS);
+  reprocessing.clear();
+  translationQueued.clear();
   registered.clear();
   resetRuns();
   resetProjects();
@@ -76,10 +94,20 @@ export function resetMockState(): void {
   resetReports();
 }
 
+const apiError = (status: number, code: string) => HttpResponse.json(errorBody(code, code), { status });
+
+function latestOf(doc: DocumentDetail): DocumentVersionOut | undefined {
+  return doc.versions[0];
+}
+
+function toDocumentOut(d: DocumentDetail): DocumentOut {
+  return { id: d.id, project_id: d.project_id, role: d.role, folder: d.folder, title: d.title, is_mock: d.is_mock, source_url: d.source_url, latest_version: d.latest_version };
+}
+
 const notFound = () => HttpResponse.json(errorBody("NOT_FOUND", "not found"), { status: 404 });
 
 function allDocuments(): DocumentDetail[] {
-  return [...DOCUMENTS, ...Array.from(registered.values(), (r) => r.doc)];
+  return [...docs, ...Array.from(registered.values(), (r) => r.doc)];
 }
 
 function findVersion(vid: string): DocumentVersionOut | undefined {
@@ -284,16 +312,108 @@ export const handlers = [
       const out: DocumentDetail = { ...reg.doc, latest_version: v, versions: [v] };
       return HttpResponse.json(out);
     }
-    const d = DOCUMENTS.find((x) => x.id === params.did);
-    return d ? HttpResponse.json(d) : notFound();
+    const d = docs.find((x) => x.id === params.did);
+    if (!d) return notFound();
+    for (const v of d.versions) {
+      const reads = reprocessing.get(v.id);
+      if (reads === undefined) continue;
+      reprocessing.set(v.id, reads + 1);
+      v.ingest_status = reads < 1 ? "queued" : reads < 2 ? "running" : "done";
+      if (v.ingest_status === "done") reprocessing.delete(v.id);
+    }
+    d.latest_version = latestOf(d) ?? null;
+    return HttpResponse.json(d);
+  }),
+  http.patch(`${MOCK_API_BASE}/v1/documents/:did`, async ({ params, request }) => {
+    const d = allDocuments().find((x) => x.id === params.did);
+    if (!d) return apiError(404, "DOCUMENT_NOT_FOUND");
+    const body = (await request.json()) as DocumentUpdate;
+    if (body.title === null) return apiError(422, "FIELD_NOT_NULLABLE");
+    if (body.title !== undefined) d.title = body.title;
+    if (body.folder !== undefined) d.folder = body.folder ?? "";
+    return HttpResponse.json(toDocumentOut(d));
+  }),
+  http.patch(`${MOCK_API_BASE}/v1/document-versions/:vid`, async ({ params, request }) => {
+    const v = findVersion(String(params.vid));
+    if (!v) return apiError(404, "VERSION_NOT_FOUND");
+    const body = (await request.json()) as DocumentVersionUpdate;
+    const from = body.valid_from === undefined ? v.valid_from : body.valid_from;
+    const to = body.valid_to === undefined ? v.valid_to : body.valid_to;
+    if (from && to && from > to) return apiError(422, "INVALID_VALIDITY_PERIOD");
+    if (body.valid_from !== undefined) v.valid_from = body.valid_from;
+    if (body.valid_to !== undefined) v.valid_to = body.valid_to;
+    if (body.note !== undefined) v.note = body.note;
+    return HttpResponse.json(v);
+  }),
+  http.get(`${MOCK_API_BASE}/v1/documents/:did/compare`, ({ params, request }) => {
+    const d = allDocuments().find((x) => x.id === params.did);
+    if (!d) return apiError(404, "DOCUMENT_NOT_FOUND");
+    const q = new URL(request.url).searchParams;
+    const from = q.get("from") ?? "";
+    const to = q.get("to") ?? "";
+    if (![from, to].every((id) => d.versions.some((v) => v.id === id))) return apiError(422, "VERSION_NOT_IN_DOCUMENT");
+    const old = new Map(clausesOf(from).map((c) => [c.clause_no, c]));
+    const now = new Map(clausesOf(to).map((c) => [c.clause_no, c]));
+    const item = (c: ClauseOut, extra: Partial<ClauseDiffItem> = {}): ClauseDiffItem => ({ clause_no: c.clause_no, heading: c.heading, excerpt: c.excerpt, ...extra });
+    const added = [...now.values()].filter((c) => !old.has(c.clause_no)).map((c) => item(c));
+    const removed = [...old.values()].filter((c) => !now.has(c.clause_no)).map((c) => item(c));
+    const changed = [...now.values()].filter((c) => old.has(c.clause_no) && old.get(c.clause_no)!.excerpt !== c.excerpt).map((c) => item(c, { from_excerpt: old.get(c.clause_no)!.excerpt }));
+    const same = [...now.values()].filter((c) => old.has(c.clause_no) && old.get(c.clause_no)!.excerpt === c.excerpt).map((c) => item(c));
+    const out: VersionCompareResponse = {
+      document_id: d.id,
+      from_version_id: from,
+      to_version_id: to,
+      counts: { added: added.length, removed: removed.length, changed: changed.length, same: same.length },
+      added,
+      removed,
+      changed,
+      same,
+    };
+    return HttpResponse.json(out);
+  }),
+  http.delete(`${MOCK_API_BASE}/v1/document-versions/:vid`, ({ params }) => {
+    const vid = String(params.vid);
+    const d = allDocuments().find((x) => x.versions.some((v) => v.id === vid));
+    const v = d?.versions.find((x) => x.id === vid);
+    if (!d || !v) return apiError(404, "VERSION_NOT_FOUND");
+    if (PINNED_VERSIONS.has(vid)) return apiError(409, "VERSION_PINNED");
+    if (MAPPED_VERSIONS.has(vid)) return apiError(409, "VERSION_IN_USE");
+    if (v.ingest_status === "running") return apiError(409, "VERSION_INGESTING");
+    d.versions = d.versions.filter((x) => x.id !== vid);
+    d.latest_version = latestOf(d) ?? null;
+    d.ingest_failures = (d.ingest_failures ?? []).filter((f) => f.version_id !== vid);
+    if (d.versions.length === 0) {
+      docs = docs.filter((x) => x.id !== d.id);
+      registered.delete(d.id);
+    }
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${MOCK_API_BASE}/v1/document-versions/:vid/ingest\\:retry`, ({ params }) => {
+    const vid = String(params.vid);
+    const v = findVersion(vid);
+    if (!v) return apiError(404, "VERSION_NOT_FOUND");
+    if (v.ingest_status !== "failed") return apiError(409, "INGEST_NOT_FAILED");
+    v.ingest_status = "queued";
+    reprocessing.set(vid, 0);
+    const d = allDocuments().find((x) => x.versions.some((y) => y.id === vid));
+    if (d) d.ingest_failures = (d.ingest_failures ?? []).filter((f) => f.version_id !== vid);
+    return HttpResponse.json(v, { status: 202 });
+  }),
+  http.post(`${MOCK_API_BASE}/v1/clauses/:cid/translation`, ({ params }) => {
+    const cid = String(params.cid);
+    const clause = CLAUSES.find((c) => c.id === cid);
+    if (!clause) return apiError(404, "CLAUSE_NOT_FOUND");
+    if (clause.translation.status !== "failed" && clause.translation.status !== "check_failed") return apiError(409, "TRANSLATION_NOT_RETRYABLE");
+    if (translationQueued.has(cid)) return apiError(409, "TRANSLATION_ALREADY_QUEUED");
+    translationQueued.add(cid);
+    const out: TranslationRequestOut = { clause_id: cid, job_id: "90000000-0000-4000-8000-000000000001" };
+    return HttpResponse.json(out, { status: 202 });
   }),
   http.get(`${MOCK_API_BASE}/v1/document-versions/:vid/clauses`, ({ params, request }) => {
     if (!findVersion(String(params.vid))) return notFound();
     const q = new URL(request.url).searchParams.get("q")?.toLowerCase();
-    const items: ClauseOut[] =
-      params.vid === VID_CONTRACT
-        ? CLAUSES.filter((c) => q === undefined || q === "" || `${c.clause_no} ${c.heading ?? ""} ${c.excerpt}`.toLowerCase().includes(q))
-        : [];
+    const items: ClauseOut[] = clausesOf(String(params.vid))
+      .filter((c) => q === undefined || q === "" || `${c.clause_no} ${c.heading ?? ""} ${c.excerpt}`.toLowerCase().includes(q));
     const out: ListResponse<ClauseOut> = { items, total: items.length };
     return HttpResponse.json(out);
   }),
@@ -371,7 +491,7 @@ export const handlers = [
     if (run.status !== "failed") return HttpResponse.json({ error: { code: "RUN_NOT_FAILED", message: "Run has not failed", details: { status: run.status } } }, { status: 409 });
     // No graph to continue: the retried run lands at the review stop, like the other mock transitions.
     setRunStatus(rid, "waiting_review");
-    return HttpResponse.json({ status: "queued" }, { status: 202 });
+    return HttpResponse.json({ status: "queued" }, { status: 200 });
   }),
   http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, async ({ request }) => HttpResponse.json(previewFor((await request.json()) as RunRequest))),
   http.post(`${MOCK_API_BASE}/v1/runs`, async ({ request }) => {

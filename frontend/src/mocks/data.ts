@@ -96,6 +96,9 @@ export const DID_ACTUALS = "30000000-0000-4000-8000-000000000003";
 export const DID_FAILED = "30000000-0000-4000-8000-000000000004";
 export const VID_CONTRACT = "40000000-0000-4000-8000-000000000001";
 export const VID_FAILED = "40000000-0000-4000-8000-000000000004";
+export const VID_CONTRACT_V1 = "40000000-0000-4000-8000-000000000005";
+export const VID_MODEL = "40000000-0000-4000-8000-000000000002";
+export const VID_ACTUALS = "40000000-0000-4000-8000-000000000003";
 
 function doc(
   id: string,
@@ -121,20 +124,25 @@ function doc(
 }
 
 export const DOCUMENTS: DocumentDetail[] = [
-  doc(DID_CONTRACT, "contract", "계약·규제", "VL_조건서.pdf", version(VID_CONTRACT, DID_CONTRACT)),
+  // Two versions, newest first like the API: v2 is the one with clauses A-D, v1 is the older text.
+  (() => {
+    const v2 = version(VID_CONTRACT, DID_CONTRACT, { version_label: "v2", valid_from: "2030-01-01" });
+    const v1 = version(VID_CONTRACT_V1, DID_CONTRACT, { version_label: "v1", valid_from: "2029-01-01", valid_to: "2029-12-31", created_at: "2029-01-02T00:00:00Z" });
+    return doc(DID_CONTRACT, "contract", "계약·규제", "VL_조건서.pdf", v2, { versions: [v2, v1] });
+  })(),
   doc(
     DID_MODEL,
     "model",
     "재무모델",
     "VL_모델.xlsx",
-    version("40000000-0000-4000-8000-000000000002", DID_MODEL, { mime: "application/vnd.ms-excel" }),
+    version(VID_MODEL, DID_MODEL, { mime: "application/vnd.ms-excel" }),
   ),
   doc(
     DID_ACTUALS,
     "actuals",
     "운영실적",
     "VL_운영기록.csv",
-    version("40000000-0000-4000-8000-000000000003", DID_ACTUALS, { mime: "text/csv" }),
+    version(VID_ACTUALS, DID_ACTUALS, { mime: "text/csv" }),
   ),
   doc(
     DID_FAILED,
@@ -142,7 +150,7 @@ export const DOCUMENTS: DocumentDetail[] = [
     "기술실사",
     "VL_누락증빙.pdf",
     version(VID_FAILED, DID_FAILED, { ingest_status: "failed", redistributable: false, text_extractable: false }),
-    { ingest_failures: [{ version_id: VID_FAILED, message: "mock extraction failed: unreadable file", attempts: 3 }] },
+    { ingest_failures: [{ version_id: VID_FAILED, message: "text extraction failed: unreadable file", attempts: 3 }] },
   ),
 ];
 
@@ -194,6 +202,19 @@ export const CLAUSES: ClauseOut[] = [
     translation: { status: "failed", text_ko: null, check_notes: [] },
   }),
 ];
+
+// The older contract version: A reads differently, B is unchanged, E is gone from v2 (so C and D are new).
+export function clausesOf(vid: string): ClauseOut[] {
+  if (vid === VID_CONTRACT) return CLAUSES;
+  if (vid !== VID_CONTRACT_V1) return [];
+  const a = CLAUSES[0]!;
+  const b = CLAUSES[1]!;
+  return [
+    { ...a, excerpt: "Mock clause A. Minimum availability for the sample quarter is 85%.", translation: { status: "done", text_ko: "조건 A에서 해당 분기의 가용률은 85% 이상이다.", check_notes: [] } },
+    b,
+    clause("E", { heading: "조건 E", excerpt: "Mock clause E. A step-in notice is required.", translation: { status: "done", text_ko: "조건 E에서 개입 통지가 필요하다.", check_notes: [] } }),
+  ];
+}
 
 // Rules and mappings: invented values, every item marked as mock.
 const rid = (n: number) => `a0000000-0000-4000-8000-00000000000${n}`;
