@@ -485,6 +485,24 @@ async def test_supplement_waits_and_resume_goes_back_to_intake(
     assert event.data["requested_items"] == ["actuals"]
 
 
+async def test_confirming_the_run_without_a_request_goes_to_draft(
+    migrated_engine: Engine, new_runner: RunnerFactory, sessions: Sessions
+) -> None:
+    """F-04: the gate stopped on a non-normal verdict, so there is no request to approve."""
+    case = Case(migrated_engine, auto_publish=True)
+    overrides = case.nodes({"s1": "reused"}, [Item("a", "s1", verdict="caution")], [])
+    async with new_runner(node_overrides=overrides) as runner:
+        await runner.start_run(case.run_id)
+        assert await runner.paused_node(case.run_id) == "human_review"
+        assert await requests_of(sessions, case) == []
+        did = await decide(sessions, case, A, None, reason="verdict looks right")
+        await runner.resume_run(case.run_id, payload_for(case, "approve", [did]))
+        assert await runner.paused_node(case.run_id) == "publish_gate"
+        assert (await run_status(sessions, case))[0] == "waiting_publish"
+    (event,) = await events(sessions, case, "run_review_confirmed")
+    assert event.actor == f"user:{case.user}" and event.target == str(case.run_id)
+
+
 async def test_reject_run_ends_rejected_and_keeps_the_reason_in_audit(
     case: Case, new_runner: RunnerFactory, sessions: Sessions
 ) -> None:

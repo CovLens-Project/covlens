@@ -16,7 +16,7 @@ import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
-import { ACTIONS, EMPTY_REVISION, REVISION_FIELDS, buildDecisions, crossReferencesOf, t, targetsFor, type Revision } from "./format";
+import { ACTIONS, EMPTY_REVISION, confirmsRun, REVISION_FIELDS, buildDecisions, crossReferencesOf, t, targetsFor, type Revision } from "./format";
 import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
@@ -147,7 +147,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const selected = requests.find((r) => targets.includes(r.id));
   // D-43 (4): approving a missing_type request means "no such clause in these documents".
   const confirmsMissing = action === "approve" && selected?.kind === "missing_type";
-  const actionName = confirmsMissing ? t("action_missing_type_confirm") : labelFor("decision_action", action);
+  const confirmingRun = confirmsRun(action, requests);
+  const actionName = confirmingRun ? t("action_confirm_run") : confirmsMissing ? t("action_missing_type_confirm") : labelFor("decision_action", action);
 
   const submit = useMutation({
     mutationFn: (decisions: components["schemas"]["DecisionIn"][]) => api.post("/v1/runs/{rid}/decisions", { params: { rid }, body: { decisions } }),
@@ -254,11 +255,11 @@ export function DecisionScreen({ rid }: { rid: string }) {
                   </label>
                 ))}
               </div>
-              <p className={styles.hint}>{t(`help_${action}`)}</p>
+              <p className={styles.hint}>{t(confirmingRun ? "help_confirm_run" : `help_${action}`)}</p>
               {confirmsMissing ? <p className={styles.hint}>{t("help_approve_missing_type")}</p> : null}
             </fieldset>
 
-            {action === "approve" || action === "revise" || action === "reject" ? (
+            {!confirmingRun && (action === "approve" || action === "revise" || action === "reject") ? (
               <fieldset className={styles.fieldset}>
                 <legend>{t(`target_${action}`)}</legend>
                 {candidates.length === 0 ? <p className={styles.hint}>{t("target_none")}</p> : null}
@@ -338,7 +339,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
                 {t("back_checklist")}
               </Link>
               <Button kind="primary" disabled={blocked || "error" in built || submit.isPending} onClick={() => setConfirming(true)}>
-                {t("submit")}
+                {confirmingRun ? t("confirm_run") : t("submit")}
               </Button>
             </div>
           </section>

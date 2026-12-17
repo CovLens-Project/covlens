@@ -247,6 +247,11 @@ async def _apply(ctx: _Ctx, decision: ReviewDecision) -> None:
             requested_items=(decision.payload or {}).get("requested_items", []),
         )
         return
+    if decision.request_id is None and action == DecisionAction.APPROVE:
+        # F-04: the gate stopped without a request (non-normal verdict, human check, auto-publish
+        # off); the reviewer confirmed the verdicts, so there is nothing to change.
+        await ctx.audit(decision, "run_review_confirmed", str(ctx.run_id), reason=decision.reason)
+        return
     if decision.request_id is None:
         raise InvalidDecision(f"{action.value} needs a request")
     request = await ctx.session.get(ReviewRequest, decision.request_id)

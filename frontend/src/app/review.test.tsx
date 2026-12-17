@@ -220,6 +220,30 @@ describe("decisions", () => {
     expect(sent.body).toMatchObject({ decisions: [{ action: "approve", reason: "모의 사유", payload: { interpretation: "B" }, request_id: expect.any(String) }] });
   });
 
+  it("confirms the run with one request-less approve when no request is waiting (F-04)", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid/review`, () => HttpResponse.json({ locked: false, requests: [] })));
+    checkAll(RID_R2, MOCK_USERS.reviewer.id);
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    await screen.findByText(L.review.requests_none);
+    const sent = captureDecisions();
+    const button = await screen.findByRole("button", { name: L.review.confirm_run });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(L.review.reason_required)).toBeTruthy();
+    expect(screen.queryByText(L.review.target_none)).toBeNull();
+    fireEvent.change(reasonBox(), { target: { value: "판정 확인함" } });
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
+    await waitFor(() => expect(currentPath()).toBe(`/runs/${RID_R2}/progress`));
+    expect(sent.body).toEqual({ decisions: [{ action: "approve", reason: "판정 확인함", payload: {} }] });
+  });
+
+  it("keeps the normal submit button while a request is waiting", async () => {
+    await openDecisions();
+    expect(screen.queryByRole("button", { name: L.review.confirm_run })).toBeNull();
+    expect(submitBtn()).toBeTruthy();
+  });
+
   it("sends revise for one rule or interpretation with only the filled RuleRevision fields", async () => {
     await openDecisions();
     const sent = captureDecisions();

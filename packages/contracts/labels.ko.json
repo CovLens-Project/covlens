@@ -830,6 +830,9 @@
     "submit_error": "결정을 제출하지 못했습니다.",
     "requests_title": "결정 요청",
     "requests_none": "결정이 필요한 요청이 없습니다.",
+    "confirm_run": "판정 확인하고 다음으로",
+    "action_confirm_run": "판정 확인",
+    "help_confirm_run": "결정이 필요한 요청은 없습니다. 판정 결과를 확인하고 보고서 초안 단계로 넘어갑니다. 사유를 남겨 주세요.",
     "request_why": "이유",
     "request_options": "선택지",
     "request_impact": "영향",
@@ -1371,10 +1374,13 @@
     "interpretation_out_of_range": "없는 해석입니다.",
     "document_version_not_offered": "제시하지 않은 문서 판입니다.",
     "requested_items_invalid": "필요한 자료 목록의 형식이 맞지 않습니다.",
+    "pending_requests_remain": "결정하지 않은 요청이 남아 있어 판정 확인만으로는 넘어갈 수 없습니다. 화면을 새로 고쳐 주세요.",
+    "run_confirmation_not_alone": "판정 확인은 다른 결정과 함께 제출할 수 없습니다.",
     "target_not_found": "결정 대상이 없습니다. 화면을 새로 고쳐 주세요."
   },
   "audit_event": {
     "review_submitted": "검토 결정 제출",
+    "run_review_confirmed": "판정 확인",
     "checklist_checked": "체크리스트 확인",
     "report_draft_edited": "보고서 초안 편집",
     "draft_created": "보고서 초안 작성",
