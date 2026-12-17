@@ -68,6 +68,8 @@ function CalcRecordView({
   };
   const outputs = Object.entries(calc.outputs ?? {});
   const hasText = outputs.some(([, v]) => typeof v === "string");
+  // The unit column exists only when the record carries a unit for some input; otherwise it would be a column of "-".
+  const hasUnit = calc.inputs.some((i) => i.unit);
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -83,7 +85,7 @@ function CalcRecordView({
           <tr>
             <th>{t("input_name")}</th>
             <th>{t("input_value")}</th>
-            <th>{t("input_unit")}</th>
+            {hasUnit ? <th>{t("input_unit")}</th> : null}
             <th>{t("input_source")}</th>
           </tr>
         </thead>
@@ -92,7 +94,7 @@ function CalcRecordView({
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
               <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
-              <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td>
+              {hasUnit ? <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td> : null}
               <td>{source(i.evidence_id)}</td>
             </tr>
           ))}
@@ -110,7 +112,9 @@ function CalcRecordView({
                     ? t("yes")
                     : t("no")
                   : typeof value === "number"
-                    ? formatNumber(value)
+                    ? name === "delay_days"
+                      ? (delayText(value) ?? formatNumber(value))
+                      : formatNumber(value)
                     : (value ?? t("no_value"))}
               </strong>
             </li>
@@ -120,7 +124,7 @@ function CalcRecordView({
       {/* A date formula's number is only a stand-in for the contract (flags as 1/0); its outputs above are the result. */}
       {hasText ? null : (
         <p>
-          {t("calc_result")}: <strong>{show(calc.result)}</strong>
+          {t("calc_result")}: <strong>{calc.formula_id === "at.cod_delay_days" ? (delayText(calc.result) ?? show(calc.result)) : show(calc.result)}</strong>
         </p>
       )}
     </div>

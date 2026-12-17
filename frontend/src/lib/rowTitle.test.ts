@@ -17,4 +17,13 @@ describe("rowTitle", () => {
   it("keeps the given title for an ordinary row", () => {
     expect(rowTitle("cod_obligation:x:at.cod_delay_days", "COD 지연")).toBe("COD 지연");
   });
+  it("reads a stored clause-type key from an older run as the clause type's name", () => {
+    expect(rowTitle("change_in_law::none", "change_in_law::none")).toBe("법 변경 조항");
+  });
+  it("gives a key the dictionary does not know a plain sentence instead of the code", () => {
+    expect(rowTitle("unheard_of::x", "unheard_of::x")).toBe("이름이 기록되지 않은 항목");
+  });
+  it("leaves a name a person can read alone", () => {
+    expect(rowTitle("availability_pct", "송전선 가용률 87% 이상")).toBe("송전선 가용률 87% 이상");
+  });
 });

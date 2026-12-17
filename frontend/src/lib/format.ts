@@ -49,6 +49,11 @@ export function unitName(unit: string): string {
   return nameOr(LABELS_KO.unit, unit);
 }
 
+// Folder names the seed uses read in Korean; a folder a person typed stays as typed.
+export function folderName(folder: string): string {
+  return (LABELS_KO.documents as Record<string, string>)[`folder_name_${folder}`] ?? folder;
+}
+
 export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }

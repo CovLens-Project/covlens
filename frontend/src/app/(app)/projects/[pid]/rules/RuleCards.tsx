@@ -6,6 +6,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { fill, metricName } from "../../../../../lib/format";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../assetTabs.module.css";
+import { slotName } from "../../../runs/RunCoverage";
 import { formatCondition, formatThreshold } from "./format";
 
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
@@ -21,7 +22,7 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
     <div className={styles.rcard} data-rule={rule.slot_key}>
       <div className={styles.rmain}>
         <div className={styles.rtop}>
-          <span className={styles.rid}>{rule.slot_key}</span>
+          <span className={styles.rid}>{slotName(rule.slot_key)}</span>
         </div>
         <Link className={styles.rlabel} href={href}>
           {metricName(rule.metric)}

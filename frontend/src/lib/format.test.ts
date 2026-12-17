@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, metricName, periodText } from "./format";
+import { folderName, formatNumber, groupDecimal, formatShortDateTime, joinMeta, metricName, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -51,5 +51,13 @@ describe("metricName", () => {
     expect(metricName("availability_pct")).toBe("가용률");
     expect(metricName("outage_hours")).toBe("정전 시간");
     expect(metricName("never_seen_metric")).toBe("never_seen_metric");
+  });
+});
+
+describe("folderName", () => {
+  it("reads the seed folders in Korean and leaves a typed folder as typed", () => {
+    expect(folderName("contract_regulatory")).toBe("계약 · 인허가");
+    expect(folderName("operating_actuals")).toBe("운영 실적");
+    expect(folderName("My notes")).toBe("My notes");
   });
 });

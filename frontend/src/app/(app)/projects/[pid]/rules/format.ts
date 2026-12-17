@@ -9,11 +9,19 @@ function withUnitSpacing(name: string): string {
   return name === "%" || /[가-힣]/.test(name) ? name : ` ${name}`;
 }
 
+// The extracted value can already carry its unit ("2%" with unit "%"); the unit is added only when it is not there yet.
+function withUnit(text: string, unit: unknown): string {
+  if (typeof unit !== "string") return text;
+  const name = unitName(unit);
+  const trimmed = text.trim();
+  return trimmed.endsWith(name) || trimmed.endsWith(unit) ? trimmed : `${text}${withUnitSpacing(name)}`;
+}
+
 // Threshold is a free-form object in the contract; show {value, unit} compactly and fall back to key=value pairs.
 export function formatThreshold(threshold: RuleVersionOut["threshold"]): string {
   const { value, unit, ...rest } = threshold;
   const parts: string[] = [];
-  if (value !== undefined && value !== null) parts.push(`${String(value)}${typeof unit === "string" ? withUnitSpacing(unitName(unit)) : ""}`);
+  if (value !== undefined && value !== null) parts.push(withUnit(String(value), unit));
   for (const [k, v] of Object.entries(rest)) if (v !== null && v !== undefined) parts.push(`${k}=${typeof v === "object" ? JSON.stringify(v) : String(v)}`);
   return parts.join(", ");
 }

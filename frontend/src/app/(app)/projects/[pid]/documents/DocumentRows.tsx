@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill } from "../../../../../lib/format";
+import { fill, folderName } from "../../../../../lib/format";
 import { Icon } from "../../../../../components/ui";
 import styles from "../assetTabs.module.css";
 import pageStyles from "../../projects.module.css";
@@ -27,7 +27,7 @@ export function FolderHead({ folder, docs }: { folder: string; docs: readonly Do
         <Icon name="folder" size={20} />
       </span>
       <div className={styles.rmain}>
-        <b className={styles.rtitle}>{folder}</b>
+        <b className={styles.rtitle}>{folderName(folder)}</b>
         <div className={styles.vnums}>
           <div>
             <small>{t("head_files")}</small>

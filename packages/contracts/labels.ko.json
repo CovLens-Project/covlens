@@ -322,6 +322,10 @@
     "upload_button": "문서 업로드",
     "all_folders": "모든 폴더",
     "folders_label": "폴더",
+    "folder_name_contract_regulatory": "계약 · 인허가",
+    "folder_name_financial_model": "재무모델",
+    "folder_name_operating_actuals": "운영 실적",
+    "folder_name_technical_dd": "기술 실사",
     "search_label": "문서 검색",
     "search_placeholder": "제목으로 찾기",
     "empty": "조건에 맞는 문서가 없습니다.",
@@ -787,6 +791,7 @@
     "subitem_signed_original": "체결본과 모델계약의 동일성",
     "subitem_outage": "정전 {outage_id} 제외 여부",
     "slot_title": "규칙 없음: {slot}",
+    "title_unnamed": "이름이 기록되지 않은 항목",
     "lead": "판정은 코드가 계산하고, 줄마다 「상세 →」 에서 원문 · 계산식 · 원인을 봅니다.",
     "loading": "불러오는 중",
     "load_error": "판정표를 불러오지 못했습니다.",
@@ -1607,7 +1612,11 @@
     "run.start": "점검 시작",
     "run.resume": "점검 재개",
     "run.completed": "점검 완료",
-    "run.failed": "점검 실패"
+    "run.failed": "점검 실패",
+    "hypothesis_check": "원인 가설 확인 실행",
+    "supplement_requested": "보완 요청",
+    "version_chosen": "문서 판 선택",
+    "missing_type_confirmed": "없는 조항 유형 확인"
   },
   "report_edit": {
     "title": "보고서 초안 편집 · {name} · {period}",

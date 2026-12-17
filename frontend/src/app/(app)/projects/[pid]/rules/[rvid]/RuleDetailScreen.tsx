@@ -13,6 +13,7 @@ import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
 import { NotRedistributable, PageImageBox } from "../../documents/[did]/PageImageDialog";
+import { slotName } from "../../../../runs/RunCoverage";
 import { authorLabel, formatThreshold } from "../format";
 
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
@@ -182,7 +183,7 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
         <>
           <section className={styles.panel}>
             <h2 className={styles.row}>
-              {r("detail_title")} · {rule.slot_key}
+              {r("detail_title")} · {slotName(rule.slot_key)}
               <RuleStatusBadge status={rule.status} />
             </h2>
             <p className={styles.muted}>

@@ -20,6 +20,15 @@ describe("formatThreshold units", () => {
   });
 });
 
+describe("formatThreshold when the value already carries its unit", () => {
+  it("shows the unit once", () => {
+    expect(formatThreshold({ value: "2%", unit: "%" })).toBe("2%");
+    expect(formatCondition(">", formatThreshold({ value: "2%", unit: "pct" }))).toBe("2% 초과");
+    expect(formatThreshold({ value: "10일", unit: "days" })).toBe("10일");
+    expect(formatThreshold({ value: "5 MWh", unit: "MWh" })).toBe("5 MWh");
+  });
+});
+
 describe("formatCondition", () => {
   it("reads the comparator as words, and leaves only the value for ==", () => {
     expect(formatCondition(">=", "87%")).toBe("87% 이상");

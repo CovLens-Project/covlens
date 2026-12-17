@@ -39,7 +39,7 @@ function todoHref(item: TodoItem): string {
 }
 
 function TodoRow({ item, n }: { item: TodoItem; n: number }) {
-  const title = item.task === "follow_up" ? (item.title ?? labelFor("todo_task", item.task)) : fill(labelFor("todo_task", item.task), { count: item.count });
+  const title = item.task === "follow_up" ? (item.title ? rowTitle(item.title, item.title) : labelFor("todo_task", item.task)) : fill(labelFor("todo_task", item.task), { count: item.count });
   const meta =
     item.task === "follow_up"
       ? [fill(t("todo_followup_meta"), { report: dash(item.report), owner: dash(item.owner), due: dash(item.due) }), item.overdue ? t("overdue") : null].filter(Boolean).join(" · ")
