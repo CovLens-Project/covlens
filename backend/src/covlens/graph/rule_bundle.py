@@ -107,6 +107,16 @@ def build_slot_set(
     return slots
 
 
+def is_reference_only(slot: SlotSpec, config: ProjectConfig) -> bool:
+    """A slot no verdict reads: made for a labelled clause type, and neither a configured slot
+    of the project nor tied to a check family (D-54). Its rule is recorded for the coverage
+    report only, so it never costs a Sonnet call or a reviewer's time. A configured slot
+    (VL, AT) is never reference-only."""
+    if not slot.synthetic or slot.expected_formula is not None:
+        return False
+    return slot.clause_type not in {s.clause_type for s in config.slots}
+
+
 async def labelled_clauses(
     session: AsyncSession, version_ids: Collection[uuid.UUID]
 ) -> dict[str, list[Clause]]:

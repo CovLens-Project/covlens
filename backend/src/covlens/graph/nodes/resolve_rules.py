@@ -40,6 +40,7 @@ from covlens.graph.rule_bundle import (
     SlotSpec,
     build_bundle,
     build_slot_set,
+    is_reference_only,
     labelled_clauses,
     type_phrase,
 )
@@ -76,6 +77,8 @@ NO_EVIDENCE = "no_evidence"
 PREP_CLAUSES_FAILED = "prep_clauses_failed"
 LLM_FAILED = "llm_failed"
 CROSS_REFERENCE_MISMATCH = "cross_reference_mismatch"
+# The slot's rule is recorded, but no verdict reads it and nobody is asked about it (D-54).
+REFERENCE_ONLY = "reference_only"
 XREF_NOTE_CHARS = 200  # the request carries numbers and a short reason, not clause text
 
 
@@ -381,13 +384,18 @@ async def _copy_unchanged_extraction(
     )
     rules_memory.record_extraction(scope.session, copy, extraction_key=key, copied_from=source.id)
     moved = dict(zip(source.evidence_ids, copy.evidence_ids, strict=True))
-    for request in await scope.session.scalars(
-        select(ReviewRequest).where(
-            ReviewRequest.target_id == source.id,
-            ReviewRequest.kind.in_(
-                (ReviewRequestKind.RULE.value, ReviewRequestKind.INTERPRETATION.value)
-            ),
-            ReviewRequest.status == REQUEST_PENDING,
+    # A reference-only slot asks nobody, even if the source was made before it was one.
+    for request in (
+        []
+        if is_reference_only(slot, scope.config)
+        else await scope.session.scalars(
+            select(ReviewRequest).where(
+                ReviewRequest.target_id == source.id,
+                ReviewRequest.kind.in_(
+                    (ReviewRequestKind.RULE.value, ReviewRequestKind.INTERPRETATION.value)
+                ),
+                ReviewRequest.status == REQUEST_PENDING,
+            )
         )
     ):
         impact = dict(request.impact or {})
@@ -415,7 +423,10 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
         return copied
     ctx = scope.llm_ctx_factory()
     ctx.evidence_ids = bundle.evidence_ids
-    result = await Extractor(scope.session, ctx, scope.config, scope.xref).run(slot, bundle)
+    reference_only = is_reference_only(slot, scope.config)
+    result = await Extractor(scope.session, ctx, scope.config, scope.xref).run(
+        slot, bundle, reference_only=reference_only
+    )
     scope.tally.work += 1
     if result.xref_unchecked:
         scope.tally.warn(
@@ -430,18 +441,19 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
             slot_key=slot.slot_key,
             error=result.failure,
         )
-        scope.session.add(
-            ReviewRequest(
-                run_id=scope.run_id,
-                input_set_id=scope.input_set_id,
-                kind=ReviewRequestKind.RULE.value,
-                target_id=None,
-                why=LLM_FAILED,
-                options=None,
-                impact={"slot_key": slot.slot_key, "clause_type": slot.clause_type},
-                status=REQUEST_PENDING,
+        if not reference_only:
+            scope.session.add(
+                ReviewRequest(
+                    run_id=scope.run_id,
+                    input_set_id=scope.input_set_id,
+                    kind=ReviewRequestKind.RULE.value,
+                    target_id=None,
+                    why=LLM_FAILED,
+                    options=None,
+                    impact={"slot_key": slot.slot_key, "clause_type": slot.clause_type},
+                    status=REQUEST_PENDING,
+                )
             )
-        )
         return SlotOutcome(slot, FAILED, reason=LLM_FAILED)
     rule = _rule_from_draft(scope, slot, bundle, result.draft, result)
     scope.session.add(rule)
@@ -449,7 +461,9 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
     rules_memory.record_extraction(
         scope.session, rule, extraction_key=await _extraction_key(scope, slot, bundle)
     )
-    if not result.clean:
+    if reference_only:
+        pass  # recorded for the coverage report; no request, no readings (D-54)
+    elif not result.clean:
         scope.session.add(_request_for(scope, slot, rule, result.draft, result))
         if result.interpretations is None:
             scope.tally.warn(
@@ -560,7 +574,10 @@ async def _retry_missing_type(scope: Scope, outcome: SlotOutcome) -> SlotOutcome
 
 
 def _coverage(
-    outcomes: list[SlotOutcome], labelled: dict[str, list[Clause]], always: Collection[str]
+    outcomes: list[SlotOutcome],
+    labelled: dict[str, list[Clause]],
+    always: Collection[str],
+    reference: Collection[str] = (),
 ) -> dict[str, Any]:
     by_type: dict[str, Any] = {}
     for outcome in outcomes:
@@ -579,7 +596,14 @@ def _coverage(
                 "rule_version_id": str(outcome.rule_version_id)
                 if outcome.rule_version_id
                 else None,
-                "reason": outcome.reason,
+                # `reference_only` is a reason code, so the API shape stays as it is (D-54).
+                "reason": outcome.reason
+                or (
+                    REFERENCE_ONLY
+                    if outcome.has_rule and outcome.slot.slot_key in reference
+                    else None
+                ),
+                "reference_only": outcome.slot.slot_key in reference,
                 # compare drops the finding row of a type nothing was found for (D-43 (4)).
                 "synthetic": outcome.slot.synthetic,
             }
@@ -594,7 +618,8 @@ def _coverage(
 async def _write_coverage(
     scope: Scope, outcomes: list[SlotOutcome], labelled: dict[str, list[Clause]], *, ask: bool
 ) -> None:
-    by_type = _coverage(outcomes, labelled, scope.clause_types.always_extract)
+    reference = {o.slot.slot_key for o in outcomes if is_reference_only(o.slot, scope.config)}
+    by_type = _coverage(outcomes, labelled, scope.clause_types.always_extract, reference)
     confirmed: set[str] = set()
     if ask:
         # A reviewer already confirmed "no such clause" for these very document versions.
@@ -733,7 +758,13 @@ async def run(state: RunState) -> dict[str, Any]:
     }
     return {
         "rule_version_ids": [
-            *(str(o.rule_version_id) for o in outcomes if o.rule_version_id),
+            # A reference-only rule stays in the table and the coverage report, but no verdict,
+            # gate count or report reads it (D-54).
+            *(
+                str(o.rule_version_id)
+                for o in outcomes
+                if o.rule_version_id and not is_reference_only(o.slot, config)
+            ),
             *map(str, model_rule_ids),
         ],
         "prep": {PREP_KEY: result},

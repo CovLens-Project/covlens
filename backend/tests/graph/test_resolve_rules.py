@@ -32,10 +32,11 @@ from covlens.graph import rule_bundle
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import resolve_rules
 from covlens.graph.review_apply import apply_decisions
-from covlens.graph.review_store import pending_missing_types
+from covlens.graph.review_store import pending_missing_types, unapproved_rules
 from covlens.graph.state import RunState
 from covlens.ingest.clauses import clause_evidence_id, hash_clause_text
 from covlens.llm.calllog import InMemoryCallLog, SqlCallLog
+from covlens.llm.errors import LlmFailed
 from covlens.llm.fake import FakeBackend, FakeReply
 from covlens.llm.schemas import Interpretation, InterpretationSet, RuleDraft, Threshold
 from covlens.search.chunks import ClauseText, store_clause_chunks
@@ -868,3 +869,161 @@ async def test_human_and_approved_rules_do_not_take_the_copy_path(
     await call_node(third, sessions, deps)
     got = (await rules_of(sessions, uuid.UUID(third["run_id"])))[SLOT]
     assert got.id == human.id and len(backend.requests) == calls
+
+
+# --- a type no verdict reads is recorded and nobody is asked about it (D-04 follow-up, D-54) ---
+
+REF_TYPE = "change_in_law"
+REF_TEXT = "In a change in law the availability target is at least 93.4% as before."
+
+
+@pytest.fixture
+async def ref_world(migrated_engine: Engine, sessions: Sessions) -> World:
+    w = World(
+        migrated_engine,
+        [[("SC4", TARGET, SLOT_TYPE), ("SC6", REF_TEXT, REF_TYPE)]],
+    )
+    await w.index(sessions)
+    return w
+
+
+def ref_draft(world: World, **over: Any) -> RuleDraft:
+    return draft(world, "SC6", slot_key=REF_TYPE, **over)
+
+
+def queue_both(backend: FakeBackend, world: World, *, config_ambiguous: bool = False) -> None:
+    queue(backend, "extract_rule", ambiguous(world) if config_ambiguous else draft(world))
+    queue(
+        backend,
+        "extract_rule",
+        ref_draft(world, ambiguous=True, ambiguity_note="두 가지로 읽힌다."),
+    )
+
+
+async def test_reference_slot_is_defined_by_code_and_config_slots_never_are() -> None:
+    config = load_project("vl")
+    slots = rule_bundle.build_slot_set(config, resolve_rules.load_clause_types(), {REF_TYPE})
+    flags = {s.slot_key: rule_bundle.is_reference_only(s, config) for s in slots}
+    assert flags[REF_TYPE] is True
+    configured = {s.slot_key for s in config.slots}
+    assert configured and not any(flags[k] for k in configured)
+    at = load_project("at")
+    assert not any(
+        rule_bundle.is_reference_only(s, at)
+        for s in rule_bundle.build_slot_set(at, resolve_rules.load_clause_types(), set())
+        if not s.synthetic
+    )
+
+
+async def test_ambiguous_reference_slot_costs_one_haiku_call_and_no_request(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue_both(backend, ref_world)
+    out = await call_node(ref_world.state(), sessions, deps)
+    # one read for the configured slot, one for the reference slot; nothing else
+    assert tasks(backend) == ["extract_rule", "extract_rule"]
+    rules = await rules_of(sessions, ref_world.run_id)
+    assert rules[REF_TYPE].status == "needs_human"
+    for kind in ("rule", "interpretation"):
+        assert [
+            r for r in await requests_of(sessions, ref_world.run_id, kind)
+            if r.target_id == rules[REF_TYPE].id
+        ] == []  # fmt: skip
+    # the rule row stays, but the state carries only the rule a verdict reads
+    assert out["rule_version_ids"] == [str(rules[SLOT].id)]
+
+
+async def test_failed_validation_of_a_reference_slot_does_not_escalate(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", draft(ref_world))
+    bad = ref_draft(ref_world, quote="availability is guaranteed at 93.4% always")
+    queue(backend, "extract_rule", bad, bad)  # first read and its one retry
+    await call_node(ref_world.state(), sessions, deps)
+    assert tasks(backend) == ["extract_rule"] * 3
+    rules = await rules_of(sessions, ref_world.run_id)
+    assert rules[REF_TYPE].status == "needs_human"
+    assert await requests_of(sessions, ref_world.run_id, "interpretation") == []
+
+
+async def test_a_failed_reference_read_asks_nobody(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue(backend, "extract_rule", draft(ref_world))
+    backend.queue("extract_rule", *(FakeReply(error=LlmFailed("down")) for _ in range(6)))
+    await call_node(ref_world.state(), sessions, deps)
+    assert REF_TYPE not in await rules_of(sessions, ref_world.run_id)
+    assert not [
+        r for r in await requests_of(sessions, ref_world.run_id, "rule") if r.why == "llm_failed"
+    ]
+
+
+async def test_configured_slot_still_escalates_and_asks(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue_both(backend, ref_world, config_ambiguous=True)
+    queue(backend, "extract_rule_escalated", ambiguous(ref_world))
+    backend.queue(
+        "compare_interpretations",
+        FakeReply(output=InterpretationSet(interpretations=[
+            draft_reading(ref_world, "with outages"), draft_reading(ref_world, "without outages"),
+        ])),
+    )  # fmt: skip
+    await call_node(ref_world.state(), sessions, deps)
+    assert tasks(backend).count("extract_rule_escalated") == 1
+    assert tasks(backend).count("compare_interpretations") == 1
+    rules = await rules_of(sessions, ref_world.run_id)
+    [request] = await requests_of(sessions, ref_world.run_id, "interpretation")
+    assert request.target_id == rules[SLOT].id
+
+
+async def test_gate_does_not_ask_for_a_reference_rule(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue_both(backend, ref_world)
+    out = await call_node(ref_world.state(), sessions, deps)
+    ids = [uuid.UUID(i) for i in out["rule_version_ids"]]
+    rules = await rules_of(sessions, ref_world.run_id)
+    async with sessions() as s:
+        unapproved = await unapproved_rules(s, ids)
+    # the configured slot's rule still waits for a person; the reference rule is not counted
+    assert [r.slot_key for r in unapproved] == [SLOT]
+    assert rules[REF_TYPE].id not in ids
+
+
+async def test_coverage_marks_the_reference_slot(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue_both(backend, ref_world)
+    await call_node(ref_world.state(), sessions, deps)
+    async with sessions() as s:
+        report = (
+            await s.scalars(select(CoverageReport).where(CoverageReport.run_id == ref_world.run_id))
+        ).one()
+    [ref_slot] = report.by_type[REF_TYPE]["slots"]
+    assert ref_slot["reason"] == "reference_only" and ref_slot["reference_only"] is True
+    assert ref_slot["rule_version_id"] is not None
+    assert report.by_type[SLOT_TYPE]["slots"][0]["reference_only"] is False
+    assert report.by_type[SLOT_TYPE]["slots"][0]["reason"] is None
+
+
+async def test_reference_rule_never_reaches_long_term_memory_and_is_copied_next_run(
+    ref_world: World, sessions: Sessions, deps: NodeDeps, backend: FakeBackend
+) -> None:
+    queue_both(backend, ref_world)
+    await call_node(ref_world.state(), sessions, deps)
+    ref_id = (await rules_of(sessions, ref_world.run_id))[REF_TYPE].id
+    async with sessions() as s:
+        approvals = (await s.scalars(select(Approval).where(Approval.target_id == ref_id))).all()
+    assert list(approvals) == []
+    calls = len(backend.requests)
+    state = next_run(ref_world, versions=ref_world.versions)
+    out = await call_node(state, sessions, deps)
+    assert len(backend.requests) == calls  # the second run read nothing
+    assert out["prep"]["rules"]["work"] == 0
+    copy = (await rules_of(sessions, uuid.UUID(state["run_id"])))[REF_TYPE]
+    assert copy.status == "needs_human"
+    assert str(copy.id) not in out["rule_version_ids"]
+    for kind in ("rule", "interpretation"):
+        asked = await requests_of(sessions, uuid.UUID(state["run_id"]), kind)
+        assert all(r.target_id != copy.id for r in asked)

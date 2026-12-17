@@ -532,7 +532,11 @@ async def run(state: RunState) -> dict[str, Any]:
         slot_status: dict[str, str | None] = {}
         for entry in (report.by_type if report else {}).values():
             for slot in entry["slots"]:
-                if not slot["rule_version_id"] and not _absent_type(slot):
+                if (
+                    not slot["rule_version_id"]
+                    and not _absent_type(slot)
+                    and not slot.get("reference_only")  # no verdict reads it (D-54)
+                ):
                     slot_status[slot["slot_key"]] = slot.get("reason")
         for slot_key in slot_status:
             items.append(Item(f"slot:{slot_key}", None, assess_missing_slot(ctx)))
