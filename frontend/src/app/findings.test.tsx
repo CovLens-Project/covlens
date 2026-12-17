@@ -230,7 +230,7 @@ describe("finding detail", () => {
     expect(rows.map((r) => r.textContent).join("|")).toContain("1,925");
     // Source of an input is the described evidence, not a bare id.
     expect(within(calc).getByText(/VL_운영기록\.csv · 7행/)).toBeTruthy();
-    expect(within(calc).getAllByText("88").length).toBeGreaterThan(0);
+    expect(within(calc).getAllByText("88%").length).toBeGreaterThan(0);
     const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
     for (const flag of ["pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
     expect(head.querySelector('[data-flag="mock"]')).toBeNull();
