@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
+import { PID_VL } from "../mocks/data";
 import { RID_R2 } from "../mocks/findings";
 import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
 import { checkAll, checklistOf, decisionsOf, publishOf, requestsOf } from "../mocks/review";
@@ -457,6 +458,23 @@ describe("review and publish", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: L.review.publish }));
     await waitFor(() => expect(publishOf(RID_R2)).toEqual({ comment: "근거 확인함", follow_ups: [{ item: "정전 기록 받기", owner: null, due: null }] }));
     expect(await screen.findByText(L.review.published_line.replace("{n}", "1"))).toBeTruthy();
+  });
+
+  it("offers the next due period's intake after publishing, filled with that asset and period", async () => {
+    setRunStatus(RID_R2, "published");
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    // R2 refers to 2030-06-30; of the asset's due periods the quarter ending 2030-09-30 comes before the year ending 2031-03-31.
+    const link = await screen.findByRole("link", { name: new RegExp(L.review.next_intake.replace("{period}", "2030/31 2분기")) });
+    expect(link.getAttribute("href")).toBe(`/runs/new?project_id=${PID_VL}&start=2030-07-01&end=2030-09-30`);
+    expect(screen.getAllByRole("link", { name: new RegExp(L.review.next_intake.split(" {")[0]!) })).toHaveLength(1);
+  });
+
+  it("draws no intake button when no due period follows this check", async () => {
+    setRunStatus(RID_R2, "published");
+    server.use(http.get(`${MOCK_API_BASE}/v1/checks/due`, () => HttpResponse.json({ items: [], total: 0 })));
+    render(wrap(<DecisionScreen rid={RID_R2} />));
+    await screen.findByText(L.review.published_line.replace("{n}", "1"));
+    await waitFor(() => expect(screen.queryByRole("link", { name: new RegExp(L.review.next_intake.split(" {")[0]!) })).toBeNull());
   });
 
   it("lists the draft's watchlist proposals with task, timing, verdict and a proposal state", async () => {

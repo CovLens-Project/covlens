@@ -1066,6 +1066,7 @@
     "close": "닫기",
     "view_reports": "보고서 보기",
     "published_line": "보고서 v{n} 발행 완료",
+    "next_intake": "이어서 {period} 점검 접수",
     "decision_panel": "결정",
     "draft_error": "보고서 초안을 불러오지 못해 발행할 수 없습니다. 잠시 뒤 다시 열어 주세요.",
     "request_impact_findings": "판정 {n}개에 영향",
