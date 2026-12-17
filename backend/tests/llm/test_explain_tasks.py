@@ -549,8 +549,8 @@ def test_item_ids_are_skipped_but_a_unit_joined_to_a_number_is_not() -> None:
 # --- D-06: names, not codes, in the hypothesis and question input -------------------------------
 
 
-def _named_payload() -> tuple[dict[str, Any], str]:
-    finding = FindingSummary(
+def _named_finding_for_draft() -> FindingSummary:
+    return FindingSummary(
         item_key="availability_target",
         verdict="caution",
         reason_codes=["MATERIAL_DEVIATION"],
@@ -560,8 +560,11 @@ def _named_payload() -> tuple[dict[str, Any], str]:
             Fact(label="vl.model_deviation.deviation_mwh", value="-1017380", unit="MWh"),
         ],
     )
+
+
+def _named_payload() -> tuple[dict[str, Any], str]:
     payload = build_hypotheses_payload(
-        finding,
+        _named_finding_for_draft(),
         [
             Fact(label="model_assumption", value="613620.0", unit="MWh"),
             Fact(label="OUT-2025-01", value="-455000.0", unit="MWh"),
@@ -600,13 +603,22 @@ def test_hypotheses_input_has_no_english_keys() -> None:
 def test_numbers_in_the_input_have_thousands_separators_and_keep_their_value() -> None:
     body, _ = _named_payload()
     values = [f["value"] for f in body["finding"]["facts"]]
-    assert values == ["10,641,400", "11,658,780.00", "-1,017,380"]
-    assert body["factor_breakdown"][0]["value"] == "613,620.0"
+    assert values == ["10,641,400", "11,658,780", "-1,017,380"]
+    assert body["factor_breakdown"][0]["value"] == "613,620"
     for shown, code in zip(values, ("10641400", "11658780.00", "-1017380"), strict=True):
         found = extract_numbers(f"값은 {shown} MWh다")[1]
         assert len(found) == 1
         assert _number_allowed(found[0][0].lstrip("-"), False, [abs(Decimal(code))])
     assert format_number("0.934") == "0.934" and format_number("2025-04-01") == "2025-04-01"
+    assert format_number("86.710") == "86.71" and format_number("-0.50") == "-0.5"
+
+
+def test_draft_input_numbers_are_grouped_like_the_hypothesis_input() -> None:
+    body, _ = _named_payload()
+    draft = json.loads(build_draft_payload(_named_finding_for_draft(), [], []).input)
+    assert [f["value"] for f in draft["finding"]["facts"]] == [
+        f["value"] for f in body["finding"]["facts"]
+    ]
 
 
 def test_question_input_has_no_english_keys() -> None:
