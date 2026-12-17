@@ -167,7 +167,7 @@ def test_item_ids_in_a_sentence_are_not_loose_numbers() -> None:
     # I-48 P7: the digits of "OUT-2025-02" are part of an id, not a calculated value.
     body = sections(("OUT-2025-02 정전의 공제 시간은 12.5MWh이다.", [CLAUSE]))
     assert issues_of(body, basis_with(("x", "12.5"))) == []
-    body = sections(("항목 completion_obligation과 OUT-2025-03은 사람 확인 대상이다.", [CLAUSE]))
+    body = sections(("정전 OUT-2025-03과 VL-10은 사람 확인 대상이다.", [CLAUSE]))
     assert issues_of(body, basis_with(("x", "12.5"))) == []
 
 
@@ -366,10 +366,43 @@ async def test_draft_input_has_verdict_cause_and_decision_rows_only(
     (request,) = drafts_asked(backend)
     body = json.loads(request.payload.input)
     assert set(body) == {"finding", "hypotheses", "decisions"}
-    assert body["finding"]["verdict"] == "caution"
-    labels = {f["label"] for f in body["finding"]["facts"]}
-    assert "vl.availability.availability_ratio" in labels
+    assert body["finding"]["verdict"] == "주의"
+    names = {f["name"] for f in body["finding"]["facts"]}
+    assert "가용률(비율)" in names
+    # I-49 (3): no code or key reaches the model as something it could copy into a sentence.
+    assert "caution" not in request.payload.input
+    assert "vl.availability" not in request.payload.input
+    assert "availability_ratio" not in request.payload.input
     assert CLAUSE in request.payload.fixed_context  # ids and labels, not clause text
+
+
+def code_reply() -> FakeReply:
+    sentence = "판정은 caution이고 사유는 RULE_REJECTED이며 vl.margin_to_min의 delay_days를 본다."
+    return ok_reply(sentence)
+
+
+async def test_a_sentence_with_codes_is_regenerated_once_then_marked(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    backend.queue("draft_paragraphs", code_reply(), ok_reply())
+    await run_node(draft.run, world.state(), sessions, deps)
+    _, second = drafts_asked(backend)
+    feedback = json.loads(second.payload.input)["prior_feedback"]
+    assert any("code_token (caution)" in line for line in feedback)
+    (row,) = await world.drafts()
+    assert row.validation == {"passed": True, "issues": []}
+
+
+async def test_codes_left_after_the_regeneration_are_marked_for_the_person(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    backend.queue("draft_paragraphs", code_reply(), code_reply())
+    await run_node(draft.run, world.state(), sessions, deps)
+    assert len(drafts_asked(backend)) == 2
+    (row,) = await world.drafts()
+    assert row.validation["passed"] is False
+    details = {i["detail"] for i in row.validation["issues"] if i["code"] == "code_token"}
+    assert details == {"caution", "RULE_REJECTED", "vl.margin_to_min", "delay_days"}
 
 
 async def test_a_model_failure_leaves_a_marked_empty_paragraph(
@@ -951,3 +984,23 @@ async def test_one_section_per_finding_even_when_the_model_writes_several_paragr
     assert keys == ["a"]
     assert len(row.sections["paragraphs"][0]["sentences"]) == 2
     assert row.validation == {"passed": True, "issues": []}
+
+
+def test_a_document_title_in_the_evidence_labels_is_not_a_code_token() -> None:
+    title = "MOCK_PPA_Contract_ES.pdf"
+    basis = basis_with()
+    basis.items["a"].refs.append(
+        EvidenceRef(evidence_id="doc:1", kind=EvidenceKind.DOCUMENT, label=title)
+    )
+    text = f"근거는 {title} 문서이고 지연은 delay_days이다."
+    sections = DraftSections(
+        basis_hash="h",
+        paragraphs=[
+            {  # type: ignore[list-item]
+                "item_key": "a",
+                "sentences": [{"sentence": text, "evidence_ids": [CLAUSE]}],
+            }
+        ],
+    )
+    details = [i.detail for i in issues_of(sections, basis) if i.code == "code_token"]
+    assert details == ["delay_days"]

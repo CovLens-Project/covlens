@@ -29,8 +29,10 @@ from covlens.db.models import (
 from covlens.domain.draft_checks import (
     DraftIssueOut,
     DraftSections,
+    find_code_tokens,
     make_issue,
 )
+from covlens.domain.names_ko import fact_name, formula_name
 from covlens.domain.types import EvidenceKind, HypothesisOutcome
 from covlens.llm.explain import (
     DecisionNote,
@@ -77,6 +79,12 @@ class DraftBasis:
         for it in self.items.values():
             merged += it.allowed
         return merged
+
+    def labels_for(self, item_key: str | None) -> list[str]:
+        """Evidence labels shown as they are (titles, clause numbers, cells), not codes."""
+        item = self.items.get(item_key) if item_key is not None else None
+        items = [item] if item is not None else list(self.items.values())
+        return [r.label for it in items for r in it.refs if r.label]
 
     def fingerprint(self) -> str:
         body = [
@@ -143,16 +151,27 @@ def _collect(
     allowed: list[Decimal | dt.date] = []
 
     def add(label: str, raw: Any, unit: str = "") -> None:
+        name, meaning = fact_name(label)
         day = _date(raw)
         if day is not None:
             allowed.append(day)
-            facts.append(Fact(label=label, value=day.isoformat(), unit=unit))
+            facts.append(
+                Fact(
+                    label=label,
+                    value=day.isoformat(),
+                    unit=unit,
+                    name_ko=name,
+                    description_ko=meaning,
+                )
+            )
             return
         number = _dec(raw)
         if number is None:
             return
         allowed.extend([number, abs(number)])
-        facts.append(Fact(label=label, value=str(raw), unit=unit))
+        facts.append(
+            Fact(label=label, value=str(raw), unit=unit, name_ko=name, description_ko=meaning)
+        )
 
     for record in records:
         for key, raw in (record.result.get("results") or {}).items():
@@ -200,7 +219,11 @@ def _refs(finding: Finding, records: list[CalcRecord]) -> list[EvidenceRef]:
     for record in records:
         evidence_id = f"calc:{record.id}"
         refs.append(
-            EvidenceRef(evidence_id=evidence_id, kind=EvidenceKind.CALC, label=record.formula_id)
+            EvidenceRef(
+                evidence_id=evidence_id,
+                kind=EvidenceKind.CALC,
+                label=formula_name(record.formula_id),
+            )
         )
     return refs
 
@@ -325,13 +348,25 @@ def issues_of(sections: DraftSections, basis: DraftBasis) -> list[DraftIssueOut]
         )
         for issue in validate_draft(body, known, basis.allowed_for(paragraph.item_key), phrases):
             out.append(make_issue(issue.kind, p, issue.sentence, issue.detail))
+        labels = basis.labels_for(paragraph.item_key)
+        for s, sentence in enumerate(paragraph.sentences):
+            out += [
+                make_issue("code_token", p, s, t)
+                for t in find_code_tokens(sentence.sentence, labels)
+            ]
     return out
 
 
 def feedback_lines(issues: list[DraftIssueOut]) -> list[str]:
     """What the one regeneration is told (English: the prompt's language)."""
     return [
-        f"sentence {(i.sentence or 0) + 1}: {i.code}" + (f" ({i.detail})" if i.detail else "")
+        f"sentence {(i.sentence or 0) + 1}: {i.code}"
+        + (f" ({i.detail})" if i.detail else "")
+        + (
+            " - use the Korean name given in the input, never the code"
+            if i.code == "code_token"
+            else ""
+        )
         for i in issues
     ]
 
