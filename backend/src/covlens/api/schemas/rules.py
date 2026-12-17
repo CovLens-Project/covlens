@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel, Evidence
+from covlens.api.schemas.findings import Consistency
 from covlens.domain.types import MappingStatus, RuleStatus
 
 
@@ -55,6 +56,13 @@ class MappingOut(ApiModel):
     status: MappingStatus
     definition_note: str | None = None
     is_mock: bool
+    # The mapped cell as the model snapshot stores it (screen "재무모델 확인", 엑셀 값).
+    value: Decimal | str | None = None
+    unit: str | None = None
+    # Consistency result a finding on this metric stored in the newest run; None when no run
+    # has compared the metric yet. Never compared here (rule 1).
+    consistency: Consistency | None = None
+    consistency_run_id: UUID | None = None
 
 
 class FormulaRef(ApiModel):
@@ -93,8 +101,6 @@ class MappingRuleUse(ApiModel):
 class MappingDetail(MappingOut):
     document_version_id: UUID
     row_label: str | None = None
-    value: Decimal | str | None = None
-    unit: str | None = None
     # The cell's own formula, when the model stores one (screen 19).
     formula: str | None = None
     formula_refs: list[FormulaRef] = Field(default_factory=list)

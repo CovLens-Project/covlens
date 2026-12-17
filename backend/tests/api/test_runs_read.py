@@ -282,7 +282,8 @@ def test_updated_at_follows_step_activity_and_reason_is_stored_or_null(
     assert items[str(quiet.id)]["reason"] is None
     assert items[str(busy.id)]["updated_at"].startswith("2026-02-05")
     assert items[str(busy.id)]["reason"] == "quarter_close"
-    assert items[str(busy.id)]["period_label"] is None  # no stored calendar to label it from
+    # The calendar key the dashboard shows; a range that is no quarter or half stays an ISO range.
+    assert items[str(busy.id)]["period_label"] == "2024-04-01/2026-03-31"
 
 
 # --- runs: detail -------------------------------------------------------------------------

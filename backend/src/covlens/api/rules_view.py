@@ -1,6 +1,7 @@
 """Read side of rules, mappings and clauses (05 §2.3, §2.2; F-06)."""
 
 from collections import defaultdict
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.api.schemas.common import Evidence
 from covlens.api.schemas.documents import ClauseOut, ClauseRefOut, Translation
+from covlens.api.schemas.findings import Consistency
 from covlens.api.schemas.rules import (
     ApprovalRecord,
     MappingOut,
@@ -29,7 +31,9 @@ from covlens.db.models.documents import (
     DocumentVersion,
     ModelCell,
 )
+from covlens.db.models.findings import Finding
 from covlens.db.models.rules import Approval, RuleVersion
+from covlens.db.models.runs import Run
 from covlens.domain.types import RuleStatus, TranslationStatus
 from covlens.graph.nodes.compare import _clause_evidence
 from covlens.tools.search import InvalidEvidenceIdError, parse_evidence_id
@@ -178,6 +182,33 @@ def latest_mappings_query(project_id: UUID) -> Select[CellMapping]:
     return select(CellMapping).where(CellMapping.id.in_(select(newest.c.id)))
 
 
+async def _stored_consistency(
+    db: AsyncSession, mappings: list[CellMapping]
+) -> dict[tuple[UUID, str], tuple[Consistency, UUID]]:
+    """Newest stored consistency per (project, metric): a finding's own record, not recomputed.
+
+    Only the current round of each run counts, and the newest run wins (04 §2.5).
+    """
+    rows = (
+        await db.execute(
+            select(Run.project_id, RuleVersion.metric, Finding.consistency, Run.id)
+            .select_from(Finding)
+            .join(
+                Run, (Run.id == Finding.run_id) & (Run.current_input_set_id == Finding.input_set_id)
+            )
+            .join(RuleVersion, RuleVersion.id == Finding.rule_version_id)
+            .where(
+                Run.project_id.in_({m.project_id for m in mappings}),
+                RuleVersion.metric.in_({m.metric for m in mappings}),
+                Finding.consistency.is_not(None),
+            )
+            .order_by(Run.created_at, Run.id, Finding.item_key)
+        )
+    ).all()
+    # Ascending order: a later row overwrites an earlier one, so the newest run is kept.
+    return {(pid, metric): (Consistency.model_validate(c), rid) for pid, metric, c, rid in rows}
+
+
 async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[MappingOut]:
     if not mappings:
         return []
@@ -191,6 +222,7 @@ async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[M
             )
         ).all()
     }
+    stored = await _stored_consistency(db, mappings)
     return [
         MappingOut(
             id=m.id,
@@ -201,9 +233,21 @@ async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[M
             status=m.status,
             definition_note=m.definition_note,
             is_mock=cells[m.model_cell_id][1],
+            value=_cell_value(cells[m.model_cell_id][0]),
+            unit=cells[m.model_cell_id][0].unit,
+            consistency=stored[(m.project_id, m.metric)][0]
+            if (m.project_id, m.metric) in stored
+            else None,
+            consistency_run_id=stored[(m.project_id, m.metric)][1]
+            if (m.project_id, m.metric) in stored
+            else None,
         )
         for m in mappings
     ]
+
+
+def _cell_value(cell: ModelCell) -> Decimal | str | None:
+    return cell.value_num if cell.value_num is not None else cell.value_text
 
 
 async def mapping_used_by(db: AsyncSession, project_id: UUID, metric: str) -> list[MappingRuleUse]:

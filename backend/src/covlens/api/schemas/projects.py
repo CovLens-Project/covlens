@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel, ListResponse, Quantity
-from covlens.api.schemas.runs import RunCounts
+from covlens.api.schemas.runs import ReviewTally, RunCounts
 from covlens.domain.types import (
     ActualNature,
     AssetType,
@@ -24,9 +24,11 @@ class LatestRunBrief(ApiModel):
     period_start: date
     period_end: date
     updated_at: datetime
-    # Display name of the checked period in the asset's own calendar ("2024/25 3분기").
+    # Display name of the checked period ("2026 Q3"), the same key the dashboard shows.
     period_label: str | None = None
     counts: RunCounts | None = None
+    created_at: datetime | None = None
+    review_tally: ReviewTally | None = None
 
 
 class AssetProfile(ApiModel):

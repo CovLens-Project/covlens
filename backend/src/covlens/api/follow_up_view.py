@@ -12,6 +12,7 @@ from pydantic import Field
 from sqlalchemy import ColumnElement, and_, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from covlens.api.run_view import finding_rows_from, finding_select, period_label
 from covlens.api.schemas.common import ApiModel, Evidence, ProjectRef
 from covlens.api.schemas.findings import Hypothesis
 from covlens.api.schemas.follow_ups import (
@@ -22,6 +23,7 @@ from covlens.api.schemas.follow_ups import (
     FollowUpRow,
 )
 from covlens.db.models.accounts import Project, User
+from covlens.db.models.findings import Finding
 from covlens.db.models.records import AuditEvent
 from covlens.db.models.review import FollowUp, Publication
 from covlens.db.models.runs import Run
@@ -67,10 +69,7 @@ def _row(fu: FollowUp, version: int, run: Run, project: Project, today: dt.date)
         "project": ProjectRef(id=str(project.id), code=project.code, name=project.name),
         "run_id": run.id,
         "run_no": run.run_no,
-        # The calendar behind a period label is stored nowhere yet (see run_view).
-        # Required string in the contract; empty until the calendar exists, so the screen
-        # cannot mistake a guess for a label.
-        "period_label": "",
+        "period_label": period_label(run.period_start, run.period_end),
         "report_version": version,
         "title": fu.title,
         "owner": fu.owner,
@@ -144,11 +143,40 @@ async def follow_up_detail(
     if found is None:
         return None
     fu, publication, run, project = found
-    return _detail(fu, publication, run, project)
-
-
-def _detail(fu: FollowUp, publication: Publication, run: Run, project: Project) -> FollowUpDetail:
     snapshot = FollowUpSnapshot.model_validate(fu.snapshot or {})
+    titles = await _finding_titles(db, run.id, {f.title for f in snapshot.findings})
+    snapshot = snapshot.model_copy(
+        update={
+            "findings": [
+                f.model_copy(update={"display_title": titles.get(f.title)})
+                for f in snapshot.findings
+            ]
+        }
+    )
+    return _detail(fu, publication, run, project, snapshot)
+
+
+async def _finding_titles(db: AsyncSession, run_id: UUID, item_keys: set[str]) -> dict[str, str]:
+    """Display title per item key from the run's finding rows; the newest round wins."""
+    if not item_keys:
+        return {}
+    rows = (
+        await db.execute(
+            finding_select()
+            .where(Finding.run_id == run_id, Finding.item_key.in_(item_keys))
+            .order_by(Finding.created_at, Finding.id)
+        )
+    ).all()
+    return {r.item_key: r.title for r in finding_rows_from(list(rows))}
+
+
+def _detail(
+    fu: FollowUp,
+    publication: Publication,
+    run: Run,
+    project: Project,
+    snapshot: FollowUpSnapshot,
+) -> FollowUpDetail:
     return FollowUpDetail(
         **_row(fu, publication.version, run, project, today_utc()),
         publication_id=publication.id,
