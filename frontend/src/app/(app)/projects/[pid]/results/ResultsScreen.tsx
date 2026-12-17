@@ -13,6 +13,7 @@ import styles from "../assetTabs.module.css";
 
 type FindingRow = components["schemas"]["FindingRow"];
 
+const COUNT_ORDER = ["normal", "caution", "suspected_breach", "undeterminable"] as const;
 const t = (key: string) => labelFor("projects", key);
 
 const COLUMNS: readonly Column<FindingRow>[] = [
@@ -30,18 +31,33 @@ export function ResultsScreen({ pid }: { pid: string }) {
   });
   return (
     <ProjectFrame pid={pid} active="results">
+      {run ? (
+        <div className={styles.resHead}>
+          <p>
+            {run.period_label ?? `${run.period_start} ~ ${run.period_end}`} · <span className={styles.tag}>{labelFor("run_status", run.status)}</span>
+          </p>
+          <Link className={`${styles.btn} ${styles.btnPrimary}`} href={`/runs/${run.id}/findings`}>
+            {t("open_findings")} <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      ) : null}
       <section className={styles.panel} aria-labelledby="res-title">
         <div className={styles.panelHead}>
           <h2 id="res-title">
             {t("results_title")}
             {run ? <small>{fill(t("results_run"), { period: run.period_label ?? `${run.period_start} ~ ${run.period_end}`, run: run.run_no })}</small> : null}
           </h2>
-          {run ? (
-            <Link className={styles.btn} href={`/runs/${run.id}/findings`}>
-              {t("open_findings")} <span aria-hidden="true">→</span>
-            </Link>
-          ) : null}
         </div>
+        {run?.counts ? (
+          <div className={styles.resTiles} data-testid="result-tiles">
+            {COUNT_ORDER.map((v) => (
+              <div key={v} className={styles.resTile}>
+                <b>{run.counts?.[v] ?? 0}</b>
+                <span>{labelFor("verdict", v)}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {project.isPending ? <p role="status">{t("loading")}</p> : null}
         {project.data && run === null ? (
           <div className={styles.empty}>

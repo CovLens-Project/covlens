@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { RuleStatusBadge } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
+import { fill } from "../../../../../lib/format";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../assetTabs.module.css";
 import { formatThreshold } from "./format";
@@ -106,8 +107,17 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
   const done = items.filter((x) => !OPEN.has(x.status));
   return (
     <>
-      <p className={styles.small}>{r("approve_help")}</p>
-      <div className={styles.row} role="group" aria-label={r("status_filter")}>
+      <p className={styles.infoBand}>{r("approve_help")}</p>
+      <div className={styles.remain} data-testid="rules-remaining">
+        <b>{first.length}</b>
+        <span>{r("remaining")}</span>
+        <div className={styles.remainBar} aria-hidden="true">
+          <i style={{ flex: done.length }} />
+          <i className={styles.remainOpen} style={{ flex: first.length }} />
+        </div>
+        <small>{fill(r("confirmed_of"), { done: done.length, total: items.length })}</small>
+      </div>
+      <div className={`${styles.row} ${styles.filterBox}`} role="group" aria-label={r("status_filter")}>
         <span className={styles.rlabel}>{r("status_filter")}</span>
         {chip("", r("status_all"), items.length)}
         {shown.map((s) => chip(s, labelFor("rule_status", s), count(s)))}

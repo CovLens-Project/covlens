@@ -1,6 +1,6 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_USERS } from "../mocks/handlers";
 import { PID_AT, PID_VL } from "../mocks/data";
@@ -48,6 +48,13 @@ describe("asset tabs", () => {
     expect((await screen.findAllByRole("row")).length).toBeGreaterThan(1);
   });
 
+  it("shows the review strip under the tabs with a link to the first review item", async () => {
+    render(wrap(<ResultsScreen pid={PID_VL} />));
+    const band = (await screen.findByText(L.projects.review_band_title)).closest("div") as HTMLElement;
+    const open = within(band).getByRole("link", { name: new RegExp(`^${L.projects.open_first_review}`) });
+    expect(open.getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/review");
+  });
+
   it("shows the empty results text for an asset that was never checked", async () => {
     render(wrap(<ResultsScreen pid={PID_AT} />));
     expect(await screen.findByText(L.projects.no_results)).toBeTruthy();
@@ -55,8 +62,8 @@ describe("asset tabs", () => {
 
   it("lists runs and published reports of the asset", async () => {
     render(wrap(<HistoryScreen pid={PID_VL} />));
-    expect(await screen.findByRole("link", { name: "VL-001-R1" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "VL-001-R2" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "VL-001-R1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "VL-001-R2" })).toBeTruthy();
     expect(await screen.findByText("VL-001-R1 · v1")).toBeTruthy();
     expect(screen.getByText(L.projects.report_published)).toBeTruthy();
   });

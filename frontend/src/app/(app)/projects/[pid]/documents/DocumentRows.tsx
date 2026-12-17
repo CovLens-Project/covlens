@@ -47,26 +47,28 @@ export function FolderHead({ folder, docs }: { folder: string; docs: readonly Do
   );
 }
 
-// One document of a folder as the team screen's card row: type chip, role tag, title, version facts.
+// One document of a folder as the team screen's card row: type chip, public-original chip, title, version facts, pencil.
 export function DocumentRow({ pid, doc }: { pid: string; doc: DocumentOut }) {
   const v = doc.latest_version;
   const readable = READABLE.has(doc.role) && v?.ingest_status === "done";
+  const href = `/projects/${pid}/documents/${doc.id}`;
   return (
-    <div className={`${styles.rcard} ${styles.rcardIcon}`} data-doc={doc.id}>
+    <div className={`${styles.rcard} ${styles.rcardIcon} ${styles.docRow}`} data-doc={doc.id}>
       <span className={styles.fico}>{extOf(doc.title)}</span>
       <div className={styles.rmain}>
         <div className={styles.rtop}>
-          <span className={styles.tag}>{labelFor("document_role", doc.role)}</span>
-          {v ? <span className={styles.tag}>{labelFor("ingest_status", v.ingest_status)}</span> : null}
+          {v?.redistributable ? <span className={styles.tag}>{t("public_original")}</span> : null}
+          {v && v.ingest_status !== "done" ? <span className={styles.tag}>{labelFor("ingest_status", v.ingest_status)}</span> : null}
         </div>
-        <Link className={styles.rtitle} href={`/projects/${pid}/documents/${doc.id}`}>
+        <Link className={styles.rtitle} href={href}>
           {doc.title}
         </Link>
+        <small>{labelFor("document_role", doc.role)}</small>
         <div className={styles.vnums}>
           {v ? (
             <>
               <div>
-                <small>{t("col_version")}</small>
+                <small>{t("version")}</small>
                 <b>{v.version_label}</b>
               </div>
               {v.valid_from ? (
@@ -75,6 +77,10 @@ export function DocumentRow({ pid, doc }: { pid: string; doc: DocumentOut }) {
                   <b>{v.valid_from}</b>
                 </div>
               ) : null}
+              <div>
+                <small>{t("language")}</small>
+                <b>{v.language}</b>
+              </div>
             </>
           ) : (
             <div>
@@ -83,11 +89,18 @@ export function DocumentRow({ pid, doc }: { pid: string; doc: DocumentOut }) {
           )}
         </div>
       </div>
-      {readable ? (
-        <Link className={styles.btn} href={`/projects/${pid}/documents/${doc.id}`}>
-          {t("view")}
+      <div className={styles.docSide}>
+        <Link className={styles.pencil} href={href} aria-label={t("edit_button")}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+          </svg>
         </Link>
-      ) : null}
+        {readable ? (
+          <Link className={styles.btn} href={href}>
+            {t("view")}
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

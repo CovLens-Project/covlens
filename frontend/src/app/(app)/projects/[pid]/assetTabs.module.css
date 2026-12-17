@@ -75,21 +75,21 @@ a.rlabel { margin-top: 4px; }
 .stWarn { --ov-t: var(--caution-fg); --ov-s: var(--caution-bg); --ov-f: var(--caution-fg); }
 .stBad { --ov-t: var(--breach-fg); --ov-s: var(--breach-bg); --ov-f: var(--breach-fg); }
 .stNone { --ov-t: var(--none-fg); --ov-s: var(--none-bg); --ov-f: var(--none-fg); }
-.ovHero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto; gap: 32px; align-items: center; padding: 26px 28px; }
+.ovHero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 32px; align-items: center; padding: 34px 28px; }
 .ovKick { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; letter-spacing: 0.5px; color: var(--muted); }
 .ovKick i, .ovDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ov-t, #d4d4d4); }
-.ovHero h3 { margin: 6px 0 4px; font-size: 21px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.3; }
+.ovHero h3 { margin: 10px 0 6px; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; line-height: 1.3; }
 .ovMeta { margin: 0; font-size: 13px; color: var(--muted); }
 .ovMeta a { color: inherit; }
 .ovNums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.ovNum { padding: 10px 12px 8px; border: var(--hairline) solid var(--line); border-radius: var(--radius-control); }
+.ovNum { padding: 14px 14px 12px; border: var(--hairline) solid var(--line); border-radius: var(--radius-control); background: var(--surface); }
 .ovNum b { display: block; font-size: 26px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--line2); }
 .ovNum span { font-size: 12px; color: var(--muted); }
-.ovNum[class*="st"] { border-color: transparent; background: var(--ov-s); }
-.ovNum[class*="st"] b { color: var(--ov-t); }
-.ovBar { display: flex; gap: 2px; height: 5px; margin-top: 10px; border-radius: 3px; overflow: hidden; }
+.ovNum[data-on="true"] { border-color: transparent; background: var(--ov-s); }
+.ovNum[data-on="true"] b { color: var(--ov-t); }
+.ovBar { display: flex; gap: 2px; height: 5px; margin-top: 12px; border-radius: 3px; overflow: hidden; }
 .ovBar i { background: var(--ov-f); }
-.ovAct { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; white-space: nowrap; }
+.ovAct { display: flex; flex-direction: column; align-items: center; gap: 10px; white-space: nowrap; }
 .ovAct small { font-size: 12px; color: var(--muted); }
 .ovList { padding: 4px 28px 12px; border-top: var(--hairline) solid var(--line); background: var(--bg); }
 .ovList h4 { margin: 12px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.5px; color: var(--muted); }
@@ -98,3 +98,32 @@ a.rlabel { margin-top: 4px; }
 .ovRow:first-child { border-top: 0; }
 .ovPills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .ovSt { font-size: 13px; color: var(--muted); }
+
+/* Grey strip under the asset tabs (team screen): review summary left, black open button right. */
+.reviewBand { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); margin: 0 0 var(--s4); padding: 14px 14px 14px 18px; border-radius: var(--radius-panel); background: var(--sub); }
+.reviewBand p { margin: 0; font-size: var(--fs-body); color: var(--ink); }
+.reviewBand b { font-weight: 800; }
+
+/* Rules tab (team screen): grey info band, remaining-count bar, grey filter box. */
+.infoBand { margin: 0 0 var(--s3); padding: 14px 16px; border-radius: var(--radius-control); background: var(--sub); color: var(--ink); font-size: var(--fs-body); }
+.remain { display: flex; align-items: center; gap: 12px; margin: 0 0 var(--s3); padding: 10px 16px; border: var(--hairline) solid var(--line); border-radius: var(--radius-control); }
+.remain b { font-size: 28px; font-weight: 800; line-height: 1; }
+.remain span, .remain small { color: var(--muted); font-size: var(--fs-body); }
+.remainBar { display: flex; flex: 1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.remainBar i { background: var(--ink); }
+.remainBar i.remainOpen { background: var(--line); }
+.filterBox { padding: 10px 14px; border-radius: var(--radius-control); background: var(--sub); }
+
+/* Results tab (team screen): period line + black open button above the panel, count tiles above the table. */
+.resHead { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); margin: 0 0 var(--s3); }
+.resHead p { margin: 0; color: var(--muted); font-size: var(--fs-body); }
+.resTiles { display: flex; gap: 10px; margin: 0 0 var(--s4); }
+.resTile { min-width: 76px; padding: 8px 14px; border: var(--hairline) solid var(--line); border-radius: var(--radius-control); background: var(--sub); }
+.resTile b { display: block; font-size: 22px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.resTile span { color: var(--muted); font-size: 13px; }
+
+/* Document row (team screen): pencil top right, open button beside the facts. */
+.docRow { align-items: stretch; }
+.docSide { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: var(--s3); }
+.pencil { display: grid; place-items: center; width: 30px; height: 30px; border: var(--hairline) solid var(--line2); border-radius: 8px; color: var(--ink); }
+.pencil:hover { border-color: var(--ink); }

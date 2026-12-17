@@ -91,3 +91,8 @@
 .condRow dd { margin: 0; padding: 8px 12px; border: var(--hairline) solid var(--line); border-radius: var(--radius-control); background: var(--sub); font-weight: 500; overflow-wrap: anywhere; }
 .detailFoot { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-top: var(--s4); }
 .backLink::before { content: "\2039"; margin-right: 2px; }
+
+/* panel heading with the right-aligned badge (team screen "필수") */
+.panelHeadRow { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); margin-bottom: var(--s3); }
+.panelHeadRow h2 { margin: 0; }
+.reqBadge { padding: 3px 12px; border-radius: var(--radius-pill); background: var(--sub); font-size: 13px; font-weight: 700; white-space: nowrap; }

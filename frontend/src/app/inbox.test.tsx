@@ -41,6 +41,15 @@ describe("review queue (follow-ups)", () => {
     expect(within(row).getByText(I.overdue)).toBeTruthy();
   });
 
+  it("lists the open review requests of waiting runs, each opening its decision screen", async () => {
+    render(wrap(<InboxScreen />));
+    const panel = await screen.findByRole("region", { name: new RegExp(`^${I.pre_title}`) });
+    const opens = await within(panel).findAllByRole("link", { name: new RegExp(`^${I.pre_open}`) });
+    expect(opens.length).toBeGreaterThan(0);
+    expect(opens[0]?.getAttribute("href")).toMatch(/^\/runs\/[0-9a-f-]+\/review$/);
+    expect(within(panel).getByText(I.pre_help)).toBeTruthy();
+  });
+
   it("filters by status and asset through the URL", async () => {
     render(wrap(<InboxScreen />));
     await screen.findAllByRole("link", { name: I.open_btn });

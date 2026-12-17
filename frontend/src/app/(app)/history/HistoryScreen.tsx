@@ -29,7 +29,7 @@ const KIND_ICON: Record<HistoryKind, IconName> = { decision: "report", rule: "fi
 const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
 
 // Wireframe v3 RSTEP: where a run stands, by its status.
-function stageOf(s: RunStatus): string {
+export function stageOf(s: RunStatus): string {
   switch (s) {
     case "queued":
       return t("stage_queued");
@@ -58,7 +58,7 @@ function partsOf(iso: string) {
   return { year: p.year ?? "", month, day: Number(p.day), time: `${p.dayPeriod ?? ""} ${p.hour ?? ""}:${p.minute ?? ""}`, quarter: fill(t("quarter"), { year: p.year ?? "", from: q * 3 + 1, to: q * 3 + 3 }) };
 }
 
-function RunDetailPanel({ run, runs, report, assetName, type }: { run: RunSummary; runs: readonly RunSummary[]; report: ReportListItem | undefined; assetName: string; type: AssetType | undefined }) {
+export function RunDetailPanel({ run, runs, report, assetName, type }: { run: RunSummary; runs: readonly RunSummary[]; report: ReportListItem | undefined; assetName: string; type: AssetType | undefined }) {
   const detail = useQuery({ queryKey: ["run", run.id], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid: run.id } }) });
   const c = run.counts;
   const later = runs.filter((r) => r.previous_run_no === run.run_no);
