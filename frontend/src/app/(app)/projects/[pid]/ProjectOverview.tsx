@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
-import { Table, type Column } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { fill } from "../../../../lib/format";
-import { ProjectFrame } from "./ProjectHeader";
+import { ProjectFrame, useProject } from "./ProjectHeader";
 import { useAssetRuns } from "./useAssetRuns";
 import styles from "./assetTabs.module.css";
 
@@ -21,12 +20,16 @@ const INK: Record<Verdict, string> = { normal: "var(--ok-fg)", caution: "var(--c
 
 const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
 
+const STATE: Record<Verdict, string> = { normal: styles.stOk, caution: styles.stWarn, suspected_breach: styles.stBad, undeterminable: styles.stNone };
+// Worst verdict colours the card's dot and bar (same order as the asset list's risk sort).
+const worstOf = (r: RunSummary): Verdict | undefined => (["suspected_breach", "caution", "undeterminable", "normal"] as const).find((v) => r.counts[v] > 0);
+
 function VerdictTags({ run }: { run: RunSummary }) {
   const shown = TAG_ORDER.filter((v) => run.counts[v] > 0);
   return (
-    <span className={styles.tags}>
+    <span className={styles.ovPills}>
       {shown.length === 0 ? (
-        <span className={styles.tag}>{t("no_verdict")}</span>
+        <small>{t("no_verdict")}</small>
       ) : (
         shown.map((v) => (
           <span key={v} className={styles.tag} style={{ background: TONE[v], color: INK[v] }} data-verdict={v}>
@@ -48,57 +51,76 @@ export function ProjectOverview({ pid }: { pid: string }) {
 
 function Overview({ pid }: { pid: string }) {
   const runs = useAssetRuns(pid);
+  const project = useProject(pid);
   if (runs.isPending) return <p role="status">{t("loading")}</p>;
   if (runs.isError) return <p role="alert">{runs.error.message}</p>;
-  const items = runs.data.items;
-  // One row per period: the newest run of that period stands for it.
-  const byPeriod = new Map<string, RunSummary>();
-  for (const r of items) if (!byPeriod.has(periodOf(r))) byPeriod.set(periodOf(r), r);
-  const columns: readonly Column<RunSummary>[] = [
-    { key: "period", header: t("col_period"), render: (r) => <span className={styles.strong}>{periodOf(r)}</span> },
-    ...COUNT_ORDER.map((v) => ({ key: v, header: labelFor("verdict", v), render: (r: RunSummary) => (r.counts[v] > 0 ? r.counts[v] : "-") })),
-    {
-      key: "go",
-      header: "",
-      render: () => (
-        <Link className={`${styles.btn} ${styles.btnSmall}`} href={`/projects/${pid}/history`}>
-          {t("to_history")} <span aria-hidden="true">→</span>
-        </Link>
-      ),
-    },
-  ];
-  return (
-    <>
+  const [latest, ...others] = runs.data.items;
+  if (!latest) {
+    return (
       <section className={styles.panel} aria-labelledby="ov-recent">
-        <h2 id="ov-recent">
-          {t("recent_checks")} <small>{fill(t("recent_checks_count"), { count: items.length })}</small>
-        </h2>
-        {items.length === 0 ? (
-          <div className={styles.empty}>
-            <b>{t("no_checks")}</b>
-            <p>{t("no_checks_hint")}</p>
-          </div>
-        ) : (
-          <div className={styles.rcards}>
-            {items.map((r) => (
-              <div key={r.id} className={styles.rcard} data-run={r.run_no}>
-                <div className={styles.rmain}>
-                  <VerdictTags run={r} />
-                  <span>
-                    {periodOf(r)} · <Link href={`/runs/${r.id}/progress`}>{r.run_no}</Link> · {labelFor("run_status", r.status)}
-                  </span>
-                </div>
+        <h2 id="ov-recent">{t("recent_checks")}</h2>
+        <div className={styles.empty}>
+          <b>{t("no_checks")}</b>
+          <p>{t("no_checks_hint")}</p>
+        </div>
+      </section>
+    );
+  }
+  const worst = worstOf(latest);
+  const state = worst ? STATE[worst] : styles.stNone;
+  const nextTest = project.data?.next_test_date;
+  return (
+    <section className={styles.ov} aria-labelledby="ov-recent">
+      <div className={`${styles.ovHero} ${state}`} data-run={latest.run_no}>
+        <div>
+          <span className={styles.ovKick}>
+            <i />
+            <span id="ov-recent">{t("recent_checks")}</span>
+          </span>
+          <h3>{periodOf(latest)}</h3>
+          <p className={styles.ovMeta}>
+            <Link href={`/runs/${latest.id}/progress`}>{latest.run_no}</Link> · {labelFor("run_status", latest.status)}
+          </p>
+        </div>
+        <div>
+          <div className={styles.ovNums}>
+            {COUNT_ORDER.map((v) => (
+              <div key={v} className={`${styles.ovNum} ${latest.counts[v] > 0 ? STATE[v] : ""}`}>
+                <b>{latest.counts[v]}</b>
+                <span>{labelFor("verdict", v)}</span>
               </div>
             ))}
           </div>
-        )}
-      </section>
-      {items.length > 0 ? (
-        <section className={styles.panel} aria-labelledby="ov-summary">
-          <h2 id="ov-summary">{t("period_summary")}</h2>
-          <Table columns={columns} rows={[...byPeriod.values()]} rowKey={(r) => r.id} emptyText={t("no_checks")} />
-        </section>
+          <div className={styles.ovBar} aria-hidden="true">
+            {COUNT_ORDER.map((v) => (
+              <i key={v} className={STATE[v]} style={{ flex: latest.counts[v] }} />
+            ))}
+          </div>
+        </div>
+        <div className={styles.ovAct}>
+          {nextTest ? <small>{fill(t("next_test_on"), { date: nextTest })}</small> : null}
+          <Link className={`${styles.btn} ${styles.btnSmall}`} href={`/projects/${pid}/history`}>
+            {t("to_history")} <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+      </div>
+      {others.length > 0 ? (
+        <div className={styles.ovList}>
+          <h4>{t("period_summary")}</h4>
+          <ol>
+            {others.map((r) => (
+              <li key={r.id} className={`${styles.ovRow} ${(worstOf(r) ? STATE[worstOf(r) as Verdict] : styles.stNone)}`} data-run={r.run_no}>
+                <i className={styles.ovDot} />
+                <div>
+                  <b>{periodOf(r)}</b> · <Link href={`/runs/${r.id}/progress`}>{r.run_no}</Link>
+                </div>
+                <VerdictTags run={r} />
+                <span className={styles.ovSt}>{labelFor("run_status", r.status)}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
       ) : null}
-    </>
+    </section>
   );
 }

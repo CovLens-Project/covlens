@@ -242,6 +242,7 @@
     "period_summary": "최근 기간별 판정 요약",
     "col_period": "기간",
     "to_history": "이력",
+    "next_test_on": "다음 테스트일 {date}",
     "actuals_title": "실적 스냅샷",
     "add_actual": "실적 등록",
     "col_source": "자료",
