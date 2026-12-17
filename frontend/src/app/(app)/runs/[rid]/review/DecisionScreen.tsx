@@ -158,7 +158,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const submit = useMutation({
     mutationFn: (decisions: components["schemas"]["DecisionIn"][]) => api.post("/v1/runs/{rid}/decisions", { params: { rid }, body: { decisions } }),
     onSuccess: async (out) => {
-      await qc.invalidateQueries({ queryKey: ["run", rid] });
+      await Promise.all([qc.invalidateQueries({ queryKey: ["run", rid] }), qc.invalidateQueries({ queryKey: ["review", rid] })]);
       // 05 §2.5: a general supplement stops at waiting_supplement; stay here so the resume button is in reach.
       if (out.status !== "waiting_supplement") router.push(`/runs/${rid}/progress`);
     },

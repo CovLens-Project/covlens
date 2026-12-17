@@ -150,7 +150,8 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
     onSuccess: async () => {
       setDisagreeing(false);
       setNote("");
-      await qc.invalidateQueries({ queryKey: ["checklist", rid] });
+      // The "what is left" line above the steps reads the run too, so it is refreshed with the list.
+      await Promise.all([qc.invalidateQueries({ queryKey: ["checklist", rid] }), qc.invalidateQueries({ queryKey: ["run", rid] })]);
       onNext();
     },
   });

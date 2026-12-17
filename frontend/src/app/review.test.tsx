@@ -83,9 +83,20 @@ describe("checklist", () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const strip = (await screen.findByText(L.run_progress.hold_title)).closest("div") as HTMLElement;
     await waitFor(() => expect(strip.textContent).toContain("5건"));
-    expect(strip.textContent).toContain("확인할 항목이 0건");
-    // Nothing left to check, so the button goes straight to the decisions.
-    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
+    // Nothing left to check, so the line speaks of the decisions only and the button goes to them.
+    expect(strip.textContent).toContain(L.run_progress.hold_decide_note.replace("{decide}", "5"));
+    expect(strip.textContent).not.toContain("확인할 항목이 0건");
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_decide_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
+  });
+
+  it("says the review is over when nothing is left to check or decide", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/runs/${RID_R2}`, { headers: { authorization: "Bearer t" } })).json();
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json({ ...base, review_tally: { decisions: 0, checklist: 9, checklist_unchecked: 0 } })));
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const strip = (await screen.findByText(L.run_progress.review_done_title)).closest("div") as HTMLElement;
+    expect(strip.textContent).toContain(L.run_progress.review_done_note);
+    expect(strip.textContent).not.toContain("끝나야 발행할 수 있습니다");
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.review_done_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
   });
 
   it("shows dates and the delay in days on a COD card, with no zero base and no English unit", async () => {
@@ -110,6 +121,22 @@ describe("checklist", () => {
     await screen.findByRole("article", { name: "가용률" });
     const link = await screen.findByRole("link", { name: /판정표 전체 보기/ });
     expect(link.getAttribute("href")).toBe(`/runs/${RID_R2}/findings`);
+  });
+
+  it("reads the run again after a check, so the hold line above the steps follows", async () => {
+    let runReads = 0;
+    server.events.on("request:start", ({ request }) => {
+      if (request.method === "GET" && new URL(request.url).pathname.endsWith(`/v1/runs/${RID_R2}`)) runReads += 1;
+    });
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const card = await screen.findByRole("article", { name: "가용률" });
+    await waitFor(() => expect(runReads).toBeGreaterThan(0));
+    const before = runReads;
+    await waitFor(() => expect((within(card).getByRole("button", { name: L.review.agree_next }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(card).getByRole("button", { name: L.review.agree_next }));
+    await screen.findByText("확인 1/4");
+    await waitFor(() => expect(runReads).toBeGreaterThan(before));
+    server.events.removeAllListeners();
   });
 
   it("blocks a disagreement with an empty memo and sends it once filled", async () => {
