@@ -194,7 +194,11 @@ describe("decisions", () => {
     expect(screen.getByText(/가용률 규칙/, { selector: "strong" })).toBeTruthy();
     for (const a of ["approve", "revise", "reject", "supplement", "reject_run"] as const) {
       pickAction(a);
-      if (a === "approve" || a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "reject" ? "checkbox" : "radio", { name: /가용률 규칙/ })[0]!);
+      if (a === "approve") {
+        fireEvent.click(screen.getByRole("radio", { name: /해석 B/ }));
+        fireEvent.click(screen.getByRole("radio", { name: "v1" }));
+      }
+      if (a === "revise" || a === "reject") fireEvent.click(screen.getAllByRole(a === "reject" ? "checkbox" : "radio", { name: /가용률 규칙/ })[0]!);
       if (a === "revise") fireEvent.change(screen.getByLabelText(L.review.f_metric), { target: { value: "availability" } });
       if (a === "supplement") fireEvent.click(screen.getByRole("checkbox", { name: L.document_role.actuals }));
       expect(submitBtn().disabled).toBe(true);
@@ -225,20 +229,44 @@ describe("decisions", () => {
     expect(screen.queryByText(/value_not_in_clause/)).toBeNull();
   });
 
-  it("sends approve with the chosen interpretation and moves to progress after the confirm dialog", async () => {
+  it("selects every waiting request for approve and sends them in one POST with each chosen option", async () => {
     await openDecisions();
     const sent = captureDecisions();
     pickAction("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /상업운전개시일 해석/ }));
+    for (const name of [/가용률 규칙/, /모델 매핑/, /상업운전개시일 해석/, /VL_조건서/, /원상복구 규칙/, /불가항력 조항/]) expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByText(/승인되지 않은 채 발행 단계로/)).toBeNull();
     expect(screen.getByText(L.review.option_required)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: /해석 B/ }));
+    expect(screen.getByText(L.review.option_required)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "v1" }));
     fireEvent.change(reasonBox(), { target: { value: "모의 사유" } });
     fireEvent.click(submitBtn());
     const dialog = await screen.findByRole("dialog");
     expect(sent.body).toBeUndefined();
+    expect(within(dialog).queryByText(/승인되지 않은 채/)).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
     await waitFor(() => expect(currentPath()).toBe(`/runs/${RID_R2}/progress`));
-    expect(sent.body).toMatchObject({ decisions: [{ action: "approve", reason: "모의 사유", payload: { interpretation: "B" }, request_id: expect.any(String) }] });
+    const decisions = (sent.body as { decisions: { request_id: string; action: string; payload: unknown }[] }).decisions;
+    expect(decisions).toHaveLength(6);
+    expect(new Set(decisions.map((d) => d.request_id)).size).toBe(6);
+    expect(decisions.every((d) => d.action === "approve")).toBe(true);
+    expect(decisions.map((d) => d.payload)).toContainEqual({ interpretation: "B" });
+  });
+
+  it("warns before approving when some waiting requests stay unselected, naming how many", async () => {
+    await openDecisions();
+    const sent = captureDecisions();
+    pickAction("approve");
+    for (const name of [/모델 매핑/, /상업운전개시일 해석/, /VL_조건서/, /원상복구 규칙/]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(screen.getByText("남은 4건은 승인되지 않은 채 발행 단계로 넘어갑니다.")).toBeTruthy();
+    fireEvent.change(reasonBox(), { target: { value: "일부만" } });
+    fireEvent.click(submitBtn());
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("남은 4건은 승인되지 않은 채 발행 단계로 넘어갑니다.")).toBeTruthy();
+    expect(sent.body).toBeUndefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: L.review.confirm_submit }));
+    await waitFor(() => expect(sent.body).toBeDefined());
+    expect((sent.body as { decisions: unknown[] }).decisions).toHaveLength(2);
   });
 
   it("confirms the run with one request-less approve when no request is waiting (F-04)", async () => {

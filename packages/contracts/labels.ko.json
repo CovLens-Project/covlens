@@ -928,6 +928,7 @@
     "target_approve": "승인할 요청",
     "target_revise": "수정할 규칙·매핑",
     "target_reject": "반려할 규칙·매핑",
+    "left_out_warning": "남은 {n}건은 승인되지 않은 채 발행 단계로 넘어갑니다.",
     "target_none": "이 결정에 쓸 수 있는 요청이 없습니다.",
     "target_required": "대상 요청을 골라 주세요.",
     "option_title": "선택",

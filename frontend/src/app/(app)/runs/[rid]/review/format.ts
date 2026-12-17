@@ -59,7 +59,8 @@ export type DecisionForm = {
   action: DecisionAction;
   reason: string;
   targets: readonly string[];
-  option: string;
+  // Chosen option per request id (approve may carry several requests in one POST).
+  options: Readonly<Record<string, string>>;
   supplements: readonly string[];
   revision?: Revision;
 };
@@ -85,11 +86,16 @@ export function buildDecisions(form: DecisionForm, requests: readonly ReviewRequ
     if (reason === "") return { error: "reason_required" };
     return { decisions: [{ request_id: req.id, action, reason, payload: rev.payload }] };
   }
-  if (action === "approve" && req.options.length > 0 && !req.options.some((o) => o.value === form.option)) return { error: "option_required" };
+  const optionOf = (r: ReviewRequestOut) => form.options[r.id] ?? "";
+  if (action === "approve" && chosen.some((r) => r.options.length > 0 && !r.options.some((o) => o.value === optionOf(r)))) return { error: "option_required" };
   if (reason === "") return { error: "reason_required" };
-  if (action === "approve") return { decisions: [{ request_id: req.id, action, reason, payload: approvePayload(req, form.option) }] };
+  if (action === "approve") return { decisions: chosen.map((r) => ({ request_id: r.id, action, reason, payload: approvePayload(r, optionOf(r)) })) };
   return { decisions: chosen.map((r) => ({ request_id: r.id, action, reason, payload: {} })) };
 }
+
+// Pending requests an approve leaves out: the backend routes an approve straight to publishing (review_core.route_for).
+export const leftOutCount = (action: DecisionAction, requests: readonly ReviewRequestOut[], chosenIds: readonly string[]): number =>
+  action === "approve" ? requests.filter((r) => r.status === "pending" && !chosenIds.includes(r.id)).length : 0;
 
 export type CrossReference = { clause_no: string; written: string; suggested: string; expected: string };
 
