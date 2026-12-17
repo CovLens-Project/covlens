@@ -66,6 +66,19 @@ def margin_to_min(inp: MarginInput) -> tuple[Values, Values]:
     return intermediates, result
 
 
+class MinimumFromEnergyInput(BaseModel):
+    minimum_mwh: Decimal
+    max_possible_availability_mwh: Decimal
+
+
+@register("vl.minimum_ratio_from_mwh", 1, MinimumFromEnergyInput)
+def minimum_ratio_from_mwh(inp: MinimumFromEnergyInput) -> tuple[Values, Values]:
+    # A minimum written as energy (e.g. 9,817,920 MWh) becomes the ratio margin_to_min takes.
+    # No rounding: margin_to_min multiplies it back, so the MWh figure is reproduced exactly.
+    ratio = inp.minimum_mwh / inp.max_possible_availability_mwh
+    return {"minimum_mwh": inp.minimum_mwh}, {"minimum_ratio": ratio}
+
+
 class TargetGapInput(BaseModel):
     actual_availability_mwh: Decimal
     max_possible_availability_mwh: Decimal
