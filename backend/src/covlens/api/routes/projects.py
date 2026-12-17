@@ -15,6 +15,7 @@ from covlens.api.project_view import detail_of, figures_for, latest_runs, summar
 from covlens.api.routes.system import ERR, protected_router
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.projects import (
+    ActualBucket,
     ActualPoint,
     ActualSnapshot,
     ActualsResponse,
@@ -120,8 +121,11 @@ async def list_actuals(
     metric: str | None = None,
     start: Annotated[dt.datetime | None, Query(alias="from")] = None,
     end: Annotated[dt.datetime | None, Query(alias="to")] = None,
+    bucket: str | None = None,
 ) -> ActualsResponse:
     await _load(db, pid)
+    if bucket is not None and bucket != "month":
+        raise ApiError(422, "INVALID_BUCKET", "bucket must be 'month'")
     start, end = _utc(start), _utc(end)
     if start is not None and end is not None and start > end:
         raise ApiError(422, "INVALID_PERIOD", "from must not be after to")
@@ -168,15 +172,50 @@ async def list_actuals(
         series_where.append(ActualSeries.ts >= start)
     if end is not None:
         series_where.append(ActualSeries.ts <= end)
-    points = (
-        await db.scalars(
-            select(ActualSeries)
-            .join(DocumentVersion, DocumentVersion.id == ActualSeries.document_version_id)
-            .join(Document, Document.id == DocumentVersion.document_id)
-            .where(*series_where)
-            .order_by(ActualSeries.ts, ActualSeries.metric, ActualSeries.id)
+    points: list[ActualSeries] = []
+    buckets: list[ActualBucket] = []
+    if bucket == "month":
+        # D-58: the database aggregates (Decimal) by UTC calendar month; null values are
+        # left out of every figure, so a month of nulls has count 0 and null sums.
+        month = func.date_trunc("month", func.timezone("UTC", ActualSeries.ts))
+        bucket_rows = (
+            await db.execute(
+                select(
+                    ActualSeries.metric,
+                    ActualSeries.unit,
+                    month,
+                    func.count(ActualSeries.value),
+                    func.sum(ActualSeries.value),
+                    func.avg(ActualSeries.value),
+                    func.min(ActualSeries.value),
+                    func.max(ActualSeries.value),
+                )
+                .join(DocumentVersion, DocumentVersion.id == ActualSeries.document_version_id)
+                .join(Document, Document.id == DocumentVersion.document_id)
+                .where(*series_where)
+                .group_by(ActualSeries.metric, ActualSeries.unit, month)
+                .order_by(ActualSeries.metric, ActualSeries.unit, month)
+            )
+        ).all()
+        buckets = [
+            ActualBucket(
+                metric=m, unit=u, month=mo.strftime("%Y-%m"),
+                count=n, sum=total, mean=mean, min=lo, max=hi,
+            )
+            for m, u, mo, n, total, mean, lo, hi in bucket_rows
+        ]  # fmt: skip
+    else:
+        points = list(
+            (
+                await db.scalars(
+                    select(ActualSeries)
+                    .join(DocumentVersion, DocumentVersion.id == ActualSeries.document_version_id)
+                    .join(Document, Document.id == DocumentVersion.document_id)
+                    .where(*series_where)
+                    .order_by(ActualSeries.ts, ActualSeries.metric, ActualSeries.id)
+                )
+            ).all()
         )
-    ).all()
     # An outage belongs to the window when it overlaps it.
     outage_where = [Document.project_id == pid]
     if start is not None:
@@ -206,6 +245,7 @@ async def list_actuals(
             )
             for p in points
         ],
+        buckets=buckets,
         outages=[
             OutageOut(
                 id=o.id,

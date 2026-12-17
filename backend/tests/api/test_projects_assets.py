@@ -375,7 +375,7 @@ def test_actuals_figures_and_snapshots(
     url = f"/v1/projects/{asset.id}"
     assert client.get(url, headers=auth).json()["actuals_count"] == 0
     assert client.get(f"{url}/actuals", headers=auth).json() == {
-        "items": [], "total": 0, "series": [], "outages": [],
+        "items": [], "total": 0, "series": [], "outages": [], "buckets": [],
     }  # fmt: skip
 
     version = _version(db, asset, "MOCK actuals Q1", label="2025-Q1")
@@ -490,3 +490,81 @@ def test_list_runs_a_fixed_number_of_queries(
     few = count_statements(1)
     many = count_statements(5)
     assert many == few
+
+
+def _bucket_fixture(db: Session) -> Project:
+    asset = _asset(db, code="BK")
+    version = _version(db, asset, "MOCK actuals buckets")
+    rows = [
+        ("gen", "MWh", dt.datetime(2025, 4, 30, 23, 30, tzinfo=dt.UTC), "10.5"),
+        ("gen", "MWh", dt.datetime(2025, 4, 1, 0, 0, tzinfo=dt.UTC), "20"),
+        ("gen", "MWh", dt.datetime(2025, 4, 2, 0, 0, tzinfo=dt.UTC), None),
+        ("gen", "MWh", dt.datetime(2025, 5, 1, 0, 0, tzinfo=dt.UTC), "7"),
+        ("gen", "MWh", dt.datetime(2025, 5, 2, 0, 0, tzinfo=dt.UTC), "3"),
+        ("avail", "%", dt.datetime(2025, 4, 10, 0, 0, tzinfo=dt.UTC), "99"),
+    ]
+    for metric, unit, ts, value in rows:
+        db.add(
+            ActualSeries(
+                document_version_id=version.id, metric=metric, unit=unit, ts=ts,
+                value=None if value is None else Decimal(value),
+            )
+        )  # fmt: skip
+    db.commit()
+    return asset
+
+
+def test_actuals_monthly_buckets(client: TestClient, auth: dict[str, str], db: Session) -> None:
+    asset = _bucket_fixture(db)
+    body = client.get(f"/v1/projects/{asset.id}/actuals?bucket=month", headers=auth).json()
+    assert body["series"] == []
+    assert body["total"] == 1 and len(body["items"]) == 1  # snapshots still listed
+    got = [
+        (b["metric"], b["unit"], b["month"], b["count"], Decimal(b["sum"]), Decimal(b["mean"]),
+         Decimal(b["min"]), Decimal(b["max"]))
+        for b in body["buckets"]
+    ]  # fmt: skip
+    # Ordered by metric, unit, month. 2025-04-30T23:30Z is April (UTC); the null point is
+    # left out: April gen has count 2, sum 30.5, mean 15.25.
+    assert got == [
+        ("avail", "%", "2025-04", 1, Decimal(99), Decimal(99), Decimal(99), Decimal(99)),
+        ("gen", "MWh", "2025-04", 2, Decimal("30.5"), Decimal("15.25"), Decimal("10.5"),
+         Decimal(20)),
+        ("gen", "MWh", "2025-05", 2, Decimal(10), Decimal(5), Decimal(3), Decimal(7)),
+    ]  # fmt: skip
+
+
+def test_actuals_buckets_respect_filters(
+    client: TestClient, auth: dict[str, str], db: Session
+) -> None:
+    asset = _bucket_fixture(db)
+    url = f"/v1/projects/{asset.id}/actuals"
+    only = client.get(f"{url}?bucket=month&metric=gen", headers=auth).json()["buckets"]
+    assert {b["metric"] for b in only} == {"gen"}
+    # `to` is inclusive; `from` drops the April points before it.
+    window = client.get(
+        f"{url}?bucket=month&metric=gen&from=2025-04-30T00:00:00Z&to=2025-05-01T00:00:00Z",
+        headers=auth,
+    ).json()["buckets"]
+    assert [(b["month"], b["count"], Decimal(b["sum"])) for b in window] == [
+        ("2025-04", 1, Decimal("10.5")),
+        ("2025-05", 1, Decimal(7)),
+    ]
+
+
+def test_actuals_bucket_week_is_rejected(
+    client: TestClient, auth: dict[str, str], db: Session
+) -> None:
+    asset = _bucket_fixture(db)
+    res = client.get(f"/v1/projects/{asset.id}/actuals?bucket=week", headers=auth)
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "INVALID_BUCKET"
+
+
+def test_actuals_without_bucket_keeps_points(
+    client: TestClient, auth: dict[str, str], db: Session
+) -> None:
+    asset = _bucket_fixture(db)
+    body = client.get(f"/v1/projects/{asset.id}/actuals", headers=auth).json()
+    assert len(body["series"]) == 6
+    assert body["buckets"] == []

@@ -765,6 +765,28 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * ActualBucket
+         * @description Monthly aggregate of one metric and unit; the month is a UTC `YYYY-MM` string (D-58).
+         */
+        ActualBucket: {
+            /** Count */
+            count: number;
+            /** Max */
+            max?: string | null;
+            /** Mean */
+            mean?: string | null;
+            /** Metric */
+            metric: string;
+            /** Min */
+            min?: string | null;
+            /** Month */
+            month: string;
+            /** Sum */
+            sum?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /**
          * ActualNature
          * @description Where an actuals snapshot comes from: the operator's reports or public data.
          * @enum {string}
@@ -838,6 +860,8 @@ export interface components {
          * @description Snapshots plus the time series and outage events inside the asked window.
          */
         ActualsResponse: {
+            /** Buckets */
+            buckets?: components["schemas"]["ActualBucket"][];
             /** Items */
             items: components["schemas"]["ActualSnapshot"][];
             /** Outages */
@@ -4545,6 +4569,7 @@ export interface operations {
                 metric?: string | null;
                 from?: string | null;
                 to?: string | null;
+                bucket?: string | null;
             };
             header?: never;
             path: {
