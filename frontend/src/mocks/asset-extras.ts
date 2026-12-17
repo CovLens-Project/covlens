@@ -53,6 +53,27 @@ export function actualsSeriesFor(pid: string, q: { metric: string | null; from: 
   return { series, outages };
 }
 
+// What the server returns for bucket=month (D-58): per metric and UTC month, decimal strings. The mock series are whole numbers, so sum is exact.
+export function actualsBucketsFor(pid: string, q: { metric: string | null; from: string | null; to: string | null }): NonNullable<ActualsResponse["buckets"]> {
+  const series = actualsSeriesFor(pid, q).series ?? [];
+  const groups = new Map<string, ActualPoint[]>();
+  for (const p of series) groups.set(`${p.metric}|${p.ts.slice(0, 7)}`, [...(groups.get(`${p.metric}|${p.ts.slice(0, 7)}`) ?? []), p]);
+  return [...groups].map(([key, pts]) => {
+    const values = pts.map((p) => Number(p.value));
+    const sum = values.reduce((a, b) => a + b, 0);
+    return {
+      metric: pts[0]!.metric,
+      month: key.split("|")[1]!,
+      unit: pts[0]!.unit ?? null,
+      count: pts.length,
+      sum: String(sum),
+      mean: (sum / pts.length).toFixed(4),
+      min: String(Math.min(...values)),
+      max: String(Math.max(...values)),
+    };
+  });
+}
+
 export function coverageFor(rid: string): CoverageResponse | undefined {
   if (rid !== RID_R2 && rid !== RID_R1) return undefined;
   return {
