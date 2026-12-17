@@ -68,6 +68,40 @@ describe("mapping detail", () => {
     expect(screen.getByText(L.mappings.no_formula)).toBeTruthy();
   });
 
+  it("lists the newest rule that judges the mapping's metric, linking to the rule", async () => {
+    render(wrap(<MappingDetailScreen pid={PID_VL} mid="b0000000-0000-4000-8000-000000000001" />));
+    const used = await screen.findByRole("region", { name: L.mappings.used_by_title });
+    const rows = within(used).getAllByRole("row").slice(1);
+    // AV-01 has two versions in the mock; only the newest (reused, 87 %) shows, not the older reviewer revision (85 %).
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]!).getByText(L.mappings.link_metric)).toBeTruthy();
+    expect(within(rows[0]!).getByText(L.rule_status.reused)).toBeTruthy();
+    expect(rows[0]!.textContent).toContain("87 %");
+    expect(rows[0]!.textContent).not.toContain("85 %");
+    expect(within(rows[0]!).getByRole("link").getAttribute("href")).toMatch(new RegExp(`^/projects/${PID_VL}/rules/[0-9a-f-]+$`));
+  });
+
+  it("marks a rule that reads the mapping only as an input, with its basis clause", async () => {
+    render(wrap(<MappingDetailScreen pid={PID_VL} mid="b0000000-0000-4000-8000-000000000003" />));
+    const used = await screen.findByRole("region", { name: L.mappings.used_by_title });
+    const rows = within(used).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]!).getByText(L.mappings.link_input)).toBeTruthy();
+    expect(rows[0]!.textContent).toContain("제외 정전 적용 요건");
+    expect(rows[0]!.textContent).toContain("VL_누락증빙.pdf B");
+  });
+
+  it("says so when no rule uses the mapping", async () => {
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/mappings/:mid`, () =>
+        HttpResponse.json({ id: MID_FORMULA, project_id: PID_VL, metric: "보고 기한", sheet: "S", cell: "A1", status: "approved", definition_note: null, is_mock: false, used_by: [] }),
+      ),
+    );
+    render(wrap(<MappingDetailScreen pid={PID_VL} mid={MID_FORMULA} />));
+    const used = await screen.findByRole("region", { name: L.mappings.used_by_title });
+    expect(within(used).getByText(L.mappings.used_by_empty)).toBeTruthy();
+  });
+
   it("maps MAPPING_NOT_FOUND to its label", async () => {
     render(wrap(<MappingDetailScreen pid={PID_VL} mid="b0000000-0000-4000-8000-0000000000ff" />));
     expect((await screen.findByRole("alert")).textContent).toBe(L.api_error.MAPPING_NOT_FOUND);
