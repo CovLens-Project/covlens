@@ -1,7 +1,8 @@
 """Per-version handling of actuals and signed terms for `prep_actuals` (03 §4.4).
 
-The actual COD has no automatic source here: B-07 takes it as structured input or a value a
-person transcribed, so nothing in this module writes it.
+The actual COD comes from the commercial-operation row of a milestone table (`milestone`
+column). A commissioning certificate (PDF) is evidence only and is not read; without a milestone
+table the value is structured input or a value a person transcribed (B-07).
 """
 
 import logging
@@ -18,9 +19,11 @@ from covlens.ingest.actuals import (
     ActualsError,
     SourceMeta,
     match_outage_documents,
+    read_milestones_cod,
     read_outage_csv,
     read_series_csv,
     read_signed_terms,
+    save_actual_cod,
     save_contract_cod,
     save_outages,
     save_series,
@@ -45,6 +48,11 @@ async def _count(session: AsyncSession, query: Select[Any]) -> int:
 def _is_outage_log(data: bytes) -> bool:
     header = data.split(b"\n", 1)[0].decode("utf-8", errors="replace").lower()
     return "outage_id" in [c.strip() for c in header.split(",")]
+
+
+def _is_milestone_table(data: bytes) -> bool:
+    header = data.split(b"\n", 1)[0].decode("utf-8", errors="replace").lower()
+    return "milestone" in [c.strip() for c in header.split(",")]
 
 
 async def prep_actuals_version(
@@ -93,7 +101,15 @@ async def prep_actuals_version(
         # Naive timestamps are read in the project's zone when it has one; without it they
         # are an error rather than a guess (03 §4.4).
         meta = SourceMeta(source_tz=project.timezone)
-        if _is_outage_log(data):
+        if _is_milestone_table(data):
+            milestone = read_milestones_cod(data)
+            if milestone.actual_date is None:
+                # Nothing stored, so a re-run reads the file again and warns again.
+                return ActualsVersionResult(outcome="work", warnings=["actual_cod_missing"])
+            evidence = f"doc:{version_id}:row{milestone.source_row}"
+            cod = milestone.actual_date
+            await session.run_sync(lambda s: save_actual_cod(s, version_id, cod, evidence))
+        elif _is_outage_log(data):
             outages = read_outage_csv(data, meta)
             await session.run_sync(lambda s: save_outages(s, version_id, outages))
         else:

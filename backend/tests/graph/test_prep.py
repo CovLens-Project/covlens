@@ -746,3 +746,59 @@ async def test_a_failing_branch_leaves_the_other_two_ok(
     assert steps["index_clauses"][0] == "done"
     assert steps["index_clauses"][1]["prep"]["clauses"]["clauses"] >= 2
     assert steps["map_model"][0] == "failed"
+
+
+async def test_demo_formats_give_contract_and_actual_cod_rows(
+    migrated_engine: Engine, storage: S3Storage, sessions: Sessions, deps: NodeDeps
+) -> None:
+    at = World(migrated_engine, storage, config_key="at")
+    terms = at.add(
+        "signed_terms",
+        "MOCK_at_signed_ppa_terms.json",
+        json.dumps(
+            {"mock": True, "fecha_operacion_comercial": {"value": "2019-06-30", "mock": True}}
+        ).encode(),
+        JSON,
+        language="es",
+    )
+    milestones = at.add(
+        "actuals",
+        "MOCK_at_milestones.csv",
+        b"milestone,planned_date,actual_date,note,mock\n"
+        b"Construction start,2018-01-01,2018-01-05,,True\n"
+        b"Commercial operation (dictamen tecnico),2019-06-30,2019-11-29,,True\n",
+        CSV,
+        language="es",
+    )
+    run_id, input_set = at.run()
+    state = at.state(run_id, input_set)
+    result = await call_node(prep_actuals, state, sessions, deps)
+    assert result["prep"]["actuals"]["work"] == 2
+    q = "SELECT flags FROM actual_series WHERE document_version_id = :v AND metric = :m"
+    assert at.scalar(q, v=terms, m="contract_cod")["date"] == "2019-06-30"
+    actual = at.scalar(q, v=milestones, m="actual_cod")
+    assert actual["date"] == "2019-11-29"
+    assert actual["evidence_id"] == f"doc:{milestones}:row2"
+    again = await call_node(prep_actuals, state, sessions, deps)
+    assert (again["prep"]["actuals"]["work"], again["prep"]["actuals"]["reuse"]) == (0, 2)
+
+
+async def test_operator_report_is_stored_apart_from_the_outage_basis(
+    world: World, sessions: Sessions, deps: NodeDeps
+) -> None:
+    version = world.add(
+        "actuals",
+        "MOCK_vl_operator_report.csv",
+        b"relevant_year,period_start,as_of,total_outage_mwh,status,mock\n"
+        b"2025-26,2025-04-01,2025-12-15,2337600,MOCK provisional,true\n",
+        CSV,
+    )
+    run_id, input_set = world.run()
+    await call_node(prep_actuals, world.state(run_id, input_set), sessions, deps)
+    metrics = {
+        r[0]
+        for r in world.engine.connect().execute(
+            text("SELECT metric FROM actual_series WHERE document_version_id = :v"), {"v": version}
+        )
+    }
+    assert metrics == {"total_outage"}  # not `total_outage_mwh`, which only the outage log feeds
