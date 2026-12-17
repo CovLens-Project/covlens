@@ -206,7 +206,12 @@ async def _stored_consistency(
         )
     ).all()
     # Ascending order: a later row overwrites an earlier one, so the newest run is kept.
-    return {(pid, metric): (Consistency.model_validate(c), rid) for pid, metric, c, rid in rows}
+    # A JSON null passes `is_not(None)` (only SQL NULL is filtered), so skip it here.
+    return {
+        (pid, metric): (Consistency.model_validate(c), rid)
+        for pid, metric, c, rid in rows
+        if c is not None
+    }
 
 
 async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[MappingOut]:
