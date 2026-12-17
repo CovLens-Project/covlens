@@ -336,7 +336,7 @@ describe("document detail", () => {
     expect(screen.getAllByTestId("bbox").length).toBe(1);
   });
 
-  it("shows the notice instead of a page image when the API answers 403", async () => {
+  it("shows only the source link instead of a page image when the API answers 403", async () => {
     server.use(
       http.get(`${MOCK_API_BASE}/v1/document-versions/${VID_CONTRACT}/pages/:n`, () =>
         HttpResponse.json(errorBody("FORBIDDEN", "no images"), { status: 403 }),
@@ -346,9 +346,9 @@ describe("document detail", () => {
     await screen.findByText(/Clause 4.2/);
     fireEvent.click(screen.getAllByRole("button", { name: /1쪽 그림/ })[0]!);
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText(new RegExp(L.clause_view.not_redistributable))).toBeTruthy();
+    expect(await within(dialog).findByRole("link", { name: L.documents.source_link })).toBeTruthy();
+    expect(within(dialog).queryByText(new RegExp(L.clause_view.not_redistributable))).toBeNull();
     expect(within(dialog).queryByRole("img")).toBeNull();
-    expect(within(dialog).getByRole("link", { name: L.documents.source_link })).toBeTruthy();
   });
 
   it("offers no page button for a non-redistributable version and shows the failure", async () => {

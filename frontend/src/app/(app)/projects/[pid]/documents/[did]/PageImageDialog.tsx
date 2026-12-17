@@ -18,12 +18,14 @@ export function SourceLink({ url }: { url: string | null | undefined }) {
   );
 }
 
+// No page image for a non-redistributable document: only its source link, and nothing when it has none
+// (project lead, 2026-12-17: the explanatory notice is noise).
 export function NotRedistributable({ sourceUrl }: { sourceUrl: string | null | undefined }) {
-  return (
+  return sourceUrl ? (
     <p role="note">
-      {t("not_redistributable")} <SourceLink url={sourceUrl} />
+      <SourceLink url={sourceUrl} />
     </p>
-  );
+  ) : null;
 }
 
 // bbox is [x0, y0, x1, y1] as fractions of the page (05 §1 gives no unit; see the task report).
