@@ -7,14 +7,14 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatNumber, nameOr } from "../../../../../../lib/format";
+import { fill, formatNumber, nameOr, unitName } from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
 import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
 import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
-import { consistencyLabel, describeEvidence, flagsOf, codFacts, marginHours, otherCalcs, show, showQuantity, t, type CodFacts } from "../format";
+import { consistencyLabel, describeEvidence, flagsOf, codFacts, marginHours, delayText, otherCalcs, show, showQuantity, t, type CodFacts } from "../format";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
@@ -50,7 +50,7 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
               <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
-              <td>{show(i.unit)}</td>
+              <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td>
               <td>{source(i.evidence_id)}</td>
             </tr>
           ))}
@@ -120,7 +120,7 @@ function CodPanel({ cod }: { cod: CodFacts }) {
     <dl className={styles.codDates} aria-label={t("cod_title")}>
       {row("contract_cod", t("cod_contract"), cod.contractCod)}
       {row("actual_cod", t("cod_actual"), cod.actualCod)}
-      {row("delay_days", t("cod_delay"), cod.delayDays === undefined ? undefined : fill(t("cod_delay_days"), { days: formatNumber(cod.delayDays) }))}
+      {row("delay_days", t("cod_delay"), delayText(cod.delayDays))}
       {row("termination_from", t("cod_termination"), cod.terminationFrom === undefined ? undefined : `${cod.terminationFrom} (${yesNo(cod.terminationReached, t("cod_reached"), t("cod_not_reached")) ?? t("no_value")})`)}
       {row("change_limit", t("cod_change_limit"), cod.changeLimit === undefined ? undefined : `${cod.changeLimit} (${yesNo(cod.withinLimit, t("cod_within"), t("cod_beyond")) ?? t("no_value")})`)}
     </dl>
@@ -132,6 +132,8 @@ function Directions({ f }: { f: FindingDetail }) {
   const p = f.compliance;
   const d = f.deviation;
   const hours = marginHours(f);
+  // A date item (COD): the dates and the delay come from the calc record; the generic value/threshold are not dates.
+  const cod = codFacts(f);
   return (
     <div className={styles.cards}>
       <section className={styles.card} aria-label={t("consistency_title")}>
@@ -142,10 +144,10 @@ function Directions({ f }: { f: FindingDetail }) {
       </section>
       <section className={styles.card} aria-label={t("compliance_title")}>
         <h3>{t("compliance_title")}</h3>
-        <p className={styles.big}>{show(p?.value)}</p>
-        <p>{t("threshold")}: {show(p?.threshold)}</p>
+        <p className={styles.big}>{cod ? show(cod.actualCod) : show(p?.value)}</p>
+        <p>{t("threshold")}: {cod ? show(cod.contractCod) : show(p?.threshold)}</p>
         <p>
-          {t("margin")}: {showQuantity(p?.margin)} {hours}
+          {t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
         </p>
       </section>
       <section className={styles.card} aria-label={t("deviation_title")}>

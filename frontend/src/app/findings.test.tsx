@@ -239,6 +239,16 @@ describe("finding detail", () => {
     expect(calc.textContent).not.toMatch(/at\.cod_|termination_request_from|delay_days|latest_changed_cod/);
   });
 
+  it("summarises a COD item with dates and delay days, not 0 and -152 days", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
+    const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
+    const card = within(head).getByRole("region", { name: L.findings.compliance_title });
+    expect(card.textContent).toContain(`${L.findings.threshold}: 2019-06-30`);
+    expect(card.textContent).toContain("2019-11-29");
+    expect(card.textContent).toContain(`${L.findings.margin}: 152일`);
+    expect(head.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b|-152/);
+  });
+
   it("does not show the item key under the title and names the calc inputs and outputs", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "availability")} />));
     const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });

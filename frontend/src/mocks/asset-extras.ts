@@ -61,10 +61,10 @@ export function coverageFor(rid: string): CoverageResponse | undefined {
     slot_template_version: "v1",
     created_at: "2030-07-01T09:00:00Z",
     types: [
-      { clause_type: "interconnector_availability", always_extract: true, labelled_clauses: 4, has_rule: true, missing: false, confirmed_absent: false, slots: [{ slot_key: "AV-01", status: "needs_human", reason: null, rule_version_id: "a0000000-0000-4000-8000-000000000001" }] },
+      { clause_type: "interconnector_availability", always_extract: true, labelled_clauses: 4, has_rule: true, missing: false, confirmed_absent: false, slots: [{ slot_key: "availability_minimum", status: "needs_human", reason: null, rule_version_id: "a0000000-0000-4000-8000-000000000001" }] },
       { clause_type: "reporting_obligation", always_extract: false, labelled_clauses: 2, has_rule: true, missing: false, confirmed_absent: false, slots: [] },
-      { clause_type: "change_in_law", always_extract: false, labelled_clauses: 0, has_rule: false, missing: true, confirmed_absent: false, slots: [{ slot_key: "ST-01", status: "missing", reason: "no_evidence", rule_version_id: null }] },
-      { clause_type: "termination_event", always_extract: false, labelled_clauses: 0, has_rule: false, missing: false, confirmed_absent: true, slots: [] },
+      { clause_type: "change_in_law", always_extract: false, labelled_clauses: 0, has_rule: false, missing: true, confirmed_absent: false, slots: [{ slot_key: "change_in_law", status: "missing", reason: "no_evidence", rule_version_id: null }] },
+      { clause_type: "termination_event", always_extract: false, labelled_clauses: 0, has_rule: false, missing: false, confirmed_absent: true, slots: [{ slot_key: "cod_termination_right", status: "needs_human", reason: "reference_only", rule_version_id: null }] },
     ],
   };
 }

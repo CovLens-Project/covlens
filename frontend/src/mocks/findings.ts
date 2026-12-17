@@ -171,7 +171,7 @@ function r2(): Tagged[] {
         flags: ["pending_approval"],
         reason_codes: ["COMPLIANCE_NOT_MET", "MODEL_MISMATCH"],
         consistency: { result: "match", contract_value: 20300516, model_value: 20300516 },
-        compliance: { value: 152, threshold: 0, margin: { value: -152, unit: "일" }, calc: codDelayCalc },
+        compliance: { value: 152, threshold: 0, margin: { value: -152, unit: "days" }, calc: codDelayCalc },
         calcs: [codTerminationCalc, codDelayCalc, codChangeLimitCalc],
         deviation: { value: 2, unit: "일", material: true },
         evidence: [clauseEvidence, cellEvidence],

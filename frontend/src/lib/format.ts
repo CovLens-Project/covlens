@@ -1,3 +1,5 @@
+import { LABELS_KO } from "@covlens/contracts";
+
 // Fills `{name}` placeholders of a label from the dictionary. A missing value throws instead of leaving a hole.
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_, name: string) => {
@@ -24,7 +26,7 @@ export function formatDateTime(iso: string): string {
 
 // 1,400 MW reads as 1.4 GW in the asset line.
 export function formatCapacity(q: { value: number; unit: string }): string {
-  return `${q.value.toLocaleString("en-US")} ${q.unit}`;
+  return `${q.value.toLocaleString("en-US")} ${unitName(q.unit)}`;
 }
 
 // Thousands separators for every figure on screen (823,480). The value is the server's; only its grouping is added here.
@@ -34,6 +36,11 @@ export function formatNumber(value: number): string {
 
 // Name of a code from a label group, or the code itself when the dictionary has none. Used where the
 // server may send a code the dictionary does not know yet (a new formula, an old stored value).
+// English unit codes (days, hours) read in Korean; symbols such as MWh or % stay as they are.
+export function unitName(unit: string): string {
+  return nameOr(LABELS_KO.unit, unit);
+}
+
 export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }

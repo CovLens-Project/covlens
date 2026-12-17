@@ -62,6 +62,17 @@ describe("checklist", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("shows dates and the delay in days on a COD card, with no zero base and no English unit", async () => {
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const card = await openCard("상업운전개시일");
+    await waitFor(() => expect(card.textContent).toContain("2019-06-30"));
+    const value = (label: string) => [...card.querySelectorAll("dl div")].find((d) => d.querySelector("dt")?.textContent === label)?.querySelector("dd")?.textContent;
+    expect(value(L.review.base_value)).toBe("2019-06-30");
+    expect(value(L.review.actual_value)).toBe("2019-11-29");
+    expect(value(L.review.deviation)).toBe("152일");
+    expect(card.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b/);
+  });
+
   it("links to the whole findings table", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     await screen.findByRole("article", { name: "가용률" });
