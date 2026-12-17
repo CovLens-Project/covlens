@@ -10,7 +10,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
-import { fill, nameOr, unitName } from "../../../../../lib/format";
+import { calcInputUnit, fill, nameOr } from "../../../../../lib/format";
 import { readableCodes } from "../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
@@ -92,7 +92,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
         <pre className={styles.calc} data-calc={calc.formula_id}>
           {[
             `${nameOr(LABELS_KO.formula_name, calc.formula_id)}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
-            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${i.unit ? ` ${unitName(i.unit)}` : ""}`),
+            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${calcInputUnit(i.name, i.unit) ? ` ${calcInputUnit(i.name, i.unit)}` : ""}`),
             `→ ${show(calc.result)}`,
           ].join("\n")}
         </pre>

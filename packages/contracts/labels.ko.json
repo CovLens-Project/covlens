@@ -1927,5 +1927,17 @@
     "contract_regulatory": "계약·규제 문서",
     "financial_model": "재무모델",
     "operating_actuals": "운영 실적"
+  },
+  "calc_input_unit": {
+    "rated_capacity_mw": "MW",
+    "hours_in_relevant_year": "시간",
+    "actual_availability_mwh": "MWh",
+    "max_possible_availability_mwh": "MWh",
+    "target_mwh": "MWh",
+    "model_mwh": "MWh",
+    "minimum_ratio": "비율",
+    "model_ratio": "비율",
+    "months_after_cod": "개월",
+    "max_years": "년"
   }
 }

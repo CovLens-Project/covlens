@@ -67,3 +67,13 @@ describe("folderName", () => {
     expect(folderName("My notes")).toBe("My notes");
   });
 });
+
+describe("calcInputUnit", () => {
+  it("prefers the record's unit, then the formula input's fixed unit, else nothing", async () => {
+    const { calcInputUnit } = await import("./format");
+    expect(calcInputUnit("rated_capacity_mw", "days")).toBe("일");
+    expect(calcInputUnit("rated_capacity_mw", null)).toBe("MW");
+    expect(calcInputUnit("minimum_ratio", undefined)).toBe("비율");
+    expect(calcInputUnit("unknown_input", null)).toBe("");
+  });
+});

@@ -13,12 +13,12 @@ import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import {
   fill,
+  calcInputUnit,
   formatNumber,
   inputUnit,
   PRIMARY_OUTPUT,
   withNameUnit,
   nameOr,
-  unitName,
 } from "../../../../../../lib/format";
 import { readableCodes } from "../../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../../lib/rowTitle";
@@ -72,9 +72,9 @@ function CalcRecordView({
   };
   const outputs = Object.entries(calc.outputs ?? {});
   const hasText = outputs.some(([, v]) => typeof v === "string");
-  // The calc record stores no unit and no evidence per input (compare.calc_row), so the unit is read
-  // from the input's name and the source column shows only when some input carries evidence.
-  const unitOf = (i: CalcRecord["inputs"][number]) => (i.unit ? unitName(i.unit) : inputUnit(i.name));
+  // The calc record stores no unit and no evidence per input (compare.calc_row): the unit comes from
+  // the formula's input dictionary or the input's name, and the source column shows only when some input carries evidence.
+  const unitOf = (i: CalcRecord["inputs"][number]) => calcInputUnit(i.name, i.unit) || inputUnit(i.name);
   const hasUnit = calc.inputs.some((i) => unitOf(i) !== "");
   const hasSource = calc.inputs.some((i) => i.evidence_id);
   return (
