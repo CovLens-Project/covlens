@@ -207,6 +207,8 @@ def test_mapping_shows_cell_value_and_the_stored_consistency_of_the_newest_run(
         consistency={"result": "mismatch", "model_value": 0.95, "contract_value": 0.934},
     )  # fmt: skip
     _finding(db, new, "other", "normal", new_rule)  # no stored consistency: skipped
+    # None on the JSON column is stored as JSON null, which `is_not(None)` lets through.
+    _finding(db, new, "availability_late", "normal", new_rule, consistency=None)
     doc = Document(project_id=project.id, role="model", folder="f", title="Model")
     db.add(doc)
     db.flush()
