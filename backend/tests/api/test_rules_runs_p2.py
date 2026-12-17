@@ -20,7 +20,7 @@ from covlens.db.models.documents import (
     OutageEvent,
 )
 from covlens.db.models.records import AuditEvent
-from covlens.db.models.rules import Approval, CoverageReport
+from covlens.db.models.rules import Approval, CoverageReport, RuleVersion
 from covlens.db.models.runs import Job, MarketSnapshot, Run
 from covlens.domain.types import Role
 
@@ -465,3 +465,60 @@ def test_market_snapshots_empty_and_errors(
     }  # fmt: skip
     assert client.get(f"/v1/runs/{uuid.uuid4()}/market-snapshots", headers=auth).status_code == 404
     assert client.get(f"/v1/runs/{run.id}/market-snapshots").status_code == 401
+
+
+def _use_rule(
+    db: Session, project: Project, run: Run, slot: str, created: int, **over: object
+) -> RuleVersion:
+    fields: dict[str, object] = dict(
+        project_id=project.id, slot_key=slot, run_id=run.id, input_set_id=ISET,
+        metric="availability_pct", comparator=">=", threshold={"value": 0.9},
+        formula_id="availability_v1", input_refs=[], evidence_ids=[],
+        basis_clause_hashes=[], status="run_approved", author="llm:test",
+        created_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC) + dt.timedelta(minutes=created),
+    )  # fmt: skip
+    fields.update(over)
+    row = RuleVersion(**fields)
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_mapping_used_by_lists_newest_rule_versions(
+    client: TestClient,
+    auth: dict[str, str],
+    db: Session,
+    project: Project,
+    users: dict[Role, User],
+) -> None:
+    mapping = _mapping(db, project, None)
+    run = _run(db, project, users[Role.OPERATOR])
+    _use_rule(db, project, run, "b_slot", 0, status="run_approved")
+    newest = _use_rule(db, project, run, "b_slot", 5, status="rejected")
+    linked = _use_rule(
+        db, project, run, "a_slot", 1, metric="net_output_mwh", input_refs=["availability_pct"]
+    )
+    _use_rule(db, project, run, "c_slot", 2, metric="other_metric", input_refs=["x"])
+
+    other = Project(code="OT", name="Other", language="en", config_key="ot")
+    db.add(other)
+    db.commit()
+    other_run = _run(db, other, users[Role.OPERATOR])
+    _use_rule(db, other, other_run, "z_slot", 3)
+
+    body = client.get(f"/v1/mappings/{mapping.id}", headers=auth).json()
+    uses = body["used_by"]
+    assert [u["slot_key"] for u in uses] == ["a_slot", "b_slot"]
+    assert uses[0]["rule_version_id"] == str(linked.id)
+    assert uses[1]["rule_version_id"] == str(newest.id)
+    assert uses[1]["status"] == "rejected"
+    assert uses[1]["threshold"] == {"value": 0.9}
+    assert uses[1]["run_id"] == str(run.id) and uses[1]["formula_id"] == "availability_v1"
+    assert uses[1]["comparator"] == ">=" and uses[1]["metric"] == "availability_pct"
+
+
+def test_mapping_used_by_is_empty_without_rules(
+    client: TestClient, auth: dict[str, str], db: Session, project: Project
+) -> None:
+    mapping = _mapping(db, project, None)
+    assert client.get(f"/v1/mappings/{mapping.id}", headers=auth).json()["used_by"] == []

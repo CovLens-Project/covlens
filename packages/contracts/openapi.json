@@ -3908,6 +3908,13 @@
             ],
             "title": "Unit"
           },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/MappingRuleUse"
+            },
+            "title": "Used By",
+            "type": "array"
+          },
           "value": {
             "anyOf": [
               {
@@ -3987,6 +3994,69 @@
           "is_mock"
         ],
         "title": "MappingOut",
+        "type": "object"
+      },
+      "MappingRuleUse": {
+        "additionalProperties": false,
+        "description": "Newest version of a rule slot that reads the mapping's metric (screen 19).",
+        "properties": {
+          "basis": {
+            "items": {
+              "$ref": "#/components/schemas/RuleBasisLabel"
+            },
+            "title": "Basis",
+            "type": "array"
+          },
+          "comparator": {
+            "title": "Comparator",
+            "type": "string"
+          },
+          "formula_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Id"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "rule_version_id": {
+            "format": "uuid",
+            "title": "Rule Version Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "slot_key": {
+            "title": "Slot Key",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RuleStatus"
+          },
+          "threshold": {
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "rule_version_id",
+          "slot_key",
+          "status",
+          "metric",
+          "comparator",
+          "threshold",
+          "run_id"
+        ],
+        "title": "MappingRuleUse",
         "type": "object"
       },
       "MappingStatus": {
@@ -5661,6 +5731,31 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RuleBasisLabel": {
+        "additionalProperties": false,
+        "description": "Clause a rule rests on, shown as `document_title clause_no`.",
+        "properties": {
+          "clause_no": {
+            "title": "Clause No",
+            "type": "string"
+          },
+          "document_title": {
+            "title": "Document Title",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "document_title",
+          "clause_no"
+        ],
+        "title": "RuleBasisLabel",
+        "type": "object"
       },
       "RuleInterpretation": {
         "additionalProperties": false,

@@ -69,7 +69,7 @@
 | `GET /projects/{pid}/rules?status` | 모두 | P1 | 자리별 최신 규칙 버전, 상태, 승인 기록 | 13, 14, 56 |
 | `GET /rule-versions/{rvid}` | 모두 | P1 | 조건 항목, 원문과 국문, 근거, 해석 후보 | 15 |
 | `GET /projects/{pid}/mappings` | 모두 | P1 | 모델 매핑 목록 | 17 |
-| `GET /mappings/{mid}` | 모두 | P2 | 시트·칸, 수식 추적, 정의 차이 메모 | 18, 19 |
+| `GET /mappings/{mid}` | 모두 | P2 | 시트·칸, 수식 추적, 정의 차이 메모, `used_by`(이 지표를 쓰는 규칙: slot별 최신 버전) | 18, 19 |
 | `GET /projects/{pid}/alert-policy` | 모두 | P2 | 경보 정책(저장소 YAML, 읽기 전용) | 20 |
 | `GET /projects/{pid}/actuals?metric&from&to&bucket=month` | 모두 | P2 | 실적 시계열(`bucket=month`면 월별 집계)·정전 이벤트 | 21 |
 
