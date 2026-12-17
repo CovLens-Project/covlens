@@ -49,18 +49,21 @@ _MONTHS = {
 }  # fmt: skip
 _MONTH_RE = "|".join(sorted(_MONTHS, key=len, reverse=True))
 
-NUM = r"\d+(?:[.,]\d+)*"
-_ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
-_DMY_DATE = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})/(\d{4})(?![\d/])")
+# ASCII digits only, here and in every pattern below: `\d` also matches Persian, Arabic-Indic
+# and Malayalam digits, which a broken PDF font produces for formula glyphs. Those are not
+# numbers of the clause.
+NUM = r"[0-9]+(?:[.,][0-9]+)*"
+_ISO_DATE = re.compile(r"(?<![0-9])([0-9]{4})-([0-9]{2})-([0-9]{2})(?![0-9])")
+_DMY_DATE = re.compile(r"(?<![0-9/])([0-9]{1,2})/([0-9]{1,2})/([0-9]{4})(?![0-9/])")
 _DAY_MONTH_DATE = re.compile(
-    rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:de\s+|of\s+)?({_MONTH_RE})\s+(?:de\s+|of\s+)?(\d{{4}})",
+    rf"(?<![0-9])([0-9]{{1,2}})(?:st|nd|rd|th)?\s+(?:de\s+|of\s+)?({_MONTH_RE})\s+(?:de\s+|of\s+)?([0-9]{{4}})",
     re.IGNORECASE,
 )
 _MONTH_DAY_DATE = re.compile(
-    rf"\b({_MONTH_RE})\s+(\d{{1,2}})(?:st|nd|rd|th)?,?\s+(\d{{4}})", re.IGNORECASE
+    rf"\b({_MONTH_RE})\s+([0-9]{{1,2}})(?:st|nd|rd|th)?,?\s+([0-9]{{4}})", re.IGNORECASE
 )
-_KO_DATE = re.compile(r"(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일")
-_DOT_DATE = re.compile(r"(?<!\d)(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})(?!\d)")
+_KO_DATE = re.compile(r"([0-9]{4})\s*년\s*([0-9]{1,2})\s*월\s*([0-9]{1,2})\s*일")
+_DOT_DATE = re.compile(r"(?<![0-9])([0-9]{4})\.\s*([0-9]{1,2})\.\s*([0-9]{1,2})(?![0-9])")
 
 _CURRENCY_CODES = {
     "£": "GBP", "gbp": "GBP", "€": "EUR", "eur": "EUR",
@@ -84,11 +87,11 @@ _KO_PERCENT = re.compile(rf"(?P<num>{NUM})\s*(?:%|퍼센트|프로)")
 REF_KEYWORD = re.compile(
     r"\b(?:clauses?|cláusulas?|clausulas?|artículos?|articulos?|articles?|conditions?"
     r"|paragraphs?|schedules?|sections?|sc|anexos?|annex(?:es)?)\s*"
-    r"(?P<id>\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))*|(?-i:[IVX]+)\b)",
+    r"(?P<id>[0-9]+(?:\.[0-9]+)*(?:\([A-Za-z0-9]{1,4}\))*|(?-i:[IVX]+)\b)",
     re.IGNORECASE,
 )
-REF_BARE = re.compile(r"(?<![\d.])\d+(?:\.\d+)*(?:\([A-Za-z0-9]{1,4}\))+")
-_NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({NUM})")
+REF_BARE = re.compile(r"(?<![0-9.])[0-9]+(?:\.[0-9]+)*(?:\([A-Za-z0-9]{1,4}\))+")
+_NUMBER = re.compile(rf"(?<![A-Za-z0-9.,])({NUM})")
 
 
 def canon(token: str) -> str:
@@ -190,16 +193,20 @@ def _ref_pattern(ref: str) -> str:
     head_end = ref.find("(")
     head = ref if head_end < 0 else ref[:head_end]
     parts = _REF_PARTS.findall(ref)
-    pattern = rf"(?<!\d)(?<!\d\.){re.escape(head)}"
+    pattern = rf"(?<![0-9])(?<![0-9]\.){re.escape(head)}"
     if not parts:
-        return pattern + r"(?!\d)"
-    pattern += r"(?!\d)"
+        return pattern + r"(?![0-9])"
+    pattern += r"(?![0-9])"
     for part in parts:
         p = re.escape(part)
         pattern += rf"{_KO_UNIT}(?:[(（]{p}[)）]|{p}(?=[항호목]))"
     return pattern
 
 
+# Characters allowed between a word and the parenthesis of its longer name: 가용률 인센티브 조정
+# is 9 after the rendering, Availability Incentive Adjustment 21 after the English term.
+_KO_NAME_GAP = 15
+_EN_NAME_GAP = 40
 _QUOTES = "'\"‘’“”「」『』"
 
 
@@ -207,12 +214,17 @@ def _annotated(translated: str, entry: GlossaryEntry) -> bool:
     """The rendering carries the source term in parentheses, in either order.
 
     가용률(Availability), ‘가용률’(Availability), 가용률 [Availability] and
-    Availability(가용률) all show the reader the original wording, which is what the prompt
-    asks for (D-22); only the order and the quoting differ.
+    Availability(가용률) all show the reader the original wording, and so does
+    가용률 인센티브 조정(Availability Incentive Adjustment), which is what the prompt
+    asks for (D-22); only the order, the quoting and the surrounding name differ.
     """
     ko, term = re.escape(entry.ko), re.escape(entry.term)
-    ko_first = rf"{ko}[\s{_QUOTES}]*[(（\[][^)）\]]*{term}"
-    term_first = rf"{term}[\s{_QUOTES}]*[(（\[][^)）\]]*{ko}"
+    # A term inside a longer name ("Availability Incentive Adjustment") is annotated with the
+    # whole name: 가용률 인센티브 조정(Availability Incentive Adjustment). Allow a short run of
+    # words between the rendering and the parenthesis, never another bracket or a sentence end.
+    name = r"[^()（）\[\].。\n]"
+    ko_first = rf"{ko}{name}{{0,{_KO_NAME_GAP}}}?[\s{_QUOTES}]*[(（\[][^)）\]]*{term}"
+    term_first = rf"{term}{name}{{0,{_EN_NAME_GAP}}}?[\s{_QUOTES}]*[(（\[][^)）\]]*{ko}"
     return re.search(f"{ko_first}|{term_first}", translated, re.IGNORECASE) is not None
 
 

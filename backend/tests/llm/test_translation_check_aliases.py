@@ -91,3 +91,29 @@ def test_missing_or_wrong_annotation_still_fails() -> None:
             [("Availability is 90%.", translated)], [AVAILABILITY]
         )
         assert [i.kind for i in issues[0]] == ["original_term_missing"]
+
+
+def test_non_ascii_digits_from_a_broken_font_are_not_numbers() -> None:
+    # A formula glyph extracted as Persian or Malayalam digits is not a number of the clause.
+    src = "PNP = ۲۱۳ × D ൬ / ۳۲ para el 5% de las horas."
+    assert check_translation(src, "PNP 산식은 시간의 5%에 적용한다.") == []
+    kinds = [i.kind for i in check_translation(src, "PNP 산식은 시간에 적용한다.")]
+    assert kinds == ["percent_missing"]
+
+
+def test_annotation_on_a_longer_name_that_holds_the_term_passes() -> None:
+    src = "The Availability Incentive Adjustment is 2%."
+    pairs = [(src, "가용률 인센티브 조정(Availability Incentive Adjustment)은 2%이다.")]
+    assert check_original_term_annotation(pairs, [AVAILABILITY]) == [[]]
+    pairs = [(src, "Availability Incentive Adjustment(가용률 인센티브 조정)은 2%이다.")]
+    assert check_original_term_annotation(pairs, [AVAILABILITY]) == [[]]
+
+
+def test_annotation_far_from_the_rendering_still_fails() -> None:
+    # The parenthesis belongs to another phrase of the sentence, not to the rendering.
+    src = "Availability is measured over the Relevant Year."
+    translated = (
+        "가용률은 해당 연도 전체에 걸쳐 측정하며 기준은 관련 연도(Relevant Year, Availability)이다."
+    )
+    issues = check_original_term_annotation([(src, translated)], [AVAILABILITY])
+    assert [i.kind for i in issues[0]] == ["original_term_missing"]
