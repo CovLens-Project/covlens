@@ -18,7 +18,11 @@ from sqlalchemy.pool import NullPool
 from covlens.db.models.documents import ClauseTranslation
 from covlens.db.session import make_sync_engine
 from covlens.ingest.clauses import ClauseDraft, hash_clause_text, store_clauses
-from covlens.ingest.translate import TranslationSummary, translate_document_clauses
+from covlens.ingest.translate import (
+    TranslationSummary,
+    current_prompt_version,
+    translate_document_clauses,
+)
 from covlens.llm import LlmContext
 from covlens.llm.backend import LlmRequest, LlmResponse, Usage
 from covlens.llm.calllog import InMemoryCallLog
@@ -359,6 +363,58 @@ async def test_llm_failure_is_counted_not_raised_and_is_retried_next_run(
     again, _, _ = await run(factory, version_id, lambda n, b: answer({"AT-1": GOOD_ES}))
     assert again == TranslationSummary(work=1, reuse=0, failed=0, check_failed=0)
     assert len(await rows(factory)) == 1  # the failed row was updated, not duplicated
+
+
+def _write_row_meanwhile(engine: Engine, status: str, text_value: str | None) -> None:
+    """Another job (a sibling version with the same clause text) stores the same key while
+    this job waits for the model."""
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO clause_translations (text_hash, target_lang, text, status, "
+                "prompt_version) VALUES (:h, 'ko', :t, :s, :p)"
+            ),
+            {
+                "h": hash_clause_text(ES_TEXT),
+                "t": text_value,
+                "s": status,
+                "p": current_prompt_version(),
+            },
+        )
+
+
+async def test_failure_does_not_collide_with_or_overwrite_a_row_written_meanwhile(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID, engine: Engine
+) -> None:
+    await seed(factory, version_id, [draft("AT-1", ES_TEXT, "es")])
+
+    def other_job_finished_first(_n: int, _b: dict[str, Any]) -> Any:
+        _write_row_meanwhile(engine, "done", GOOD_ES)
+        raise RuntimeError("api down")
+
+    summary, _, _ = await run(factory, version_id, other_job_finished_first)
+    assert summary.failed == 1
+    stored = await rows(factory)
+    assert len(stored) == 1
+    kept = stored[hash_clause_text(ES_TEXT)]
+    assert (kept.status, kept.text) == ("done", GOOD_ES)
+
+
+async def test_success_replaces_a_failure_written_meanwhile(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID, engine: Engine
+) -> None:
+    await seed(factory, version_id, [draft("AT-1", ES_TEXT, "es")])
+
+    def other_job_failed_first(_n: int, _b: dict[str, Any]) -> Any:
+        _write_row_meanwhile(engine, "failed", None)
+        return answer({"AT-1": GOOD_ES})
+
+    summary, _, _ = await run(factory, version_id, other_job_failed_first)
+    assert summary.work == 1
+    stored = await rows(factory)
+    assert len(stored) == 1
+    replaced = stored[hash_clause_text(ES_TEXT)]
+    assert (replaced.status, replaced.text) == ("done", GOOD_ES)
 
 
 async def test_refusal_counts_as_failed(
