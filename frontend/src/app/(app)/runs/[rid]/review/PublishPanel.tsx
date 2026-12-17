@@ -8,7 +8,7 @@ import type { Verdict, components } from "@covlens/contracts";
 import { Badge, Button, Dialog } from "../../../../../components/ui";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
-import { fill } from "../../../../../lib/format";
+import { fill, runPeriodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
@@ -36,7 +36,7 @@ export function useReportDraft(run: RunDetail) {
 
 function ReportDialog({ run, draft, onClose }: { run: RunDetail; draft: ReportDraft; onClose: () => void }) {
   return (
-    <Dialog open title={fill(t("report_title"), { name: run.project.name, run_no: run.run_no })} cancelLabel={t("close")} onCancel={onClose} size="wide">
+    <Dialog open title={fill(t("report_title"), { name: run.project.name, period: runPeriodText(run) })} cancelLabel={t("close")} onCancel={onClose} size="wide">
       <div className={styles.paper}>
         {draft.sections.map((s) => (
           <section key={s.key} data-section={s.key}>

@@ -221,9 +221,7 @@ function PreviewView({
                 <b>{roleLabel(i.role)}</b>
                 <span className={styles.ikVal}>
                   <span>{i.title}</span>
-                  <small>
-                    {i.version_label} · {i.sha256.slice(0, 8)}
-                  </small>
+                  <small>{i.version_label}</small>
                 </span>
               </li>
             ))}

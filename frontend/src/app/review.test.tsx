@@ -317,6 +317,7 @@ describe("decisions", () => {
     fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
     fireEvent.change(reasonBox(), { target: { value: "수정 사유" } });
     expect(screen.getByText(L.review.revise_required)).toBeTruthy();
+    expect(screen.getByText(L.review.f_threshold_hint)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(L.review.f_threshold), { target: { value: "[1]" } });
     expect(screen.getByText(L.review.threshold_invalid)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(L.review.f_threshold), { target: { value: '{"value": 0.9, "unit": "ratio"}' } });
@@ -409,7 +410,7 @@ describe("mock flow", () => {
     render(wrap(<ProgressScreen rid={RID_R2} />));
     // The run head no longer prints the status; the supplement note appears only for waiting_supplement.
     expect(await screen.findByText(L.run_progress.supplement_note)).toBeTruthy();
-    expect(screen.getByRole("link", { name: L.run_progress.next_supplement }).getAttribute("href")).toContain("/documents");
+    expect(screen.getAllByRole("link", { name: L.run_progress.next_supplement })[0]!.getAttribute("href")).toContain("/documents");
   });
 
   it("links the progress screen to the checklist while waiting for review", async () => {

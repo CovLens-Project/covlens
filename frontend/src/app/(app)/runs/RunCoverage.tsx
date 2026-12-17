@@ -81,6 +81,7 @@ export function MarketPanel({ rid, unavailable = false }: { rid: string; unavail
   return (
     <section className={styles.panel} aria-label={p("market_title")}>
       <h2>{p("market_title")}</h2>
+      <p className={styles.muted}>{p("market_note")}</p>
       <MarketItems items={items} keyOf={(i) => i.id} mutedClass={styles.muted} />
     </section>
   );

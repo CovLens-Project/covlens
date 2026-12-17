@@ -66,7 +66,7 @@ function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: 
   return (
     <section className={styles.panel} aria-labelledby="rep-preview">
       <h2 id="rep-preview">{fill(t("pub_title"), { version: p.version })}</h2>
-      <p className={styles.meta}>{joinMeta([name, periodText(p), p.run_no, fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
+      <p className={styles.meta}>{joinMeta([name, periodText(p), fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
       <div className={styles.rpv}>
         <div>
           <PublicationDoc pub={p} />

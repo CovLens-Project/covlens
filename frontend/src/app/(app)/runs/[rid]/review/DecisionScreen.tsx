@@ -316,10 +316,13 @@ export function DecisionScreen({ rid }: { rid: string }) {
                 <legend>{t("revise_title")}</legend>
                 <div className={styles.choices}>
                   {REVISION_FIELDS.map((f) => (
-                    <label key={f} className={runStyles.field}>
-                      {t(f === "formula_id" ? "f_formula" : `f_${f}`)}
-                      <input value={revision[f]} onChange={(e) => setRevision({ ...revision, [f]: e.target.value })} disabled={blocked} />
-                    </label>
+                    <div key={f}>
+                      <label className={runStyles.field}>
+                        {t(f === "formula_id" ? "f_formula" : `f_${f}`)}
+                        <input value={revision[f]} onChange={(e) => setRevision({ ...revision, [f]: e.target.value })} disabled={blocked} />
+                      </label>
+                      {f === "threshold" ? <small className={styles.hint}>{t("f_threshold_hint")}</small> : null}
+                    </div>
                   ))}
                 </div>
               </fieldset>

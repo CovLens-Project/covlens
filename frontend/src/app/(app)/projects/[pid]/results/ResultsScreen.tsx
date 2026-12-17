@@ -48,7 +48,7 @@ export function ResultsScreen({ pid }: { pid: string }) {
         <div className={styles.panelHead}>
           <h2 id="res-title">
             {t("results_title")}
-            {run ? <small>{fill(t("results_run"), { period: periodText(run) ?? "", run: run.run_no })}</small> : null}
+            {run ? <small>{fill(t("results_run"), { period: periodText(run) ?? "" })}</small> : null}
           </h2>
         </div>
         {run?.counts ? (
@@ -75,7 +75,7 @@ export function ResultsScreen({ pid }: { pid: string }) {
               <b>{t("no_results")}</b>
             </div>
           ) : (
-            <Table columns={columns} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} />
+            <Table alignTop columns={columns} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} />
           )
         ) : null}
       </section>

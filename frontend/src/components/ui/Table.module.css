@@ -21,6 +21,7 @@
   vertical-align: top;
 }
 .table td { padding: 20px 14px; border: 0; border-bottom: var(--hairline) solid var(--line); font-size: var(--fs-body); vertical-align: middle; }
+.table.top td { vertical-align: top; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr { transition: background var(--dur-fast) var(--ease); }
 .table tbody tr:hover { background: var(--sub); }

@@ -39,8 +39,8 @@ DECISION_ACTION: dict[str, str] = {
 }
 
 HYPOTHESIS_OUTCOME: dict[str, str] = {
-    "supported": "뒷받침됨",
-    "refuted": "반박됨",
+    "supported": "지지",
+    "refuted": "반박",
     "no_evidence": "근거 없음",
     "uncertain": "불확실",
 }

@@ -59,7 +59,7 @@ function Activity({ run, findings }: { run: RunDetail; findings: readonly Findin
   const skipped = (node: string) => run.steps.some((s) => s.node === node && s.status === "skipped");
   const c = run.counts;
   const flagged = c.caution + c.suspected_breach + c.undeterminable;
-  const head = [fill(t("act_intake"), { run_no: run.run_no }), periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
+  const head = [t("act_intake"), periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
   return (
     <section className={styles.panel} aria-label={t("activity_title")}>
       <h2 className={styles.panelTitle}>{t("activity_title")}</h2>

@@ -9,7 +9,7 @@ import { api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { errorText } from "../../../../../lib/errors";
 import { describeEvidence } from "../findings/format";
-import { fill } from "../../../../../lib/format";
+import { fill, runPeriodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
@@ -71,8 +71,8 @@ function Editor({ run, draft, canEdit, onSaved }: { run: components["schemas"]["
     setSection(sid, (cur) => ({ ...cur, sentences: cur.sentences.map((y, j) => (j === n ? { ...y, evidence_ids: fn(y.evidence_ids) } : y)) }));
 
   return (
-    <section className={runStyles.panel} aria-label={fill(t("title"), { name: run.project.name, run_no: run.run_no })}>
-      <h2 className={runStyles.panelTitle}>{fill(t("title"), { name: run.project.name, run_no: run.run_no })}</h2>
+    <section className={runStyles.panel} aria-label={fill(t("title"), { name: run.project.name, period: runPeriodText(run) })}>
+      <h2 className={runStyles.panelTitle}>{fill(t("title"), { name: run.project.name, period: runPeriodText(run) })}</h2>
       <p className={runStyles.muted}>{t("lead")}</p>
       <div className={styles.bar}>
         <span className={styles.barSide}>

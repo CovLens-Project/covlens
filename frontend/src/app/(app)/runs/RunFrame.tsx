@@ -50,10 +50,38 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
   };
 }
 
+type Hold = { title: string; note: string; href?: string; action?: string };
+
+// One grey line for every run status: bold state, one sentence of why, at most one button.
+function holdLine(run: RunDetail, tally: { decide: number; check: number } | null, unchecked: number): Hold | null {
+  switch (run.status) {
+    case "queued":
+    case "running":
+      return { title: p("hold_running_title"), note: p("hold_running_note") };
+    case "waiting_supplement":
+      return { title: p("hold_supplement_title"), note: p("hold_supplement_note"), href: `/projects/${run.project.id}/documents`, action: p("next_supplement") };
+    case "waiting_review":
+      return tally
+        ? { title: p("hold_title"), note: fill(p("hold_note"), tally), href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`, action: p("hold_open") }
+        : null;
+    case "waiting_publish":
+      return { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") };
+    case "published":
+      // RunDetail carries no publication id, so the button opens this asset's report list.
+      return { title: p("hold_published_title"), note: p("hold_published_note"), href: `/reports?project=${run.project.id}`, action: p("hold_published_open") };
+    case "rejected":
+    case "failed":
+    case "invalidated": {
+      const reason = run.status === "failed" ? run.warnings[0]?.message : undefined;
+      return { title: labelFor("run_status", run.status), note: reason ?? p("hold_stopped_note"), href: `/projects/${run.project.id}/history`, action: p("go_history") };
+    }
+  }
+}
+
 // Run header shared by the four run steps (wireframe v3 .qhead): asset picker, run line,
 // pinned inputs and the step bar with each step's tail.
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
-  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${intakeAt(run.created_at)}` }]);
+  useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: joinMeta([run.project.name, periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end })]) }]);
   const router = useRouter();
   const [inputsOpen, setInputsOpen] = useState(false);
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("/v1/projects", { query: { limit: 500 } }) });
@@ -94,17 +122,7 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
       ? { decide: review.data.requests.length, check: checklist.data.items.filter((i) => i.status === "unchecked").length }
       : null;
   const unchecked = tally?.check ?? 0;
-  const hold =
-    run.status === "waiting_review" && tally
-      ? {
-          title: p("hold_title"),
-          note: fill(p("hold_note"), tally),
-          href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`,
-          action: p("hold_open"),
-        }
-      : run.status === "waiting_publish"
-        ? { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") }
-        : null;
+  const hold = holdLine(run, tally, unchecked);
 
   // Picking another asset opens its latest run, or the quarterly list when it has none.
   function pick(pid: string) {
@@ -161,9 +179,11 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
             <span>
               <b>{hold.title}</b> · {hold.note}
             </span>
-            <Link className={styles.primary} href={hold.href}>
-              {hold.action} <span aria-hidden="true">→</span>
-            </Link>
+            {hold.href && hold.action ? (
+              <Link className={styles.primary} href={hold.href}>
+                {hold.action} <span aria-hidden="true">→</span>
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </section>
