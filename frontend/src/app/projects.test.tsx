@@ -273,14 +273,14 @@ describe("document detail", () => {
 
   it("switches between source, Korean and side-by-side views through the URL", async () => {
     open("?view=source");
-    expect(await screen.findByText(/Minimum availability for the sample quarter/)).toBeTruthy();
+    expect(await screen.findByText(/minimum availability for the quarter/)).toBeTruthy();
     expect(screen.queryByText(/조건 A에서/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_ko }));
     expect(await screen.findByText(/조건 A에서/)).toBeTruthy();
     expect(currentQuery()).toContain("view=ko");
-    expect(screen.queryByText(/Minimum availability for the sample quarter/)).toBeNull();
+    expect(screen.queryByText(/minimum availability for the quarter/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: L.clause_view.view_both }));
-    expect(await screen.findByText(/Minimum availability for the sample quarter/)).toBeTruthy();
+    expect(await screen.findByText(/minimum availability for the quarter/)).toBeTruthy();
     expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(currentQuery()).toContain("view=both");
   });
@@ -296,18 +296,18 @@ describe("document detail", () => {
     await screen.findByText(/조건 A에서/);
     const b = document.querySelector('[data-clause="B"]')!;
     expect(within(b as HTMLElement).getByText(L.translation_status.check_failed)).toBeTruthy();
-    expect(within(b as HTMLElement).getByText("mock check: number mismatch")).toBeTruthy();
+    expect(within(b as HTMLElement).getByText("number mismatch between the source and the translation")).toBeTruthy();
     const c = document.querySelector('[data-clause="C"]') as HTMLElement;
     expect(within(c).getByText(L.translation_status.pending)).toBeTruthy();
     expect(within(c).getByText(L.clause_view.no_translation)).toBeTruthy();
-    expect(within(c).getByText(/Cláusula de ejemplo/)).toBeTruthy();
+    expect(within(c).getByText(/La disponibilidad mínima/)).toBeTruthy();
     const dd = document.querySelector('[data-clause="D"]') as HTMLElement;
     expect(within(dd).getByText(L.translation_status.failed)).toBeTruthy();
   });
 
   it("shows the human-check flag, broken and mismatch refs, mock badge and no download link", async () => {
     open();
-    await screen.findByText(/Mock clause B/);
+    await screen.findByText(/Clause 7.1/);
     const b = document.querySelector('[data-clause="B"]') as HTMLElement;
     expect(within(b).getByText(L.flag.human_check)).toBeTruthy();
     expect(within(b).getByText(new RegExp(L.clause_view.ref_broken))).toBeTruthy();
@@ -321,7 +321,7 @@ describe("document detail", () => {
 
   it("overlays the evidence boxes on the page image of a redistributable document", async () => {
     open();
-    await screen.findByText(/Mock clause A/);
+    await screen.findByText(/Clause 4.2/);
     fireEvent.click(screen.getAllByRole("button", { name: /1쪽 그림/ })[0]!);
     expect(await screen.findByAltText("1쪽 그림")).toBeTruthy();
     expect(screen.getAllByTestId("bbox").length).toBe(1);
@@ -334,7 +334,7 @@ describe("document detail", () => {
       ),
     );
     open();
-    await screen.findByText(/Mock clause A/);
+    await screen.findByText(/Clause 4.2/);
     fireEvent.click(screen.getAllByRole("button", { name: /1쪽 그림/ })[0]!);
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText(new RegExp(L.clause_view.not_redistributable))).toBeTruthy();
