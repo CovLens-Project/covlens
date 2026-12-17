@@ -40,10 +40,11 @@ from covlens.graph.rule_bundle import (
     labelled_clauses,
     type_phrase,
 )
-from covlens.graph.rule_extraction import Extractor, SlotDraft
+from covlens.graph.rule_extraction import EXTRACT, INTERPRET, Extractor, SlotDraft
 from covlens.graph.state import PrepResult, RunState
 from covlens.graph.xref_check import XrefChecker
 from covlens.ingest.clauses import clause_evidence_id
+from covlens.llm.prompts import prompt_for
 from covlens.llm.schemas import Interpretation, RuleDraft
 from covlens.llm.tasks import get_task
 from covlens.search.embedder import Embedder
@@ -242,7 +243,14 @@ def _remap_evidence(scope: Scope, old: RuleVersion, old_hashes: dict[str, str]) 
     return [scope.evidence_by_hash.get(old_hashes.get(e, ""), e) for e in old.evidence_ids]
 
 
-async def _reuse(scope: Scope, slot: SlotSpec, approved: RuleVersion) -> RuleVersion:
+async def _reuse(
+    scope: Scope,
+    slot: SlotSpec,
+    approved: RuleVersion,
+    *,
+    status: str = RuleStatus.REUSED.value,
+    interpretations: Any = None,
+) -> RuleVersion:
     old_hashes: dict[str, str] = {}
     for evidence_id in approved.evidence_ids:
         version_id, clause_no = parse_evidence_id(evidence_id)
@@ -271,8 +279,8 @@ async def _reuse(scope: Scope, slot: SlotSpec, approved: RuleVersion) -> RuleVer
         evidence_ids=_remap_evidence(scope, approved, old_hashes),
         basis_clause_hashes=list(approved.basis_clause_hashes),
         quote=approved.quote,
-        status=RuleStatus.REUSED.value,
-        interpretations=None,
+        status=status,
+        interpretations=interpretations,
         author=approved.author,
         supersedes_id=approved.id,
     )
@@ -281,7 +289,68 @@ async def _reuse(scope: Scope, slot: SlotSpec, approved: RuleVersion) -> RuleVer
     return copy
 
 
+def _prompt_key() -> str:
+    """The prompts one extraction chain reads; a changed prompt means a new extraction."""
+    names = (EXTRACT, "extract_rule_escalated", INTERPRET, "check_xref")
+    return ",".join(f"{n}={prompt_for(get_task(n)).version}" for n in names)
+
+
+async def _copy_unchanged_extraction(
+    scope: Scope, slot: SlotSpec, bundle: Bundle
+) -> SlotOutcome | None:
+    """An earlier run read the same clause bodies with the same prompts and its rule still waits
+    for a person: copy it, with its status and its review request, instead of asking the models
+    again. The copy points at its source (`supersedes_id`, and the audit event)."""
+    hashes = {c.text_hash for c in bundle.clauses}
+    prompt_key = _prompt_key()
+    source = await rules_memory.find_unchanged_extraction(
+        scope.session,
+        scope.project_id,
+        slot.slot_key,
+        bundle_hashes=hashes,
+        prompt_key=prompt_key,
+    )
+    if source is None:
+        return None
+    copy = await _reuse(
+        scope, slot, source, status=source.status, interpretations=source.interpretations
+    )
+    rules_memory.record_extraction(
+        scope.session, copy, bundle_hashes=hashes, prompt_key=prompt_key, copied_from=source.id
+    )
+    moved = dict(zip(source.evidence_ids, copy.evidence_ids, strict=True))
+    for request in await scope.session.scalars(
+        select(ReviewRequest).where(
+            ReviewRequest.target_id == source.id,
+            ReviewRequest.kind.in_(
+                (ReviewRequestKind.RULE.value, ReviewRequestKind.INTERPRETATION.value)
+            ),
+            ReviewRequest.status == REQUEST_PENDING,
+        )
+    ):
+        impact = dict(request.impact or {})
+        if "evidence_ids" in impact:
+            impact["evidence_ids"] = [moved.get(e, e) for e in impact["evidence_ids"]]
+        scope.session.add(
+            ReviewRequest(
+                run_id=scope.run_id,
+                input_set_id=scope.input_set_id,
+                kind=request.kind,
+                target_id=copy.id,
+                why=request.why,
+                options=request.options,
+                impact=impact,
+                status=REQUEST_PENDING,
+            )
+        )
+    scope.tally.reuse += 1
+    return SlotOutcome(slot, copy.status, copy.id)
+
+
 async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> SlotOutcome:
+    copied = await _copy_unchanged_extraction(scope, slot, bundle)
+    if copied is not None:
+        return copied
     ctx = scope.llm_ctx_factory()
     ctx.evidence_ids = bundle.evidence_ids
     result = await Extractor(scope.session, ctx, scope.config, scope.xref).run(slot, bundle)
@@ -315,6 +384,12 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
     rule = _rule_from_draft(scope, slot, bundle, result.draft, result)
     scope.session.add(rule)
     await scope.session.flush()
+    rules_memory.record_extraction(
+        scope.session,
+        rule,
+        bundle_hashes={c.text_hash for c in bundle.clauses},
+        prompt_key=_prompt_key(),
+    )
     if not result.clean:
         scope.session.add(_request_for(scope, slot, rule, result.draft, result))
         if result.interpretations is None:

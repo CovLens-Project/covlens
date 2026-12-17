@@ -12,13 +12,19 @@ import uuid
 from collections.abc import Collection
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.db.models import Approval, ReviewDecision, ReviewRequest, RuleVersion
+from covlens.db.models import Approval, AuditEvent, ReviewDecision, ReviewRequest, RuleVersion
 from covlens.domain.types import ApprovalScope, DecisionAction, RuleStatus
 
 BASIS_CHANGED = "basis_changed"
+EXTRACTED_EVENT = "rule_extracted"
+EXTRACTION_REUSED_EVENT = "rule_extraction_reused"
+# Only a rule still waiting for a person is copied: approved rules take the approval path in
+# `get`, and a rejected, revised or superseded one says the extraction was not accepted as is.
+_COPYABLE = (RuleStatus.PENDING_APPROVAL.value, RuleStatus.NEEDS_HUMAN.value)
+_LOOKBACK = 20
 _RULE = "rule"
 _FEEDBACK_ACTIONS = (DecisionAction.REJECT.value, DecisionAction.REVISE.value)
 
@@ -140,3 +146,60 @@ async def prior_feedback(
         )
         for decision, rule_id in (await session.execute(query)).all()
     ]
+
+
+def record_extraction(
+    session: AsyncSession,
+    rule: RuleVersion,
+    *,
+    bundle_hashes: Collection[str],
+    prompt_key: str,
+    copied_from: uuid.UUID | None = None,
+) -> None:
+    """What one extraction read: the body hashes of its whole evidence bundle and the prompt
+    versions. `rule_versions` keeps only the cited clauses, so this is the audit record that
+    lets a later run see that nothing it would read has changed (no schema change)."""
+    session.add(
+        AuditEvent(
+            run_id=rule.run_id,
+            actor="system:resolve_rules",
+            event=EXTRACTED_EVENT if copied_from is None else EXTRACTION_REUSED_EVENT,
+            target=str(rule.id),
+            data={
+                "slot_key": rule.slot_key,
+                "bundle_hashes": sorted(set(bundle_hashes)),
+                "prompt_key": prompt_key,
+                **({"copied_from": str(copied_from)} if copied_from else {}),
+            },
+        )
+    )
+
+
+async def find_unchanged_extraction(
+    session: AsyncSession,
+    project_id: uuid.UUID,
+    slot_key: str,
+    *,
+    bundle_hashes: Collection[str],
+    prompt_key: str,
+) -> RuleVersion | None:
+    """The newest earlier extraction of the slot that still waits for a person and read exactly
+    these clause bodies with these prompts. A rejected one is never offered."""
+    rows = await session.execute(
+        select(RuleVersion, AuditEvent)
+        .join(AuditEvent, AuditEvent.target == cast(RuleVersion.id, String))
+        .where(
+            AuditEvent.event.in_((EXTRACTED_EVENT, EXTRACTION_REUSED_EVENT)),
+            RuleVersion.project_id == project_id,
+            RuleVersion.slot_key == slot_key,
+            RuleVersion.status.in_(_COPYABLE),
+        )
+        .order_by(AuditEvent.at.desc(), RuleVersion.created_at.desc())
+        .limit(_LOOKBACK)
+    )
+    wanted = sorted(set(bundle_hashes))
+    for rule, event in rows.all():
+        data = event.data or {}
+        if data.get("bundle_hashes") == wanted and data.get("prompt_key") == prompt_key:
+            return rule
+    return None
