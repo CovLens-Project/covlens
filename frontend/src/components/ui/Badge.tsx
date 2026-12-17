@@ -30,8 +30,8 @@ export function Badge(props: BadgeProps) {
   // Lookup throws on an unknown code instead of rendering an empty pill.
   if (props.verdict !== undefined) {
     const tone = VERDICT_TONE[props.verdict];
-    // In a table "판단 불가" drops the pill for a dot so the coloured verdicts stand out (wireframe v3 판정표).
-    const dot = props.inTable === true && tone === "muted";
+    // In a table every verdict but the tinted ones (caution, breach) is a dot plus the name (prototype table .tag).
+    const dot = props.inTable === true && (tone === "muted" || tone === "plain");
     // On a dark bar (checklist result box) the pill drops its fill and takes the bar's colour.
     const dark = props.onDark === true;
     return (
