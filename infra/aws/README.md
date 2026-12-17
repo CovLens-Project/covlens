@@ -87,7 +87,7 @@ $EDITOR config.sh
    - `AWS_ROLE_ARN` = `08-github-oidc.sh`가 출력한 역할 ARN
    - `AWS_REGION` = `ap-northeast-2`
    - `DEPLOY_ENABLED` = `true` (H-02, H-03이 끝난 뒤에 켠다. 켜기 전에는 배포 워크플로가 건너뛴다)
-3. **Vercel 환경 변수.** Production과 Preview 모두 `NEXT_PUBLIC_API_BASE_URL` = `https://<API_DOMAIN>/v1`. 비밀 값은 넣지 않는다.
+3. **Vercel 환경 변수.** Production과 Preview 모두 `NEXT_PUBLIC_API_BASE_URL` = `https://<API_DOMAIN>`(경로 `/v1`은 붙이지 않는다. 화면이 붙인다). 비밀 값은 넣지 않는다.
 4. **백엔드 CORS.** EC2 쪽 `CORS_ALLOW_ORIGINS`(H-02의 `.env`, 쉼표로 구분)에 Vercel 운영 도메인을 넣는다. `*`는 `settings.py`가 prod에서 거부한다. 미리보기 도메인을 백엔드가 어떻게 받을지는 H-02에서 정한다(S3 CORS의 와일드카드 패턴과 별개).
 
 ## 권한 범위 (최소 권한)
