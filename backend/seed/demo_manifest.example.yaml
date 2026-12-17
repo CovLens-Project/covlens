@@ -1,0 +1,56 @@
+# Example of SOURCES_DIR/demo_manifest.yaml. Every path below is fake; the real file stays
+# on the machine that holds the originals and is never committed (CLAUDE.md rule 2).
+#
+# code             dataset document code (VL-03, AT-13, VL-AO-2025-02)
+# project          VL | AT (the code of a seeded project)
+# path             file path relative to SOURCES_DIR (pdf, docx, xlsx, xlsm, csv, json)
+# folder           contract_regulatory | financial_model | operating_actuals | technical_dd
+# role             contract | license | model | regulatory_model | actuals | approval |
+#                  notice | signed_terms | reference
+# language         en | es | ko
+# version_label    label of this version of the document
+# valid_from/to    ISO dates, empty means open-ended
+# is_mock          true = virtual (mock) data, false = real. Required, no default.
+# redistributable  true = page images may be shown outside the team. Required, no default.
+# title            optional; defaults to `code`. Files with the same title are versions of
+#                  one document (the same project and the same role).
+# period, unit     required for role actuals only (kept in the version note)
+# note             optional free text
+#
+# A file whose hash is already registered for the project is skipped, so the seed can be
+# run again. A scanned PDF (AT-13 in the real set) is registered as it is: the worker marks it
+# text_extractable=false when it finds no text layer.
+entries:
+  - code: VL-03
+    project: VL
+    path: viking/MOCK_example_license.pdf
+    folder: contract_regulatory
+    role: license
+    language: en
+    version_label: "2025-01-01"
+    valid_from: 2025-01-01
+    valid_to: 2025-07-10
+    is_mock: true
+    redistributable: false
+
+  - code: VL-20
+    project: VL
+    path: viking/MOCK_example_model.xlsx
+    folder: financial_model
+    role: model
+    language: en
+    version_label: "m1"
+    is_mock: true
+    redistributable: false
+
+  - code: VL-30
+    project: VL
+    path: viking/MOCK_example_availability.csv
+    folder: operating_actuals
+    role: actuals
+    language: en
+    version_label: "2025"
+    is_mock: true
+    redistributable: false
+    period: {from: 2025-01-01, to: 2025-12-31}
+    unit: MW

@@ -46,8 +46,9 @@ from covlens.db.models.documents import (
     Upload,
 )
 from covlens.db.models.records import AuditEvent
-from covlens.db.models.runs import Job, Run, RunInput, RunInputExclusion
-from covlens.domain.types import IngestStatus, JobKind, RunStatus
+from covlens.db.models.runs import Job, RunInput, RunInputExclusion
+from covlens.domain.types import IngestStatus, JobKind
+from covlens.ingest.register import DuplicateVersion, VersionInfo, register_version
 from covlens.ingest.translate import TARGET_LANG, current_prompt_version
 from covlens.storage.s3 import DEFAULT_GET_EXPIRES_S, ObjectNotFound, S3Storage
 
@@ -182,42 +183,6 @@ def _hash_object(storage: S3Storage, key: str) -> str:
     return digest.hexdigest()
 
 
-async def _invalidate_waiting_review_runs(
-    db: AsyncSession, document_id: UUID, version_id: UUID, actor: str
-) -> None:
-    """A new version of a document a run is waiting on makes that run's review stale (03 §2.3).
-
-    `waiting_supplement` is left alone: a supplement is registered exactly to resume that run.
-    The LangGraph checkpoint stays; resume and decisions already refuse a non-waiting run.
-    """
-    runs = await db.scalars(
-        select(Run)
-        .where(
-            Run.status == RunStatus.WAITING_REVIEW.value,
-            Run.id.in_(
-                select(RunInput.run_id)
-                .join(DocumentVersion, DocumentVersion.id == RunInput.document_version_id)
-                .where(
-                    DocumentVersion.document_id == document_id,
-                    RunInput.input_set_id == Run.current_input_set_id,
-                )
-            ),
-        )
-        .with_for_update()
-    )
-    for run in runs:
-        run.status = RunStatus.INVALIDATED.value
-        db.add(
-            AuditEvent(
-                run_id=run.id,
-                actor=actor,
-                event="run_invalidated",
-                target=str(run.id),
-                data={"document_id": str(document_id), "document_version_id": str(version_id)},
-            )
-        )
-
-
 @router.post(
     "/projects/{pid}/documents",
     response_model=DocumentVersionOut,
@@ -280,47 +245,33 @@ async def register_document(
         )
     sha256 = await anyio.to_thread.run_sync(_hash_object, storage, upload.s3_key)
 
-    if document is None:
-        document = Document(
-            project_id=pid, role=body.role.value, folder=body.folder, title=body.title
+    try:
+        version = await register_version(
+            db,
+            project_id=pid,
+            upload=upload,
+            document=document,
+            info=VersionInfo(
+                role=body.role.value,
+                folder=body.folder,
+                title=body.title,
+                version_label=body.version_label,
+                valid_from=body.valid_from,
+                valid_to=body.valid_to,
+                language=body.language,
+                is_mock=body.is_mock,
+                redistributable=body.redistributable,
+                note=body.note,
+            ),
+            sha256=sha256,
+            size=head.size,
+            uploaded_by=user.id,
         )
-        db.add(document)
-        await db.flush()
-    elif await db.scalar(
-        select(DocumentVersion.id).where(
-            DocumentVersion.document_id == document.id, DocumentVersion.sha256 == sha256
-        )
-    ):
+    except DuplicateVersion:
         raise ApiError(
             409, DUPLICATE_VERSION, "This document already has a version with the same content"
-        )
-
-    version = DocumentVersion(
-        document_id=document.id,
-        version_label=body.version_label,
-        valid_from=body.valid_from,
-        valid_to=body.valid_to,
-        language=body.language,
-        is_mock=body.is_mock,
-        redistributable=body.redistributable,
-        s3_key=upload.s3_key,
-        sha256=sha256,
-        size=head.size,
-        mime=upload.mime,
-        ingest_status="queued",
-        uploaded_by=user.id,
-        note=body.note,
-    )
-    db.add(version)
-    await db.flush()
-    upload.used = True
-    await _invalidate_waiting_review_runs(db, document.id, version.id, f"user:{user.id}")
-    db.add(
-        Job(
-            kind=JobKind.DOCUMENT_INGEST.value,
-            payload={"document_version_id": str(version.id)},
-        )
-    )
+        ) from None
+    document = await db.get_one(Document, version.document_id)
     await db.commit()
     await db.refresh(version)
     logger.info(
