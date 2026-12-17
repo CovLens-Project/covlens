@@ -8,6 +8,7 @@ import type { components } from "@covlens/contracts";
 import { Dialog, Icon, Pager, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
+import { eventLabel, isSystemActor } from "../../../lib/audit";
 import { fill, formatDateTime, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import { EmptyBox } from "../reports/EmptyBox";
@@ -139,7 +140,8 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
     if (groups.at(-1)?.q !== q) groups.push({ q, rows: [] });
     groups.at(-1)?.rows.push({ x, i: start + j });
   });
-  const human = (x: HistoryItem) => x.actor !== "agent";
+  const human = (x: HistoryItem) => x.actor !== "agent" && !isSystemActor(x.actor);
+  const actorText = (x: HistoryItem) => (isSystemActor(x.actor) ? t("system") : human(x) ? (x.actor_name ?? t("person")) : t("agent"));
   const cur = open === null ? undefined : list[open];
 
   if (items.length === 0) return <EmptyBox title={t("audit_empty")} hint={t("audit_empty_hint")} />;
@@ -181,9 +183,9 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
                       <Icon name={KIND_ICON[x.kind]} size={15} />
                     </span>
                     <span className={styles.atext}>
-                      <b>{x.summary}</b>
+                      <b>{eventLabel(x.summary)}</b>
                       <small>
-                        {human(x) ? (x.actor_name ?? t("person")) : t("agent")} · {labelFor("history_kind", x.kind)}
+                        {actorText(x)} · {labelFor("history_kind", x.kind)}
                         {many ? ` · ${nameOf(x.project_id)}` : ""}
                       </small>
                     </span>
@@ -207,7 +209,7 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
               </span>
               <div>
                 <small>{labelFor("history_kind", cur.kind)}</small>
-                <h3>{cur.summary}</h3>
+                <h3>{eventLabel(cur.summary)}</h3>
                 <p>{formatDateTime(cur.at)}</p>
               </div>
               <span className={reportStyles.tag}>{human(cur) ? t("d_who_human") : t("d_who_agent")}</span>
@@ -221,7 +223,7 @@ function AuditFeed({ items, many, nameOf, typeOf }: { items: readonly HistoryIte
               </div>
               <div>
                 <small>{t("t_actor")}</small>
-                <b>{human(cur) ? (cur.actor_name ?? t("person")) : t("agent")}</b>
+                <b>{actorText(cur)}</b>
               </div>
               <div>
                 <small>{t("t_run")}</small>

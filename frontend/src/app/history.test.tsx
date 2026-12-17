@@ -1,10 +1,12 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PID_AT } from "../mocks/data";
 import { RID_R1, RID_R2 } from "../mocks/findings";
-import { MOCK_USERS } from "../mocks/handlers";
+import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
+import { server } from "../mocks/server";
 import { currentQuery, resetNavigation } from "../mocks/navigation";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { HistoryScreen } from "./(app)/history/HistoryScreen";
@@ -32,6 +34,20 @@ const runsTable = () => screen.getByRole("table");
 const feed = () => screen.getByRole("region", { name: H.audit_title });
 
 describe("analysis history", () => {
+  it("reads event codes and system actors in Korean", async () => {
+    const item = { at: "2030-07-01T09:00:00Z", kind: "rule", project_id: PID_AT, actor: "system:resolve_rules", actor_name: null, run_id: null, run_no: null, rule_version_label: null };
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/history`, () =>
+        HttpResponse.json({ items: [{ ...item, summary: "rule_extracted" }, { ...item, kind: "data", actor: "agent", summary: "document.registered" }], total: 2 }),
+      ),
+    );
+    render(wrap(<HistoryScreen />));
+    expect(await within(feed()).findByText(LABELS_KO.audit_event.rule_extracted, { selector: "b" })).toBeTruthy();
+    expect(within(feed()).getByText(LABELS_KO.audit_event["document.registered"], { selector: "b" })).toBeTruthy();
+    expect(within(feed()).getByText(new RegExp(`^${H.system} · `))).toBeTruthy();
+    expect(feed().textContent).not.toMatch(/rule_extracted|document\.registered|system:/);
+  });
+
   it("lists runs and shows the selected run with its pinned inputs and links", async () => {
     render(wrap(<HistoryScreen />));
     expect(await within(await screen.findByRole("table")).findByRole("button", { name: "VL-001-R2" })).toBeTruthy();

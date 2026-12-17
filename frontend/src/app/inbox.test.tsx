@@ -1,8 +1,10 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MOCK_USERS } from "../mocks/handlers";
+import { MOCK_API_BASE, MOCK_USERS } from "../mocks/handlers";
+import { server } from "../mocks/server";
 import { FUID_DONE, FUID_OPEN, followUpOf } from "../mocks/follow-ups";
 import { PID_AT } from "../mocks/data";
 import { currentQuery, resetNavigation } from "../mocks/navigation";
@@ -76,6 +78,30 @@ describe("one follow-up", () => {
     expect(screen.getByText(L.hypothesis_outcome.uncertain)).toBeTruthy();
     expect(screen.getByRole("link", { name: I.view_report }).getAttribute("href")).toMatch(/^\/reports\?project=/);
     expect(document.querySelectorAll('[data-evidence-kind="clause"]')).toHaveLength(2);
+  });
+
+  it("shows stored codes in Korean: item key, reason codes, cause status and the log lines", async () => {
+    const base = followUpOf(FUID_OPEN)!;
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/follow-ups/:fuid`, () =>
+        HttpResponse.json({
+          ...base,
+          findings: [{ title: "slot:cod", verdict: "undeterminable", note: "COMPLIANCE_NOT_MET, NO_EVIDENCE" }],
+          cause_status: "unexplained",
+          log: [
+            { at: "2030-07-15T01:00:00Z", actor: "00000000-0000-4000-8000-000000000002", text: "owner: - -> 리스크관리팀" },
+            { at: "2030-07-15T02:00:00Z", actor: "system:publish", text: "reopened" },
+          ],
+        }),
+      ),
+    );
+    render(wrap(<FollowUpScreen fuid={FUID_OPEN} />));
+    expect(await screen.findByText(`${L.reason_code.COMPLIANCE_NOT_MET} · ${L.reason_code.NO_EVIDENCE}`)).toBeTruthy();
+    expect(screen.getByText(L.cause_status.unexplained)).toBeTruthy();
+    expect(screen.getByText(`${I.owner}: - → 리스크관리팀`)).toBeTruthy();
+    expect(screen.getByText(I.log_reopened)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`· ${I.log_system}$`))).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/slot:cod|COMPLIANCE_NOT_MET|unexplained|owner: -|reopened/);
   });
 
   it("needs a note to record or close, then closes with the note in the log", async () => {

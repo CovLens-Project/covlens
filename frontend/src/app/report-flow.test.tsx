@@ -248,6 +248,7 @@ describe("audit (screens 49, 50)", () => {
             { at: "2030-07-01T10:30:00Z", actor: "user:00000000-0000-4000-8000-000000000002", event: "report_draft_edited", target: null, data: {} },
             { at: "2030-07-01T11:00:00Z", actor: "user:00000000-0000-4000-8000-000000000002", event: "publish_requested", target: null, data: {} },
             { at: "2030-07-01T11:01:00Z", actor: "agent", event: "brand_new_event", target: null, data: {} },
+            { at: "2030-07-01T11:02:00Z", actor: "system:resolve_rules", event: "rule_extracted", target: null, data: {} },
           ],
           input_sets: [{ input_set_id: "00000000-0000-4000-8000-0000000000a1", previous_input_set_id: null, inputs: [{ role: "contract", title: "조건서.pdf", version_label: "v1", sha256: "ab".repeat(32), excluded: false }, { title: "옛 조건서.pdf", version_label: "v0", excluded: true }] }],
           rule_version_ids: ["60000000-0000-4000-8000-000000000001"],
@@ -260,6 +261,9 @@ describe("audit (screens 49, 50)", () => {
     render(wrap(<AuditScreen rid={RID_R2} />));
     expect(await screen.findByText(L.audit_event.review_submitted)).toBeTruthy();
     expect(screen.getByText(L.audit_event.report_draft_edited)).toBeTruthy();
+    expect(screen.getByText(L.audit_event.rule_extracted)).toBeTruthy();
+    expect(screen.getByText(L.audit.actor_system)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/system:resolve_rules|rule_extracted/);
     expect(screen.getByText(L.audit_event.publish_requested)).toBeTruthy();
     expect(screen.getByText("brand_new_event")).toBeTruthy();
     expect(screen.getByText(/조건서.pdf · v1/)).toBeTruthy();

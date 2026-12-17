@@ -87,7 +87,7 @@ describe("project list and overview", () => {
     cleanup();
     server.use(http.get(`${MOCK_API_BASE}/v1/projects`, () => HttpResponse.json(errorBody("BOOM", "server exploded"), { status: 500 })));
     render(wrap(<ProjectList />));
-    expect((await screen.findByRole("alert")).textContent).toBe("server exploded");
+    expect((await screen.findByRole("alert")).textContent).toBe(L.api_status["5xx"]);
   });
 
   it("lists the asset's recent checks with a per-period verdict summary and links every tab", async () => {
@@ -239,7 +239,7 @@ describe("upload", () => {
     fireEvent.click(submitButton());
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(L.upload.err_register);
-    expect(alert.textContent).toContain("version label already exists");
+    expect(alert.textContent).toContain(L.api_status["422"]);
   });
 
   it("shows the ingest failure messages when processing fails", async () => {

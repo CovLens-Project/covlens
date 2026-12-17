@@ -3,12 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Badge, Button, Table, useCrumbs } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
+import { isSystemActor } from "../../../lib/audit";
 import { useSession } from "../../../lib/auth";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, nameOr } from "../../../lib/format";
+import { rowTitle } from "../../../lib/rowTitle";
 import { hasRole } from "../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../projects/[pid]/ClauseTextView";
 import { AssetThumb } from "../projects/AssetThumb";
@@ -23,6 +25,23 @@ type FollowUpPatch = components["schemas"]["FollowUpPatch"];
 type FollowUpFinding = components["schemas"]["FollowUpFinding"];
 type Hypothesis = components["schemas"]["Hypothesis"];
 type AssetType = components["schemas"]["AssetType"];
+
+const CAUSE_STATUS = LABELS_KO.cause_status as Record<string, string>;
+const REASONS = LABELS_KO.reason_code as Record<string, string>;
+
+// The snapshot stores a finding's reason codes as "A, B"; show their names and leave any other text as it is.
+const reasonsText = (note: string | null | undefined): string => (note ?? "").split(", ").filter(Boolean).map((c) => nameOr(REASONS, c.trim())).join(" · ");
+
+// The log's lines come from the server as "owner: a -> b", "due_date: a -> b" and "reopened"; the field names read in Korean.
+const LOG_CHANGE = /^(owner|due_date): (.*) -> (.*)$/;
+export function logText(text: string): string {
+  const m = LOG_CHANGE.exec(text);
+  if (m) return fill(t("log_change"), { field: t(m[1] === "owner" ? "owner" : "due"), from: m[2] ?? "", to: m[3] ?? "" });
+  return text === "reopened" ? t("log_reopened") : text;
+}
+
+// The log's actor is a user id or system:<node>; the name is not in the response, so people read as "담당자".
+const logActor = (actor: string): string => (isSystemActor(actor) ? t("log_system") : t("log_person"));
 
 // Wireframe v3 fuBasis: where it came from, who set it, findings, cause, contract basis, reviewer comment.
 function basisOf(f: FollowUpDetail): { title: string; body: ReactNode }[] {
@@ -47,9 +66,9 @@ function basisOf(f: FollowUpDetail): { title: string; body: ReactNode }[] {
       body: (
         <Table<FollowUpFinding>
           columns={[
-            { key: "item", header: t("col_f_item"), render: (x) => x.title },
+            { key: "item", header: t("col_f_item"), render: (x) => rowTitle(x.title, x.title) },
             { key: "verdict", header: t("col_f_verdict"), render: (x) => <Badge verdict={x.verdict} inTable /> },
-            { key: "note", header: t("col_f_note"), render: (x) => x.note ?? "" },
+            { key: "note", header: t("col_f_note"), render: (x) => reasonsText(x.note) },
           ]}
           rows={findings}
           rowKey={(x) => x.title}
@@ -65,7 +84,7 @@ function basisOf(f: FollowUpDetail): { title: string; body: ReactNode }[] {
         <>
           {f.cause_status ? (
             <p>
-              <b>{f.cause_status}</b>
+              <b>{nameOr(CAUSE_STATUS, f.cause_status)}</b>
             </p>
           ) : null}
           {f.cause_note ? <p>{f.cause_note}</p> : null}
@@ -177,9 +196,9 @@ function Editor({ f, canEdit, assetType }: { f: FollowUpDetail; canEdit: boolean
             {log.map((x, i) => (
               <li key={`${x.at}-${i}`}>
                 <small>
-                  {formatDateTime(x.at)} · {x.actor}
+                  {formatDateTime(x.at)} · {logActor(x.actor)}
                 </small>
-                <span>{x.text}</span>
+                <span>{logText(x.text)}</span>
               </li>
             ))}
           </ol>

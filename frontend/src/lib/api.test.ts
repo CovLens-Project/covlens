@@ -20,7 +20,14 @@ describe("api client", () => {
     );
     const err = await api.get("/v1/me").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
-    expect(err).toMatchObject({ status: 403, code: "forbidden", message: "no access", details: { need: "reviewer" } });
+    expect(err).toMatchObject({ status: 403, code: "forbidden", message: "이 작업을 할 권한이 없습니다.", serverMessage: "no access", details: { need: "reviewer" } });
+  });
+
+  it("shows the Korean line of the error code, not the server's English message", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/me`, () => HttpResponse.json({ error: { code: "PROJECT_NOT_FOUND", message: "project not found" } }, { status: 404 })));
+    const err = (await api.get("/v1/me").catch((e: unknown) => e)) as ApiError;
+    expect(err.message).toBe("사업을 찾을 수 없습니다.");
+    expect(err.message).not.toMatch(/not found/);
   });
 
   it("keeps the status when the body is not the contract format", async () => {

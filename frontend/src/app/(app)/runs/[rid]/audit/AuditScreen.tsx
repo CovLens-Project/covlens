@@ -7,19 +7,19 @@ import { Table } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
+import { eventLabel, isSystemActor } from "../../../../../lib/audit";
 import { fill, formatDateTime } from "../../../../../lib/format";
 import runStyles from "../../runs.module.css";
 
 const a = (key: keyof typeof LABELS_KO.audit) => LABELS_KO.audit[key];
-const EVENTS = LABELS_KO.audit_event as Record<string, string>;
 const ROLES = LABELS_KO.document_role as Record<string, string>;
 
-// An event the dictionary has no words for is shown as its code, never dropped (05 §2.9).
-export const eventLabel = (event: string) => EVENTS[event] ?? event;
+export { eventLabel };
 
 function actorLabel(actor: string): string {
   if (actor.startsWith("user:")) return a("actor_user");
-  if (actor === "agent" || actor === "system") return a("actor_agent");
+  if (actor === "agent") return a("actor_agent");
+  if (isSystemActor(actor)) return a("actor_system");
   return actor;
 }
 
