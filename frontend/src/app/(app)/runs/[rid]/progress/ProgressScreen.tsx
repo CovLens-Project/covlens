@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LABELS_KO, type components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../components/ui";
@@ -11,18 +12,66 @@ import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
-import { STAGES, runRefetchInterval, stageState, stageEndedAt, stageTitleKey, stoppedStep, type StageState } from "./format";
+import { STAGES, elapsedSeconds, runRefetchInterval, stageStartedAt, stageState, stageEndedAt, stageTitleKey, stoppedStep, type StageState } from "./format";
 
 type RunDetail = components["schemas"]["RunDetail"];
 type FindingRow = components["schemas"]["FindingRow"];
+type RunStep = components["schemas"]["RunStep"];
 
 const t = (key: string) => labelFor("run_progress", key);
 const STATE_LABEL: Record<StageState, string> = { done: "s_done", on: "s_on", fail: "s_fail", skip: "s_skip", wait: "s_wait", hold: "s_wait" };
 const MARK: Record<StageState, string> = { done: "✓", on: "●", fail: "○", skip: "○", wait: "○", hold: "○" };
+const NODE_STATE: Record<RunStep["status"], StageState> = { pending: "wait", running: "on", done: "done", failed: "fail", skipped: "skip", waiting: "hold" };
+
+// Re-render once a second while something runs, so the elapsed time moves between the 2 s polls.
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [active]);
+  return now;
+}
+
+function duration(sec: number): string {
+  const m = Math.floor(sec / 60);
+  return m > 0 ? fill(t("t_min_sec"), { m, s: sec % 60 }) : fill(t("t_sec"), { s: sec });
+}
+
+function Mark({ state }: { state: StageState }) {
+  return state === "on" ? <span className={styles.spin} aria-hidden="true" /> : <>{MARK[state]}</>;
+}
+
+// The running stage's log line: what it is doing, how long it has run, and each of its nodes. Only real step
+// states and times are shown; there is no percentage because the graph does not report one.
+function LiveRow({ title, stageKey, nodes, steps, now }: { title: string; stageKey: string; nodes: readonly string[]; steps: readonly RunStep[]; now: number }) {
+  const started = stageStartedAt(steps, nodes);
+  const own = steps.filter((s) => nodes.includes(s.node));
+  return (
+    <li className={styles.live} data-live={stageKey}>
+      <span className={styles.spin} aria-hidden="true" /> <span>{fill(t("log_state"), { stage: title, state: t("s_on") })}</span>
+      {started ? <small className={styles.elapsed}>{fill(t("elapsed"), { time: duration(elapsedSeconds(started, now)) })}</small> : null}
+      <span className={styles.liveBar} aria-hidden="true" />
+      <p className={styles.doing}>{t(`doing_${stageKey}`)}</p>
+      {own.length > 1 ? (
+        <ul className={styles.nodes}>
+          {own.map((s) => (
+            <li key={s.node} data-node={s.node} data-state={NODE_STATE[s.status]}>
+              <Mark state={NODE_STATE[s.status]} /> {fill(t("node_state"), { node: labelFor("run_node", s.node), state: t(STATE_LABEL[NODE_STATE[s.status]]) })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
 
 // Six stage tiles and their log (wireframe v3 SC-08): only stages the run has really reached, no fake percentage.
 function Stages({ run }: { run: RunDetail }) {
   const rows = STAGES.map((s) => ({ ...s, state: stageState(run.steps, s.nodes), at: stageEndedAt(run.steps, s.nodes), title: t(stageTitleKey(s, run.steps)) }));
+  const now = useNow(rows.some((r) => r.state === "on"));
   return (
     <section className={styles.panel} aria-label={t("steps_title")}>
       <div className={styles.panelHead}>
@@ -34,8 +83,9 @@ function Stages({ run }: { run: RunDetail }) {
       <ol className={styles.run6}>
         {rows.map((s) => (
           <li key={s.key} data-stage={s.key} data-state={s.state}>
-            {MARK[s.state]} {s.title}
+            <Mark state={s.state} /> {s.title}
             <small>{t(STATE_LABEL[s.state])}</small>
+            {s.state === "on" ? <span className={styles.liveBar} aria-hidden="true" /> : null}
           </li>
         ))}
       </ol>
@@ -44,7 +94,9 @@ function Stages({ run }: { run: RunDetail }) {
         {rows.map((s) =>
           s.state === "done" && s.at ? (
             <li key={s.key}>{fill(t("log_done"), { stage: s.title, at: formatDateTime(s.at) })}</li>
-          ) : s.state === "on" || s.state === "fail" || s.state === "hold" ? (
+          ) : s.state === "on" ? (
+            <LiveRow key={s.key} title={s.title} stageKey={s.key} nodes={s.nodes} steps={run.steps} now={now} />
+          ) : s.state === "fail" || s.state === "hold" ? (
             <li key={s.key}>{fill(t("log_state"), { stage: s.title, state: t(STATE_LABEL[s.state]) })}</li>
           ) : null,
         )}

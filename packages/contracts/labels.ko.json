@@ -785,7 +785,17 @@
     "market_stats": "{name} · 평균 {mean} · 최소 {min} · 최대 {max} · {count}건",
     "market_fetched": "가져온 시각 {at}",
     "market_source": "출처 {provider} · 지표 {indicator}",
-    "market_unavailable": "시장 지표를 가져오지 못했습니다. 판정에는 쓰지 않는 참고 자료입니다."
+    "market_unavailable": "시장 지표를 가져오지 못했습니다. 판정에는 쓰지 않는 참고 자료입니다.",
+    "elapsed": "{time} 경과",
+    "t_min_sec": "{m}분 {s}초",
+    "t_sec": "{s}초",
+    "node_state": "{node} · {state}",
+    "doing_st_intake": "입력 자료를 고정하고 있습니다.",
+    "doing_st_prep": "조항 색인, 재무모델 칸 매핑, 실적 정리를 함께 진행하고 있습니다.",
+    "doing_st_rules": "AI가 원문에서 계약 조건을 읽어 판정 규칙을 정하고 있습니다. 가장 오래 걸릴 수 있는 단계입니다.",
+    "doing_st_compare": "계약 기준, 재무모델, 실적을 맞대어 판정하고 있습니다.",
+    "doing_st_explain": "걸린 항목의 원인 가설과 운영사 질문을 만들고 있습니다.",
+    "doing_st_publish": "보고서 초안을 쓰거나 발행을 마무리하고 있습니다."
   },
   "run_node": {
     "intake": "접수",
