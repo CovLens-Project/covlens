@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
+from covlens.api.run_view import pick_own_calc
 from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import Document, DocumentVersion
 from covlens.db.models.findings import (
@@ -21,7 +22,9 @@ from covlens.db.models.findings import (
 from covlens.db.models.review import Publication, ReportDraft
 from covlens.db.models.rules import RuleVersion
 from covlens.db.models.runs import Run, RunInput, RunInputExclusion, RunStep
+from covlens.domain.formulas import calc
 from covlens.domain.types import Role
+from covlens.graph.nodes.compare import calc_row
 
 ISET = uuid.UUID("11111111-1111-4111-8111-111111111111")
 OLD_ISET = uuid.UUID("22222222-2222-4222-8222-222222222222")
@@ -598,3 +601,63 @@ def test_list_endpoints_use_a_fixed_number_of_queries(
     few = measure()
     grow(6)
     assert measure() == few
+
+
+def test_cod_finding_shows_its_delay_calc_and_carries_the_other_records(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    """I-49: a COD item has three records; the compliance calc is the delay one, not the first."""
+    run = _run(db, _project(db, "AT", "at"), users[Role.OPERATOR])
+    rule = _rule(db, run)
+    rule.formula_id = "at.cod_delay_days"
+    db.commit()
+    finding = _finding(
+        db,
+        run,
+        "commercial_operation_date",
+        rule=rule,
+        compliance={"value": 152, "threshold": 0, "margin": {"value": -152, "unit": "days"}},
+    )
+    contract, actual = dt.date(2019, 6, 30), dt.date(2019, 11, 29)
+    as_of = dt.date(2019, 12, 31)
+    records = [
+        # Termination is stored first so "first unused record" would pick it.
+        calc("at.termination_right_date", 1,
+             {"contract_cod": contract, "months_after_cod": 12, "as_of": as_of}),
+        calc("at.cod_delay_days", 1, {"contract_cod": contract, "actual_cod": actual}),
+        calc("at.cod_change_limit", 1,
+             {"contract_cod": contract, "max_years": 3, "as_of": actual}),
+    ]  # fmt: skip
+    for r in records:
+        db.add(calc_row(finding.id, r))
+        db.flush()
+    db.commit()
+
+    body = _get(client, auth, f"/v1/findings/{finding.id}").json()
+    assert body["compliance"]["calc"]["formula_id"] == "at.cod_delay_days"
+    assert {c["formula_id"] for c in body["calcs"]} == {
+        "at.cod_delay_days",
+        "at.termination_right_date",
+        "at.cod_change_limit",
+    }
+    by = {c["formula_id"]: c for c in body["calcs"]}
+    delay = by["at.cod_delay_days"]
+    assert delay["outputs"]["delay_days"] == 152 and delay["outputs"]["late"] is True
+    assert delay["input_values"]["contract_cod"] == "2019-06-30"
+    assert delay["input_values"]["actual_cod"] == "2019-11-29"
+    assert by["at.termination_right_date"]["outputs"]["termination_request_from"] == "2020-06-30"
+    assert by["at.termination_right_date"]["outputs"]["reached"] is False
+    assert by["at.cod_change_limit"]["outputs"]["latest_changed_cod"] == "2022-06-30"
+    assert by["at.cod_change_limit"]["outputs"]["within_limit"] is True
+
+
+def test_pick_own_calc_prefers_the_items_formula_over_the_first_record() -> None:
+    def rec(formula_id: str) -> CalcRecord:
+        return CalcRecord(id=uuid.uuid4(), formula_id=formula_id)
+
+    first, delay, third = rec("at.termination_right_date"), rec("at.cod_delay_days"), rec("x")
+    records = [first, delay, third]
+    assert pick_own_calc(records, set(), "at.cod_delay_days") is delay
+    assert pick_own_calc(records, {delay.id}, "at.cod_delay_days") is first
+    assert pick_own_calc(records, set(), None) is first
+    assert pick_own_calc([], set(), None) is None

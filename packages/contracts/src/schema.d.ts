@@ -954,8 +954,16 @@ export interface components {
             formula_id: string;
             /** Formula Version */
             formula_version?: string | null;
+            /** Input Values */
+            input_values?: {
+                [key: string]: boolean | number | string | null;
+            };
             /** Inputs */
             inputs: components["schemas"]["CalcInput"][];
+            /** Outputs */
+            outputs?: {
+                [key: string]: boolean | number | string | null;
+            };
             /** Result */
             result: number;
         };
@@ -1510,6 +1518,8 @@ export interface components {
         FindingDetail: {
             /** Alert Policy Version */
             alert_policy_version?: string | null;
+            /** Calcs */
+            calcs?: components["schemas"]["CalcRecord"][];
             compliance?: components["schemas"]["Compliance"] | null;
             consistency?: components["schemas"]["Consistency"] | null;
             deviation?: components["schemas"]["Deviation"] | null;
