@@ -23,6 +23,7 @@ from covlens.ingest.actuals import (
     is_deductible,
     match_outage_documents,
     outage_id_from_text,
+    read_milestones_cod,
     read_outage_csv,
     read_series_csv,
     read_signed_terms,
@@ -374,3 +375,86 @@ def test_cod_save_is_idempotent(session: Session) -> None:
     save_actual_cod(session, v, dt.date(2019, 11, 30), "doc:x")
     rows = session.scalars(select(ActualSeries).where(ActualSeries.document_version_id == v)).all()
     assert [r.flags["date"] for r in rows] == ["2019-11-30"]
+
+
+# --- demo input formats (MOCK) ----------------------------------------------------------
+
+MILESTONES = (
+    "milestone,planned_date,actual_date,note,mock\n"
+    "Construction start,2018-01-15,2018-01-20,,True\n"
+    "Module installation complete,2019-03-01,2019-03-10,,True\n"
+    "Interconnection works complete,2019-05-01,2019-05-20,,True\n"
+    "First energisation / start of tests,2019-06-01,2019-09-15,,True\n"
+    "Commercial operation (dictamen tecnico),2019-06-30,2019-11-29,,True\n"
+)
+OPERATOR_REPORT = (
+    b"relevant_year,period_start,as_of,max_possible_availability_mwh,total_outage_mwh,"
+    b"allowed_outage_mwh,exceptional_event_mwh,sum_io_mwh,"
+    b"actual_availability_if_no_further_outage_mwh,status,mock\n"
+    b"2025-26,2025-04-01,2025-12-15,12272400,2337600,705600,0,1632000,10640400,"
+    b"MOCK provisional report,true\n"
+)
+
+
+def test_signed_terms_reads_fecha_operacion_comercial() -> None:
+    wrapped = {
+        "mock": True,
+        "contract_id": "MOCK",
+        "fecha_operacion_comercial": {"value": "2019-06-30", "mock": True, "note": "x"},
+        "plants": [{"name": "P", "mw": 1}],
+        "clause_map": {"7.1(a)": "x"},
+    }
+    terms = read_signed_terms(wrapped)
+    assert terms.contract_cod == dt.date(2019, 6, 30)
+    assert terms.source_key == "fecha_operacion_comercial"
+    assert read_signed_terms({"contract_cod": {"value": "2019-06-30"}}).source_key == "contract_cod"
+    same = {"contract_cod": "2019-06-30", "fecha_operacion_comercial": {"value": "2019-06-30"}}
+    assert read_signed_terms(same).contract_cod == dt.date(2019, 6, 30)
+
+
+def test_signed_terms_disagreeing_cod_keys_are_an_error() -> None:
+    both = {"contract_cod": "2019-06-30", "fecha_operacion_comercial": {"value": "2019-07-01"}}
+    with pytest.raises(ActualsError, match="disagree"):
+        read_signed_terms(both)
+    with pytest.raises(ActualsError):
+        read_signed_terms({"fecha_operacion_comercial": {"value": None}})
+
+
+def test_milestones_give_the_commercial_operation_actual_date() -> None:
+    got = read_milestones_cod(MILESTONES.encode())
+    assert (got.actual_date, got.source_row) == (dt.date(2019, 11, 29), 5)
+    spanish = "milestone,actual_date\nOperación comercial,2019-11-29\nObra,2018-01-20\n"
+    assert read_milestones_cod(spanish.encode()).source_row == 1
+
+
+def test_milestones_empty_actual_date_is_no_cod() -> None:
+    csv = "milestone,actual_date\nCommercial operation,\n"
+    assert read_milestones_cod(csv.encode()).actual_date is None
+
+
+def test_milestones_need_exactly_one_commercial_operation_row() -> None:
+    none = "milestone,actual_date\nConstruction start,2018-01-20\n"
+    two = "milestone,actual_date\nCommercial operation,2019-11-29\nCOD,2019-12-01\n"
+    for csv in (none, two):
+        with pytest.raises(ActualsError, match="commercial operation"):
+            read_milestones_cod(csv.encode())
+    with pytest.raises(ActualsError, match="actual_date"):
+        read_milestones_cod(b"milestone,planned_date\nCommercial operation,2019-11-29\n")
+
+
+def test_operator_report_is_series_without_label_columns() -> None:
+    points = read_series_csv(OPERATOR_REPORT)
+    by = {p.metric: p for p in points}
+    assert set(by) == {
+        "max_possible_availability",
+        "total_outage",
+        "allowed_outage",
+        "exceptional_event",
+        "sum_io",
+        "actual_availability_if_no_further_outage",
+    }
+    assert by["max_possible_availability"].value == Decimal(12272400)
+    assert all(p.unit == "MWh" for p in points)
+    assert all(p.ts == dt.datetime(2025, 12, 15, tzinfo=dt.UTC) for p in points)
+    # No overlap with the metrics the code computes from the outage log (04 §2.2).
+    assert not {"total_outage_mwh", "deducted_outage_mwh", "availability_pct"} & set(by)

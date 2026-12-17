@@ -16,7 +16,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pandas as pd  # type: ignore[import-untyped]
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -36,7 +36,15 @@ _SERIES_COLUMN = re.compile(r"^(?P<metric>.+)_(?P<unit>mwh|kwh|gwh|days|hours)$"
 _OUTAGE_ID = re.compile(r"OUT-\d{4}-\d{2,}")
 _START_COLUMNS = ("start", "start_ts", "start_utc")
 _END_COLUMNS = ("end", "end_ts", "end_utc")
-_TS_COLUMNS = ("ts", "timestamp", "date")
+_TS_COLUMNS = ("ts", "timestamp", "date", "as_of")
+# Descriptive columns of an operator report: they label the row, they are not measurements.
+_LABEL_COLUMNS = frozenset(
+    {"relevant_year", "period_start", "period_end", "status", "mock", "note"}
+)
+_DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_COMMERCIAL_OPERATION = re.compile(
+    r"commercial\s+operation|operaci[oó]n\s+comercial|\bcod\b", re.IGNORECASE
+)
 _APPROVAL_ROLES = {DocumentRole.APPROVAL.value, DocumentRole.NOTICE.value}
 
 
@@ -184,9 +192,14 @@ def read_series_csv(data: bytes, meta: SourceMeta | None = None) -> list[SeriesP
     ts_col = _pick(frame, _TS_COLUMNS, "timestamp")
     points: list[SeriesPoint] = []
     for i, rec in enumerate(frame.to_dict("records"), start=1):
-        ts = to_utc(str(rec[ts_col]), meta.source_tz)
+        raw_ts = str(rec[ts_col]).strip()
+        if ts_col == "as_of" and _DATE_ONLY.match(raw_ts):
+            # A report date is a calendar day, not a local time, so it needs no zone.
+            ts = dt.datetime.fromisoformat(raw_ts).replace(tzinfo=dt.UTC)
+        else:
+            ts = to_utc(raw_ts, meta.source_tz)
         for col in frame.columns:
-            if col == ts_col:
+            if col == ts_col or col in _LABEL_COLUMNS:
                 continue
             value = _decimal(rec[col], f"row {i} {col}")
             match = _SERIES_COLUMN.match(col)
@@ -208,6 +221,39 @@ def read_series_csv(data: bytes, meta: SourceMeta | None = None) -> list[SeriesP
                 )
             )
     return points
+
+
+class MilestoneCod(BaseModel):
+    """The commercial-operation row of a milestone table. `actual_date` is None when empty."""
+
+    model_config = ConfigDict(frozen=True)
+
+    actual_date: dt.date | None
+    source_row: int  # 1-based data row, used in the evidence id
+
+
+def read_milestones_cod(data: bytes) -> MilestoneCod:
+    """Milestone table (`milestone`, `planned_date`, `actual_date`, ...): the actual COD is the
+    `actual_date` of the one commercial-operation row. Zero or several matching rows is an
+    error, because picking one would be a guess. Other milestones are not stored."""
+    frame = _read_csv(data)
+    name_col = _pick(frame, ("milestone",), "milestone")
+    date_col = _pick(frame, ("actual_date",), "actual_date")
+    hits = [
+        (i, rec)
+        for i, rec in enumerate(frame.to_dict("records"), start=1)
+        if _COMMERCIAL_OPERATION.search(str(rec[name_col]))
+    ]
+    if len(hits) != 1:
+        raise ActualsError(f"expected one commercial operation milestone, found {len(hits)}")
+    row, rec = hits[0]
+    raw = str(rec[date_col]).strip()
+    if not raw:
+        return MilestoneCod(actual_date=None, source_row=row)
+    try:
+        return MilestoneCod(actual_date=dt.date.fromisoformat(raw), source_row=row)
+    except ValueError as exc:
+        raise ActualsError(f"row {row}: actual_date is not an ISO 8601 date: {raw!r}") from exc
 
 
 def save_series(
@@ -365,20 +411,44 @@ class SignedTerms(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
     contract_cod: dt.date
+    source_key: str = "contract_cod"  # which key the date was read from (evidence)
+
+
+def _terms_date(value: Any, key: str) -> dt.date:
+    # A date, or `{"value": date, ...}` as the demo summary writes it.
+    if isinstance(value, Mapping):
+        value = value.get("value")
+    if not isinstance(value, str):
+        raise ActualsError(f"signed terms {key} is not a date")
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError as exc:
+        raise ActualsError(f"signed terms {key} is not an ISO 8601 date: {value!r}") from exc
 
 
 def read_signed_terms(data: bytes | str | Mapping[str, Any]) -> SignedTerms:
-    """The signed-terms summary JSON (role `signed_terms`). Only the COD is used here."""
+    """The signed-terms summary JSON (role `signed_terms`). Only the COD is used here: the
+    top-level `contract_cod`, or `fecha_operacion_comercial.value`. Both present and
+    different is an error."""
     payload: Any = data
     if isinstance(data, bytes | str):
         try:
             payload = json.loads(data)
         except json.JSONDecodeError as exc:
             raise ActualsError(f"signed terms is not JSON: {exc}") from exc
-    try:
-        return SignedTerms.model_validate(payload)
-    except ValidationError as exc:
-        raise ActualsError(f"signed terms has no valid contract_cod: {exc}") from exc
+    if not isinstance(payload, Mapping):
+        raise ActualsError("signed terms has no valid contract_cod: not an object")
+    found = {
+        key: _terms_date(payload[key], key)
+        for key in ("contract_cod", "fecha_operacion_comercial")
+        if key in payload
+    }
+    if not found:
+        raise ActualsError("signed terms has no valid contract_cod")
+    if len(set(found.values())) > 1:
+        raise ActualsError(f"signed terms COD keys disagree: {sorted(found)}")
+    key = next(iter(found))
+    return SignedTerms(contract_cod=found[key], source_key=key)
 
 
 def _save_date_row(
