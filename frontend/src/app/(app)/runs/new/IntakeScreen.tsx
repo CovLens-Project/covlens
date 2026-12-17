@@ -16,16 +16,32 @@ import styles from "../runs.module.css";
 type RunRequest = components["schemas"]["RunRequest"];
 type RunPreviewResponse = components["schemas"]["RunPreviewResponse"];
 type RunDetail = components["schemas"]["RunDetail"];
+type CheckReason = components["schemas"]["CheckReason"];
+const REASONS: readonly CheckReason[] = [
+  "quarter_close",
+  "new_diligence",
+  "document_revision",
+  "model_change",
+  "correction",
+];
 
 const t = (key: string) => labelFor("run_intake", key);
 
-type Form = { projectId: string; start: string; end: string; tz: string; reference: string };
+type Form = {
+  projectId: string;
+  start: string;
+  end: string;
+  tz: string;
+  reference: string;
+  reason: CheckReason | "";
+};
 
 function toRequest(f: Form): RunRequest {
   return {
     project_id: f.projectId,
     period: { start: f.start, end: f.end, tz: f.tz },
     reference_date: f.reference,
+    ...(f.reason === "" ? {} : { reason: f.reason }),
   };
 }
 
@@ -38,60 +54,83 @@ function roleLabel(code: string): string {
 }
 
 function errorText(error: Error): string {
-  return error instanceof ApiError ? error.message : labelFor("projects", "load_error");
+  return error instanceof ApiError
+    ? error.message
+    : labelFor("projects", "load_error");
 }
 
-function SidePanel({ form, projectName, onFix }: { form: Form; projectName: string; onFix?: () => void }) {
+function SidePanel({
+  form,
+  projectName,
+  onFix,
+  ready,
+}: {
+  form: Form;
+  projectName: string;
+  onFix?: () => void;
+  ready: boolean;
+}) {
   return (
-    <aside className={styles.side} aria-label={t("side_title")}>
-      <div className={styles.head}>
-        <h2>{t("side_title")}</h2>
+    <aside className={styles.ikSum} aria-label={t("side_title")}>
+      <h2>
+        {t("side_title")}
         {onFix ? (
           <button type="button" className={styles.link} onClick={onFix}>
             {t("fix")}
           </button>
         ) : null}
-      </div>
+      </h2>
       <dl>
         <dt>{t("side_project")}</dt>
-        <dd>{projectName}</dd>
+        <dd>{projectName === "" ? "-" : projectName}</dd>
         <dt>{t("side_period")}</dt>
-        <dd>{form.start !== "" && form.end !== "" ? `${form.start} ~ ${form.end}` : "-"}</dd>
+        <dd>
+          {form.start !== "" && form.end !== ""
+            ? `${form.start} ~ ${form.end}`
+            : "-"}
+        </dd>
         <dt>{t("side_reference")}</dt>
         <dd>{form.reference === "" ? "-" : form.reference}</dd>
+        {form.reason !== "" ? (
+          <>
+            <dt>{t("side_reason")}</dt>
+            <dd>{labelFor("check_reason", form.reason)}</dd>
+          </>
+        ) : null}
       </dl>
+      {ready ? <p className={styles.ikOk}>✓ {t("ready")}</p> : null}
     </aside>
   );
 }
 
-function PreviewView({ preview, pid }: { preview: RunPreviewResponse; pid: string }) {
+function PreviewView({
+  preview,
+  pid,
+}: {
+  preview: RunPreviewResponse;
+  pid: string;
+}) {
   return (
     <>
       {preview.inputs.length > 0 ? (
         <section aria-label={t("inputs_title")}>
-          <h3>{t("inputs_title")}</h3>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{t("col_role")}</th>
-                <th scope="col">{t("col_title")}</th>
-                <th scope="col">{t("col_version")}</th>
-                <th scope="col">{t("col_sha")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {preview.inputs.map((i) => (
-                <tr key={`${i.role}-${i.sha256}`}>
-                  <td>{roleLabel(i.role)}</td>
-                  <td>
-                    {i.title}
-                  </td>
-                  <td>{i.version_label}</td>
-                  <td>{i.sha256.slice(0, 8)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <h3 className={styles.visuallyHidden}>{t("inputs_title")}</h3>
+          <ul className={styles.ikChk}>
+            {preview.inputs.map((i) => (
+              <li key={`${i.role}-${i.sha256}`}>
+                <span className={styles.ikMark} aria-hidden="true">
+                  ✓
+                </span>
+                <b>{roleLabel(i.role)}</b>
+                <span className={styles.ikVal}>
+                  <span>{i.title}</span>
+                  <small>
+                    {i.version_label} · {i.sha256.slice(0, 8)}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
       {preview.exclusions.length > 0 ? (
@@ -100,19 +139,27 @@ function PreviewView({ preview, pid }: { preview: RunPreviewResponse; pid: strin
           <ul className={styles.list}>
             {preview.exclusions.map((x) => (
               <li key={`${x.title}-${x.version_label ?? ""}-${x.reason}`}>
-                {x.title} {x.version_label ?? ""} · {labelFor("exclusion_reason", x.reason)}
+                {x.title} {x.version_label ?? ""} ·{" "}
+                {labelFor("exclusion_reason", x.reason)}
               </li>
             ))}
           </ul>
         </section>
       ) : null}
       {preview.version_conflicts.length > 0 ? (
-        <section aria-label={t("conflict_title")} className={styles.warn} role="alert">
+        <section
+          aria-label={t("conflict_title")}
+          className={styles.warn}
+          role="alert"
+        >
           <h3>{t("conflict_title")}</h3>
           <ul className={styles.list}>
             {preview.version_conflicts.map((c) => (
               <li key={c.role}>
-                {roleLabel(c.role)} · {fill(t("conflict_note"), { count: c.candidate_version_ids.length })}
+                {roleLabel(c.role)} ·{" "}
+                {fill(t("conflict_note"), {
+                  count: c.candidate_version_ids.length,
+                })}
               </li>
             ))}
           </ul>
@@ -165,13 +212,18 @@ export function IntakeScreen() {
     end: search.get("end") ?? "",
     tz: "UTC",
     reference: search.get("reference") ?? search.get("end") ?? "",
+    reason: "",
   });
   const [step, setStep] = useState<1 | 2>(1);
   const [preview, setPreview] = useState<RunPreviewResponse | null>(null);
   const [existing, setExisting] = useState<RunDetail | null>(null);
 
-  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("/v1/projects") });
-  const projectName = projects.data?.items.find((p) => p.id === form.projectId)?.name ?? "";
+  const projects = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => api.get("/v1/projects"),
+  });
+  const projectName =
+    projects.data?.items.find((p) => p.id === form.projectId)?.name ?? "";
 
   const previewMutation = useMutation({
     mutationFn: () => api.post("/v1/runs:preview", { body: toRequest(form) }),
@@ -189,40 +241,58 @@ export function IntakeScreen() {
   });
 
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
-  const periodInvalid = form.start !== "" && form.end !== "" && form.start > form.end;
-  const step1Ready = form.projectId !== "" && form.start !== "" && form.end !== "" && form.reference !== "" && form.tz.trim() !== "" && !periodInvalid;
+  const periodInvalid =
+    form.start !== "" && form.end !== "" && form.start > form.end;
+  const step1Ready =
+    form.projectId !== "" &&
+    form.start !== "" &&
+    form.end !== "" &&
+    form.reference !== "" &&
+    form.tz.trim() !== "" &&
+    !periodInvalid;
+
+  const ready =
+    step === 2 && preview !== null && preview.inputs.length > 0 && canSubmit;
+  const stepItem = (n: 1 | 2, label: string) => (
+    <li
+      className={
+        step === n ? styles.ikOn : step > n ? styles.ikDone : undefined
+      }
+      aria-current={step === n ? "step" : undefined}
+    >
+      <span aria-hidden="true">{step > n ? "✓" : n}</span>
+      {label}
+    </li>
+  );
 
   return (
     <div className={styles.page}>
       <section className={styles.panel}>
-        <h1 className={styles.panelTitle}>{t("title")}</h1>
-        <ol className={styles.steps} aria-label={t("title")}>
-            <li className={step === 1 ? styles.stepOn : styles.stepOff} aria-current={step === 1 ? "step" : undefined}>
-              <span className={styles.stepNum} aria-hidden="true">
-                1.
-              </span>
-              {t("step1")}
-            </li>
-            <li className={step === 2 ? styles.stepOn : styles.stepOff} aria-current={step === 2 ? "step" : undefined}>
-              <span className={styles.stepNum} aria-hidden="true">
-                2.
-              </span>
-              {t("step2")}
-            </li>
+        <div className={styles.ikHead}>
+          <h1 className={styles.panelTitle}>{t("title")}</h1>
+          <ol className={styles.ikSteps} aria-label={t("title")}>
+            {stepItem(1, t("step1"))}
+            <li className={styles.ikLine} aria-hidden="true" />
+            {stepItem(2, t("step2"))}
           </ol>
-        <div className={step === 2 ? styles.layout : undefined}>
+        </div>
+        <div className={styles.ikCols}>
           <div>
             {step === 1 ? (
               <form
+                id="intake-step1"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (step1Ready) previewMutation.mutate();
                 }}
               >
-                <div className={styles.grid2}>
-                <label className={styles.field}>
+                <label className={styles.ikLabel}>
                   {t("field_project")}
-                  <select value={form.projectId} onChange={(e) => set({ projectId: e.target.value })}>
+                  <select
+                    className={styles.ikSelect}
+                    value={form.projectId}
+                    onChange={(e) => set({ projectId: e.target.value })}
+                  >
                     <option value="">{t("project_placeholder")}</option>
                     {projects.data?.items.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -231,23 +301,87 @@ export function IntakeScreen() {
                     ))}
                   </select>
                 </label>
-                  <label className={styles.field}>
-                    {t("field_tz")}
-                    <input type="text" value={form.tz} onChange={(e) => set({ tz: e.target.value })} />
-                  </label>
+                <div
+                  className={styles.ikGroup}
+                  role="group"
+                  aria-label={t("field_reason")}
+                >
+                  <span className={styles.ikLabelText}>
+                    {t("field_reason")}
+                  </span>
+                  <div className={styles.ikSeg}>
+                    {REASONS.map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        aria-pressed={form.reason === r}
+                        className={
+                          form.reason === r ? styles.ikSegOn : undefined
+                        }
+                        onClick={() =>
+                          set({ reason: form.reason === r ? "" : r })
+                        }
+                      >
+                        {labelFor("check_reason", r)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <hr className={styles.ikHr} />
+                <span className={styles.ikLabelText}>{t("field_period")}</span>
+                <div className={styles.grid2}>
                   <label className={styles.field}>
                     {t("field_period_start")}
-                    <input type="date" value={form.start} onChange={(e) => set({ start: e.target.value })} />
+                    <input
+                      type="date"
+                      value={form.start}
+                      onChange={(e) => set({ start: e.target.value })}
+                    />
                   </label>
                   <label className={styles.field}>
                     {t("field_period_end")}
-                    <input type="date" value={form.end} onChange={(e) => set({ end: e.target.value })} />
+                    <input
+                      type="date"
+                      value={form.end}
+                      onChange={(e) => set({ end: e.target.value })}
+                    />
                   </label>
-                <label className={styles.field}>
-                  {t("field_reference_date")}
-                  <input type="date" value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
-                </label>
+                  <label className={styles.field}>
+                    {t("field_reference_date")}
+                    <input
+                      type="date"
+                      value={form.reference}
+                      onChange={(e) => set({ reference: e.target.value })}
+                    />
+                  </label>
+                  <label className={styles.field}>
+                    {t("field_tz")}
+                    <input
+                      type="text"
+                      value={form.tz}
+                      onChange={(e) => set({ tz: e.target.value })}
+                    />
+                  </label>
                 </div>
+                {form.start !== "" && form.end !== "" && !periodInvalid ? (
+                  <div className={styles.ikTimeline}>
+                    <div className={styles.ikTrack}>
+                      <i />
+                      <span>
+                        {t("field_reference_date")}{" "}
+                        {form.reference === "" ? "-" : form.reference}
+                      </span>
+                    </div>
+                    <div className={styles.ikEnds}>
+                      <span>
+                        {t("side_period")} <b>{form.start}</b>
+                      </span>
+                      <span>
+                        ~ <b>{form.end}</b>
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
                 {periodInvalid ? (
                   <p role="alert" className={styles.error}>
                     {t("invalid_period")}
@@ -258,22 +392,19 @@ export function IntakeScreen() {
                     {errorText(previewMutation.error)}
                   </p>
                 ) : null}
-                <div className={styles.footer}>
-                  <Link className={styles.ghost} href="/projects">
-                    <span aria-hidden="true">‹</span> {t("back")}
-                  </Link>
-                  <Button kind="primary" type="submit" disabled={!step1Ready || previewMutation.isPending}>
-                    {previewMutation.isPending ? t("checking") : <>{t("next")} <span aria-hidden="true">→</span></>}
-                  </Button>
-                </div>
               </form>
             ) : (
               <div>
-                {preview ? <PreviewView preview={preview} pid={form.projectId} /> : null}
+                {preview ? (
+                  <PreviewView preview={preview} pid={form.projectId} />
+                ) : null}
                 {existing ? (
                   <div className={styles.notice} role="status">
                     <strong>{t("existing_title")}</strong>{" "}
-                    <Link className={styles.link} href={`/runs/${existing.id}/progress`}>
+                    <Link
+                      className={styles.link}
+                      href={`/runs/${existing.id}/progress`}
+                    >
                       {t("existing_open")} ({existing.run_no})
                     </Link>
                   </div>
@@ -283,22 +414,57 @@ export function IntakeScreen() {
                     {errorText(submitMutation.error)}
                   </p>
                 ) : null}
-                {!canSubmit ? <p className={styles.muted}>{t("forbidden_reason")}</p> : null}
-                <div className={styles.footer}>
-                  <Button onClick={() => setStep(1)}>{t("prev")}</Button>
-                  <Button
-                    kind="primary"
-                    disabled={!canSubmit || !preview || preview.inputs.length === 0 || submitMutation.isPending}
-                    title={canSubmit ? undefined : t("forbidden_reason")}
-                    onClick={() => submitMutation.mutate()}
-                  >
-                    {submitMutation.isPending ? t("submitting") : t("submit")}
-                  </Button>
-                </div>
+                {!canSubmit ? (
+                  <p className={styles.muted}>{t("forbidden_reason")}</p>
+                ) : null}
               </div>
             )}
           </div>
-          {step === 2 ? <SidePanel form={form} projectName={projectName} onFix={() => setStep(1)} /> : null}
+          <SidePanel
+            form={form}
+            projectName={projectName}
+            onFix={step === 2 ? () => setStep(1) : undefined}
+            ready={ready}
+          />
+        </div>
+        <div className={styles.ikFoot}>
+          <Link className={styles.ghost} href="/projects">
+            <span aria-hidden="true">‹</span> {t("back")}
+          </Link>
+          {step === 2 ? (
+            <Button onClick={() => setStep(1)}>{t("prev")}</Button>
+          ) : null}
+          <span className={styles.spacer} />
+          {step === 1 ? (
+            <Button
+              kind="primary"
+              type="submit"
+              form="intake-step1"
+              disabled={!step1Ready || previewMutation.isPending}
+            >
+              {previewMutation.isPending ? (
+                t("checking")
+              ) : (
+                <>
+                  {t("next")} <span aria-hidden="true">→</span>
+                </>
+              )}
+            </Button>
+          ) : (
+            <Button
+              kind="primary"
+              disabled={
+                !canSubmit ||
+                !preview ||
+                preview.inputs.length === 0 ||
+                submitMutation.isPending
+              }
+              title={canSubmit ? undefined : t("forbidden_reason")}
+              onClick={() => submitMutation.mutate()}
+            >
+              {submitMutation.isPending ? t("submitting") : t("submit")}
+            </Button>
+          )}
         </div>
       </section>
     </div>

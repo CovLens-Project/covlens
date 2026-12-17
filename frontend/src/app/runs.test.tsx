@@ -81,7 +81,7 @@ describe("intake two steps", () => {
   it("step 2 lists selected versions without a mock badge and the excluded version with its reason", async () => {
     render(wrap(<IntakeScreen />));
     await toStep2(PID_VL);
-    expect(screen.getByText("VL_조건서.pdf", { selector: "td" })).toBeTruthy();
+    expect(screen.getByText("VL_조건서.pdf", { selector: "span" })).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const ex = screen.getByRole("region", { name: L.run_intake.exclusions_title });
     expect(within(ex).getByText(new RegExp(L.exclusion_reason.superseded))).toBeTruthy();

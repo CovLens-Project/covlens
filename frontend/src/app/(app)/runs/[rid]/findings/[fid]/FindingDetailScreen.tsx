@@ -4,17 +4,46 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 import { LABELS_KO, type components } from "@covlens/contracts";
-import { Badge, FlagBadges } from "../../../../../../components/ui";
+import {
+  Badge,
+  FlagBadges,
+  Icon,
+} from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatNumber, nameOr, unitName } from "../../../../../../lib/format";
+import {
+  fill,
+  formatNumber,
+  nameOr,
+  unitName,
+} from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
-import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
-import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
+import {
+  ClauseText,
+  ColumnHeads,
+  ViewSwitch,
+  type View,
+} from "../../../../projects/[pid]/ClauseTextView";
+import {
+  NotRedistributable,
+  PageImageBox,
+} from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
 import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
-import { consistencyLabel, describeEvidence, flagsOf, codFacts, marginHours, delayText, otherCalcs, show, showQuantity, t, type CodFacts } from "../format";
+import {
+  consistencyLabel,
+  describeEvidence,
+  flagsOf,
+  codFacts,
+  marginHours,
+  delayText,
+  otherCalcs,
+  show,
+  showQuantity,
+  t,
+  type CodFacts,
+} from "../format";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
@@ -22,7 +51,13 @@ type CalcRecord = components["schemas"]["CalcRecord"];
 
 const CALC_VALUES: Record<string, string> = LABELS_KO.calc_value;
 
-function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readonly Evidence[] }) {
+function CalcRecordView({
+  calc,
+  evidence,
+}: {
+  calc: CalcRecord;
+  evidence: readonly Evidence[];
+}) {
   const source = (id: string | null | undefined) => {
     if (!id) return t("no_value");
     const e = evidence.find((x) => x.evidence_id === id);
@@ -33,8 +68,11 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
   return (
     <div data-calc={calc.formula_id}>
       <p>
-        {t("formula")}: <strong>{nameOr(LABELS_KO.formula_name, calc.formula_id)}</strong>
-        {calc.formula_version ? ` · ${t("formula_version")} ${calc.formula_version}` : ""}
+        {t("formula")}:{" "}
+        <strong>{nameOr(LABELS_KO.formula_name, calc.formula_id)}</strong>
+        {calc.formula_version
+          ? ` · ${t("formula_version")} ${calc.formula_version}`
+          : ""}
       </p>
       <table className={styles.calc} aria-label={t("calc_inputs")}>
         <thead>
@@ -60,7 +98,16 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
         <ul className={runStyles.list} aria-label={t("calc_output")}>
           {outputs.map(([name, value]) => (
             <li key={name}>
-              {nameOr(CALC_VALUES, name)}: <strong>{typeof value === "boolean" ? (value ? t("yes") : t("no")) : typeof value === "number" ? formatNumber(value) : (value ?? t("no_value"))}</strong>
+              {nameOr(CALC_VALUES, name)}:{" "}
+              <strong>
+                {typeof value === "boolean"
+                  ? value
+                    ? t("yes")
+                    : t("no")
+                  : typeof value === "number"
+                    ? formatNumber(value)
+                    : (value ?? t("no_value"))}
+              </strong>
             </li>
           ))}
         </ul>
@@ -78,27 +125,53 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
 function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
   const head = (
     <p>
-      <strong>{labelFor("evidence_kind", e.kind)}</strong> · {describeEvidence(e)}
+      <strong>{labelFor("evidence_kind", e.kind)}</strong> ·{" "}
+      {describeEvidence(e)}
       {e.kind === "model_cell" ? ` · ${show(e.value)}` : ""}
-      {e.kind === "model_cell" && e.model_version ? ` · ${fill(t("model_version"), { version: e.model_version })}` : ""}
+      {e.kind === "model_cell" && e.model_version
+        ? ` · ${fill(t("model_version"), { version: e.model_version })}`
+        : ""}
       {e.kind === "calc" ? ` · ${show(e.result)}` : ""}
-     
     </p>
   );
-  if (e.kind !== "clause") return <li className={styles.evidence} data-evidence-kind={e.kind}>{head}</li>;
+  if (e.kind !== "clause")
+    return (
+      <li className={styles.evidence} data-evidence-kind={e.kind}>
+        {head}
+      </li>
+    );
   return (
     <li className={styles.evidence} data-evidence-kind="clause">
       {head}
       {(e.cross_references ?? []).map((x) => (
-        <p key={`${x.written}|${x.suggested}`} className={runStyles.muted}>{fill(t("xref_note"), { written: x.written, suggested: x.suggested })}</p>
+        <p key={`${x.written}|${x.suggested}`} className={runStyles.muted}>
+          {fill(t("xref_note"), { written: x.written, suggested: x.suggested })}
+        </p>
       ))}
-      <ClauseText view={view} excerpt={e.excerpt} translation={{ status: e.translation_status, text_ko: e.translation_ko }} />
+      <ClauseText
+        view={view}
+        excerpt={e.excerpt}
+        translation={{
+          status: e.translation_status,
+          text_ko: e.translation_ko,
+        }}
+      />
       {e.page_image_url ? (
         <>
           <p className={runStyles.muted}>
-            {t("page_image")} · {e.page !== null && e.page !== undefined ? fill(t("clause_page"), { page: e.page }) : ""}
+            {t("page_image")} ·{" "}
+            {e.page !== null && e.page !== undefined
+              ? fill(t("clause_page"), { page: e.page })
+              : ""}
           </p>
-          <PageImageBox url={e.page_image_url} alt={fill(t("page_image_alt"), { doc: e.document_title, page: e.page ?? 0 })} bboxes={e.bbox ? [e.bbox] : []} />
+          <PageImageBox
+            url={e.page_image_url}
+            alt={fill(t("page_image_alt"), {
+              doc: e.document_title,
+              page: e.page ?? 0,
+            })}
+            bboxes={e.bbox ? [e.bbox] : []}
+          />
         </>
       ) : (
         // No signed URL means the document is not redistributable (05 §1): excerpt and source link only.
@@ -115,14 +188,27 @@ function CodPanel({ cod }: { cod: CodFacts }) {
       <dd>{value ?? t("no_value")}</dd>
     </div>
   );
-  const yesNo = (v: boolean | undefined, yes: string, no: string) => (v === undefined ? undefined : v ? yes : no);
+  const yesNo = (v: boolean | undefined, yes: string, no: string) =>
+    v === undefined ? undefined : v ? yes : no;
   return (
     <dl className={styles.codDates} aria-label={t("cod_title")}>
       {row("contract_cod", t("cod_contract"), cod.contractCod)}
       {row("actual_cod", t("cod_actual"), cod.actualCod)}
       {row("delay_days", t("cod_delay"), delayText(cod.delayDays))}
-      {row("termination_from", t("cod_termination"), cod.terminationFrom === undefined ? undefined : `${cod.terminationFrom} (${yesNo(cod.terminationReached, t("cod_reached"), t("cod_not_reached")) ?? t("no_value")})`)}
-      {row("change_limit", t("cod_change_limit"), cod.changeLimit === undefined ? undefined : `${cod.changeLimit} (${yesNo(cod.withinLimit, t("cod_within"), t("cod_beyond")) ?? t("no_value")})`)}
+      {row(
+        "termination_from",
+        t("cod_termination"),
+        cod.terminationFrom === undefined
+          ? undefined
+          : `${cod.terminationFrom} (${yesNo(cod.terminationReached, t("cod_reached"), t("cod_not_reached")) ?? t("no_value")})`,
+      )}
+      {row(
+        "change_limit",
+        t("cod_change_limit"),
+        cod.changeLimit === undefined
+          ? undefined
+          : `${cod.changeLimit} (${yesNo(cod.withinLimit, t("cod_within"), t("cod_beyond")) ?? t("no_value")})`,
+      )}
     </dl>
   );
 }
@@ -137,23 +223,46 @@ function Directions({ f }: { f: FindingDetail }) {
   return (
     <div className={styles.cards}>
       <section className={styles.card} aria-label={t("consistency_title")}>
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Icon name="layers" size={20} />
+        </span>
         <h3>{t("consistency_title")}</h3>
-        <p className={styles.big}>{c ? consistencyLabel(c.result) : t("no_value")}</p>
-        <p>{t("contract_value")}: {show(c?.contract_value)}</p>
-        <p>{t("model_value")}: {show(c?.model_value)}</p>
+        <p className={styles.big}>
+          {c ? consistencyLabel(c.result) : t("no_value")}
+        </p>
+        <p>
+          {t("contract_value")}: {show(c?.contract_value)}
+        </p>
+        <p>
+          {t("model_value")}: {show(c?.model_value)}
+        </p>
       </section>
       <section className={styles.card} aria-label={t("compliance_title")}>
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Icon name="check" size={20} />
+        </span>
         <h3>{t("compliance_title")}</h3>
-        <p className={styles.big}>{cod ? show(cod.actualCod) : show(p?.value)}</p>
-        <p>{t("threshold")}: {cod ? show(cod.contractCod) : show(p?.threshold)}</p>
+        <p className={styles.big}>
+          {cod ? show(cod.actualCod) : show(p?.value)}
+        </p>
         <p>
-          {cod ? t("cod_delay") : t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
+          {t("threshold")}: {cod ? show(cod.contractCod) : show(p?.threshold)}
+        </p>
+        <p>
+          {cod ? t("cod_delay") : t("margin")}:{" "}
+          {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)}{" "}
+          {hours}
         </p>
       </section>
       <section className={styles.card} aria-label={t("deviation_title")}>
+        <span className={styles.cardIcon} aria-hidden="true">
+          <Icon name="alert" size={20} />
+        </span>
         <h3>{t("deviation_title")}</h3>
         <p className={styles.big}>{d ? showQuantity(d) : t("no_value")}</p>
-        <p>{d ? (d.material ? t("material") : t("not_material")) : t("no_value")}</p>
+        <p>
+          {d ? (d.material ? t("material") : t("not_material")) : t("no_value")}
+        </p>
       </section>
     </div>
   );
@@ -162,7 +271,9 @@ function Directions({ f }: { f: FindingDetail }) {
 function Body({ rid, f }: { rid: string; f: FindingDetail }) {
   const [view, setView] = useState<View>("both");
   const hasClause = f.evidence.some((e) => e.kind === "clause");
-  const calcs: { key: string; calc: CalcRecord }[] = f.compliance?.calc ? [{ key: "compliance", calc: f.compliance.calc }] : [];
+  const calcs: { key: string; calc: CalcRecord }[] = f.compliance?.calc
+    ? [{ key: "compliance", calc: f.compliance.calc }]
+    : [];
   const others = otherCalcs(f);
   const cod = codFacts(f);
   const ex = f.explanation;
@@ -172,130 +283,184 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
         <Link className={runStyles.ghost} href={`/runs/${rid}/findings`}>
           {t("back")}
         </Link>
+        <Link className={runStyles.primary} href={`/runs/${rid}/review`}>
+          {t("go_checklist")}
+        </Link>
       </div>
-      <section className={runStyles.panel} aria-label={t("lead_in_detail")}>
-        <div className={runStyles.row}>
-          <Badge verdict={f.verdict} />
-          <FlagBadges flags={flagsOf(f)} />
-          {f.overridden_by_review ? <span className={runStyles.muted}>{t("overridden")}</span> : null}
-        </div>
-        <h1 className={runStyles.title}>
-          {rowTitle(f.item_key, f.title)}
-        </h1>
-        {f.next_test_date ? <p className={runStyles.muted}>{t("next_test_date")} {f.next_test_date}</p> : null}
-        {f.verdict === "undeterminable" ? (
-          <div className={styles.reason} role="note" aria-label={t("reason_title")}>
-            <h2>{t("reason_title")}</h2>
-            {f.reason_codes.length === 0 ? (
-              <p>{t("no_value")}</p>
-            ) : (
-              <ul className={runStyles.list}>
-                {f.reason_codes.map((code) => (
-                  <li key={code}>{labelFor("reason_code", code)}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : f.reason_codes.length > 0 ? (
-          <p>
-            {t("reasons_title")}: {f.reason_codes.map((code) => labelFor("reason_code", code)).join(" · ")}
-          </p>
-        ) : null}
-        <Directions f={f} />
-      </section>
-
-      <section className={runStyles.panel} aria-label={t("calc_title")}>
-        <h2>{t("calc_title")}</h2>
-        {cod ? <CodPanel cod={cod} /> : null}
-        {calcs.length === 0 && others.length === 0 ? <p className={runStyles.muted}>{t("calc_none")}</p> : calcs.map((c) => <CalcRecordView key={c.key} calc={c.calc} evidence={f.evidence} />)}
-        {others.length > 0 ? (
-          <>
-            <h3>{t("calc_other")}</h3>
-            {others.map((c) => (
-              <CalcRecordView key={c.formula_id} calc={c} evidence={f.evidence} />
-            ))}
-          </>
-        ) : null}
-      </section>
-
-      <section className={runStyles.panel} aria-label={t("evidence_title")}>
-        <h2>{t("evidence_title")}</h2>
-        {hasClause ? (
-          <>
-            <ViewSwitch view={view} onChange={setView} />
-            {view === "both" ? <ColumnHeads /> : null}
-          </>
-        ) : null}
-        {f.evidence.length === 0 ? (
-          <p className={runStyles.muted}>{t("evidence_none")}</p>
-        ) : (
-          <ul className={styles.evidenceList}>
-            {f.evidence.map((e) => (
-              <EvidenceItem key={e.evidence_id} e={e} view={view} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className={runStyles.panel} aria-label={t("explain_title")}>
-        <h2>
-          {t("explain_title")} {ex?.unexplained ? <Badge flag="unexplained" /> : null}
-        </h2>
-        {!ex ? (
-          <p className={runStyles.muted}>{t("explain_none")}</p>
-        ) : (
-          <>
-            {ex.residual_ratio !== null && ex.residual_ratio !== undefined ? (
-              <p>
-                {t("residual")}: {show(ex.residual_ratio)}
-              </p>
+      <div className={runStyles.panel}>
+        <section aria-label={t("lead_in_detail")}>
+          <div className={runStyles.row}>
+            <Badge verdict={f.verdict} />
+            <FlagBadges flags={flagsOf(f)} />
+            {f.overridden_by_review ? (
+              <span className={runStyles.muted}>{t("overridden")}</span>
             ) : null}
-            <h3>{t("hypotheses_title")}</h3>
+          </div>
+          <h1 className={runStyles.title}>{rowTitle(f.item_key, f.title)}</h1>
+          {f.next_test_date ? (
+            <p className={runStyles.muted}>
+              {t("next_test_date")} {f.next_test_date}
+            </p>
+          ) : null}
+          {f.verdict === "undeterminable" ? (
+            <div
+              className={styles.reason}
+              role="note"
+              aria-label={t("reason_title")}
+            >
+              <h2>{t("reason_title")}</h2>
+              {f.reason_codes.length === 0 ? (
+                <p>{t("no_value")}</p>
+              ) : (
+                <ul className={runStyles.list}>
+                  {f.reason_codes.map((code) => (
+                    <li key={code}>{labelFor("reason_code", code)}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : f.reason_codes.length > 0 ? (
+            <p>
+              {t("reasons_title")}:{" "}
+              {f.reason_codes
+                .map((code) => labelFor("reason_code", code))
+                .join(" · ")}
+            </p>
+          ) : null}
+          <Directions f={f} />
+        </section>
+
+        <section className={styles.sec} aria-label={t("calc_title")}>
+          <h2>{t("calc_title")}</h2>
+          {cod ? <CodPanel cod={cod} /> : null}
+          {calcs.length === 0 && others.length === 0 ? (
+            <p className={runStyles.muted}>{t("calc_none")}</p>
+          ) : (
+            calcs.map((c) => (
+              <CalcRecordView key={c.key} calc={c.calc} evidence={f.evidence} />
+            ))
+          )}
+          {others.length > 0 ? (
+            <>
+              <h3>{t("calc_other")}</h3>
+              {others.map((c) => (
+                <CalcRecordView
+                  key={c.formula_id}
+                  calc={c}
+                  evidence={f.evidence}
+                />
+              ))}
+            </>
+          ) : null}
+        </section>
+
+        <section className={styles.sec} aria-label={t("evidence_title")}>
+          <h2>{t("evidence_title")}</h2>
+          {hasClause ? (
+            <>
+              <ViewSwitch view={view} onChange={setView} />
+              {view === "both" ? <ColumnHeads /> : null}
+            </>
+          ) : null}
+          {f.evidence.length === 0 ? (
+            <p className={runStyles.muted}>{t("evidence_none")}</p>
+          ) : (
             <ul className={styles.evidenceList}>
-              {ex.hypotheses?.map((h) => (
-                <li key={h.text} className={styles.evidence} data-outcome={h.outcome}>
-                  <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong> · {h.text}
-                  {h.evidence && h.evidence.length > 0 ? <span className={styles.sub}>{h.evidence.map(describeEvidence).join(" · ")}</span> : null}
-                </li>
+              {f.evidence.map((e) => (
+                <EvidenceItem key={e.evidence_id} e={e} view={view} />
               ))}
             </ul>
-            {ex.questions && ex.questions.length > 0 ? (
-              <>
-                <h3>{t("questions_title")}</h3>
-                <ol>
-                  {ex.questions.map((q) => (
-                    <li key={q}>{q}</li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-          </>
-        )}
-      </section>
-
-      {f.interpretation_results && f.interpretation_results.length > 0 ? (
-        <section className={runStyles.panel} aria-label={t("interp_title")}>
-          <h2>{t("interp_title")}</h2>
-          <p className={runStyles.muted}>{t("interp_note")}</p>
-          <div className={styles.interp}>
-            {f.interpretation_results.map((r) => (
-              <div key={r.label} className={styles.card} data-interpretation={r.label}>
-                <h3>{r.label}</h3>
-                <p>{r.description}</p>
-                <Badge verdict={r.verdict} />
-                {r.calc ? <CalcRecordView calc={r.calc} evidence={f.evidence} /> : null}
-              </div>
-            ))}
-          </div>
+          )}
         </section>
-      ) : null}
+
+        <section className={styles.sec} aria-label={t("explain_title")}>
+          <h2>
+            {t("explain_title")}{" "}
+            {ex?.unexplained ? <Badge flag="unexplained" /> : null}
+          </h2>
+          {!ex ? (
+            <p className={runStyles.muted}>{t("explain_none")}</p>
+          ) : (
+            <>
+              {ex.residual_ratio !== null && ex.residual_ratio !== undefined ? (
+                <p>
+                  {t("residual")}: {show(ex.residual_ratio)}
+                </p>
+              ) : null}
+              <h3>{t("hypotheses_title")}</h3>
+              <ul className={styles.evidenceList}>
+                {ex.hypotheses?.map((h) => (
+                  <li
+                    key={h.text}
+                    className={styles.evidence}
+                    data-outcome={h.outcome}
+                  >
+                    <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>{" "}
+                    · {h.text}
+                    {h.evidence && h.evidence.length > 0 ? (
+                      <span className={styles.sub}>
+                        {h.evidence.map(describeEvidence).join(" · ")}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {ex.questions && ex.questions.length > 0 ? (
+                <>
+                  <h3>{t("questions_title")}</h3>
+                  <ol>
+                    {ex.questions.map((q) => (
+                      <li key={q}>{q}</li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
+            </>
+          )}
+        </section>
+
+        {f.interpretation_results && f.interpretation_results.length > 0 ? (
+          <section className={styles.sec} aria-label={t("interp_title")}>
+            <h2>{t("interp_title")}</h2>
+            <p className={runStyles.muted}>{t("interp_note")}</p>
+            <div className={styles.interp}>
+              {f.interpretation_results.map((r) => (
+                <div
+                  key={r.label}
+                  className={styles.card}
+                  data-interpretation={r.label}
+                >
+                  <h3>{r.label}</h3>
+                  <p>{r.description}</p>
+                  <Badge verdict={r.verdict} />
+                  {r.calc ? (
+                    <CalcRecordView calc={r.calc} evidence={f.evidence} />
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
     </>
   );
 }
 
-export function FindingDetailScreen({ rid, fid }: { rid: string; fid: string }) {
-  const q = useQuery({ queryKey: ["finding", fid], queryFn: () => api.get("/v1/findings/{fid}", { params: { fid } }) });
-  const run = useQuery({ queryKey: ["run", rid], queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }) });
+export function FindingDetailScreen({
+  rid,
+  fid,
+}: {
+  rid: string;
+  fid: string;
+}) {
+  const q = useQuery({
+    queryKey: ["finding", fid],
+    queryFn: () => api.get("/v1/findings/{fid}", { params: { fid } }),
+  });
+  const run = useQuery({
+    queryKey: ["run", rid],
+    queryFn: () => api.get("/v1/runs/{rid}", { params: { rid } }),
+  });
   const content = (
     <>
       {q.isPending ? <p role="status">{t("detail_loading")}</p> : null}

@@ -146,7 +146,7 @@ describe("labelFor shell groups", () => {
 });
 
 describe("Badge in a table", () => {
-  it("keeps the label but drops the pill for undeterminable only", () => {
+  it("shows a dot plus the name for normal and undeterminable, and keeps the tinted pill for the rest", () => {
     render(
       <>
         <Badge verdict="undeterminable" inTable />
@@ -155,7 +155,7 @@ describe("Badge in a table", () => {
       </>,
     );
     expect(screen.getByText(LABELS_KO.verdict.undeterminable).className).toMatch(/dot/);
-    expect(screen.getByText(LABELS_KO.verdict.normal).className).not.toMatch(/dot/);
+    expect(screen.getByText(LABELS_KO.verdict.normal).className).toMatch(/dot/);
     expect(screen.getByText(LABELS_KO.verdict.suspected_breach).className).not.toMatch(/dot/);
   });
 });
