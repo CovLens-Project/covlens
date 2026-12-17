@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { PID_AT, PID_VL } from "../mocks/data";
+import { dashboard } from "../mocks/dashboard";
 import { currentPath, currentQuery, resetNavigation } from "../mocks/navigation";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -49,6 +50,25 @@ describe("dashboard", () => {
     expect(screen.getAllByRole("link", { name: "Viking Link" })[0]?.getAttribute("href")).toBe(`/projects/${PID_VL}`);
     expect(screen.getByText("VL-001-R2")).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
+  });
+
+  it("falls back to start ~ end for a null period label, shows - for null counts, and reads an ISO range as a range", async () => {
+    const base = dashboard("2030q2");
+    const run = { ...base.risky_assets[0]!.latest_run!, period_label: null, counts: null, period_start: "2030-04-01", period_end: "2030-06-30" };
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/dashboard`, () =>
+        HttpResponse.json({
+          ...base,
+          risky_assets: [{ ...base.risky_assets[0]!, latest_run: run }],
+          recent_runs: [{ ...base.recent_runs[0]!, period_label: "2025-04-01/2026-03-31" }],
+        }),
+      ),
+    );
+    render(wrap(<Dashboard />));
+    expect(await screen.findByText("2030-04-01 ~ 2030-06-30")).toBeTruthy();
+    expect(await screen.findByText("2025-04-01 ~ 2026-03-31")).toBeTruthy();
+    expect(screen.queryByText(L.projects.no_verdict)).toBeNull();
+    expect(document.body.textContent).not.toContain("2025-04-01/2026-03-31");
   });
 
   it("puts the chosen period in the URL", async () => {

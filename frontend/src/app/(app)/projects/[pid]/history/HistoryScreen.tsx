@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
-import { formatDateTime } from "../../../../../lib/format";
+import { formatDateTime, periodText } from "../../../../../lib/format";
 import { AssetThumb } from "../../AssetThumb";
 import { ProjectFrame, useProject } from "../ProjectHeader";
 import { useAssetRuns } from "../useAssetRuns";
@@ -32,7 +32,7 @@ export function HistoryScreen({ pid }: { pid: string }) {
   const reports = useQuery({ queryKey: ["reports", { project_id: pid }], queryFn: () => api.get("/v1/reports", { query: { project_id: pid } }) });
   const type: AssetType | undefined = project.data?.profile?.asset_type;
   const name = project.data?.name ?? "";
-  const periodByRun = new Map((runs.data?.items ?? []).map((r) => [r.id, r.period_label ?? `${r.period.start} ~ ${r.period.end}`]));
+  const periodByRun = new Map((runs.data?.items ?? []).map((r) => [r.id, periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? ""]));
   const asset = (
     <span className={styles.row}>
       <AssetThumb type={type} /> {name}

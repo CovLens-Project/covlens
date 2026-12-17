@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { Pager, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill } from "../../../lib/format";
+import { fill, periodText } from "../../../lib/format";
 import { AssetForm } from "./AssetForm";
 import { AssetCell, ReadinessTag, VerdictSummary, riskRank } from "./AssetCell";
 import styles from "./ProjectList.module.css";
@@ -127,7 +127,7 @@ export function ProjectList() {
       header: <HeadFilter label={t("col_readiness")} value={filters.readiness} options={distinct(items, readinessOf, "readiness")} onChange={setFilter("readiness")} />,
       render: (p) => <ReadinessTag readiness={p.readiness} />,
     },
-    { key: "check", header: t("col_latest_check"), render: (p) => p.latest_run?.period_label ?? t("none") },
+    { key: "check", header: t("col_latest_check"), render: (p) => (p.latest_run ? periodText(p.latest_run) : null) ?? t("none") },
     { key: "verdict", header: t("col_verdict"), render: (p) => <VerdictSummary counts={p.latest_run?.counts} /> },
     {
       key: "review",

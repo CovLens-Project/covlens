@@ -7,7 +7,7 @@ import { MOCK_API_BASE, MOCK_USERS, errorBody } from "../mocks/handlers";
 import { server } from "../mocks/server";
 import { RID_R1, RID_R2 } from "../mocks/findings";
 import { currentPath, resetNavigation } from "../mocks/navigation";
-import { PUB_AT1, PUB_AT2, PUB_VL1 } from "../mocks/reports";
+import { PUB_AT1, PUB_AT2, PUB_VL1, publicationOf } from "../mocks/reports";
 import { checkAll, checklistOf, decisionsOf, draftVersionsOf, publishOf, putDraft } from "../mocks/review";
 import { peekRun, resetRuns, setRunStatus } from "../mocks/runs";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
@@ -195,6 +195,14 @@ describe("publish (screens 45, 46)", () => {
 });
 
 describe("publication (screen 47)", () => {
+  it("leaves no empty piece in the header when the period label is missing", async () => {
+    server.use(http.get(`${MOCK_API_BASE}/v1/publications/:pubid`, () => HttpResponse.json({ ...publicationOf(PUB_AT2)!, period_label: null })));
+    render(wrap(<PublicationScreen pubid={PUB_AT2} />));
+    const meta = (await screen.findByText(/담당자 승인/)).textContent ?? "";
+    expect(meta).not.toMatch(/·\s*·/);
+    expect(meta.startsWith("·")).toBe(false);
+  });
+
   it("shows the verdict table, cause report, watchlist, questionnaire, comment and the previous version link", async () => {
     render(wrap(<PublicationScreen pubid={PUB_AT2} />));
     expect(await screen.findByText(L.publication.verdict_table)).toBeTruthy();

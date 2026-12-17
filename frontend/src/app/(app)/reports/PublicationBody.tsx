@@ -1,6 +1,6 @@
 import { LABELS_KO, type Flag, type Verdict, type components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../components/ui";
-import { fill } from "../../../lib/format";
+import { fill, joinMeta, periodText } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { watchlistReason } from "../../../lib/watchlist";
 import { MarketItems } from "../runs/MarketItems";
@@ -36,7 +36,7 @@ export function ReportDoc({ name, period, date, sections, children }: { name: st
   return (
     <div className={styles.doc}>
       <h3>{name}</h3>
-      <p className={styles.rmeta}>{date ? fill(t("doc_meta"), { period, date }) : period}</p>
+      <p className={styles.rmeta}>{joinMeta([period && periodText({ period_label: period }), date ? fill(t("reference_date"), { date }) : null])}</p>
       <ol>
         {children}
         <ReportSections sections={sections} />

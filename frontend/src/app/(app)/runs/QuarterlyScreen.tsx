@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { formatDateTime } from "../../../lib/format";
+import { formatDateTime, periodText } from "../../../lib/format";
 import { RetryRun } from "./RetryRun";
 import styles from "./quarterly.module.css";
 
@@ -18,7 +18,7 @@ type AssetType = components["schemas"]["AssetType"];
 const t = (key: string) => labelFor("quarterly", key);
 const NOT_RECEIVED = "not_received";
 
-const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
+const periodOf = (r: RunSummary) => periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? "";
 const yearOf = (d: string | null | undefined) => (d ? d.slice(0, 4) : "");
 
 type Filters = { asset: string; period: string; status: string; year: string; latest: boolean };

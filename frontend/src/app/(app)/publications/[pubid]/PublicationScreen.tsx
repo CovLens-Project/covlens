@@ -5,7 +5,7 @@ import Link from "next/link";
 import { LABELS_KO } from "@covlens/contracts";
 import { api } from "../../../../lib/api";
 import { errorText } from "../../../../lib/errors";
-import { fill, formatDateTime } from "../../../../lib/format";
+import { fill, formatDateTime, joinMeta, periodText } from "../../../../lib/format";
 import { PublicationDoc, PublicationExtras } from "../../reports/PublicationBody";
 import styles from "../../reports/reports.module.css";
 
@@ -31,7 +31,7 @@ export function PublicationScreen({ pubid }: { pubid: string }) {
       </p>
       <section className={styles.panel} aria-labelledby="pub-title">
         <h2 id="pub-title">{fill(p("page_title"), { version: pub.version })}</h2>
-        <p className={styles.meta}>{fill(p("meta"), { asset: pub.project?.name ?? "", period: pub.period_label ?? "", run: pub.run_no ?? "", at: formatDateTime(pub.published_at) })}</p>
+        <p className={styles.meta}>{joinMeta([pub.project?.name, pub.period_label && periodText({ period_label: pub.period_label }), pub.run_no, fill(p("approved_at"), { at: formatDateTime(pub.published_at) })])}</p>
         <div className={styles.rpv}>
           <div>
             <PublicationDoc pub={pub} />

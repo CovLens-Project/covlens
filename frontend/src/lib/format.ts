@@ -54,3 +54,17 @@ export function groupDecimal(value: unknown): string {
   if (!m) return value;
   return `${m[1]}${m[2]!.replace(/\B(?=(\d{3})+$)/g, ",")}${m[3] ?? ""}`;
 }
+
+// The backend sends "2025-04-01/2026-03-31" for an unnamed period; people read it as a range.
+const ISO_RANGE = /^(\d{4}-\d{2}-\d{2})\/(\d{4}-\d{2}-\d{2})$/;
+
+// Period of a run: its label, else start ~ end, else null (the caller shows "-").
+export function periodText(r: { period_label?: string | null; period_start?: string | null; period_end?: string | null }): string | null {
+  if (r.period_label) return r.period_label.replace(ISO_RANGE, "$1 ~ $2");
+  return r.period_start && r.period_end ? `${r.period_start} ~ ${r.period_end}` : null;
+}
+
+// Joins the parts that exist so a missing one leaves no empty " ·  · " piece.
+export function joinMeta(parts: readonly (string | null | undefined)[]): string {
+  return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" · ");
+}

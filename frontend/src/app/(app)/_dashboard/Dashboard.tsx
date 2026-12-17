@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { Icon, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, periodText } from "../../../lib/format";
 import { AssetCell, VerdictSummary } from "../projects/AssetCell";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./dashboard.module.css";
@@ -76,7 +76,7 @@ const RISK_COLUMNS: readonly Column<ProjectSummary>[] = [
   { key: "country", header: t("col_country"), render: (p) => (p.profile ? labelFor("country", p.profile.country) : t("none")) },
   { key: "readiness", header: t("col_readiness"), render: (p) => (p.readiness ? <span className={p.readiness === "ready" ? styles.tagOk : styles.tagWarn}>{labelFor("readiness", p.readiness)}</span> : t("none")) },
   { key: "actual", header: t("col_latest_actual"), render: (p) => dash(p.latest_actual_date) },
-  { key: "check", header: t("col_latest_check"), render: (p) => dash(p.latest_run?.period_label) },
+  { key: "check", header: t("col_latest_check"), render: (p) => dash(p.latest_run ? periodText(p.latest_run) : null) },
   { key: "verdict", header: t("col_verdict"), render: (p) => <VerdictSummary counts={p.latest_run?.counts} /> },
   { key: "next", header: t("col_next_test"), render: (p) => dash(p.next_test_date) },
   { key: "review", header: t("col_review"), render: (p) => (p.review_pending === null || p.review_pending === undefined ? t("none") : fill(t("review_count"), { count: p.review_pending })) },
@@ -104,7 +104,7 @@ const recentColumns = (typeOf: (pid: string) => AssetType | undefined): readonly
     ),
   },
   { key: "type", header: t("col_type"), render: (r) => labelFor("check_reason", r.reason) },
-  { key: "period", header: t("col_period"), render: (r) => r.period_label },
+  { key: "period", header: t("col_period"), render: (r) => periodText({ period_label: r.period_label }) },
   { key: "status", header: t("col_status"), render: (r) => <span className={styles.tag}>{labelFor("run_status", r.run.status)}</span> },
   { key: "report", header: t("col_report"), render: (r) => (r.report_version === null || r.report_version === undefined ? t("none") : `v${r.report_version}`) },
   { key: "at", header: t("col_run_at"), render: (r) => formatDateTime(r.run.created_at) },

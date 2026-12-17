@@ -8,7 +8,7 @@ import type { RunStatus, components } from "@covlens/contracts";
 import { Stepper, useCrumbs, type Step } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill } from "../../../lib/format";
+import { fill, joinMeta, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./runs.module.css";
 
@@ -24,7 +24,7 @@ const p = (key: string) => labelFor("run_progress", key);
 
 // "2025/26 3분기 · 가용률 · 기준일 2025-12-31" (prototype .qrun); the run number sits in the breadcrumb and the first step.
 export function runMeta(run: RunDetail): string {
-  return [run.period_label ?? `${run.period.start} ~ ${run.period.end}`, `${p("reference_date")} ${run.reference_date}`].join(" · ");
+  return joinMeta([periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), `${p("reference_date")} ${run.reference_date}`]);
 }
 
 // "12-17 19:44": the run's creation time, UTC, as the prototype's run title shows it.

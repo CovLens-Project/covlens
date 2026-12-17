@@ -8,7 +8,7 @@ import type { components } from "@covlens/contracts";
 import { Dialog, Icon, Pager, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import { EmptyBox } from "../reports/EmptyBox";
 import { ChipRow, FilterBar, type Chip } from "../reports/FilterBar";
@@ -26,7 +26,7 @@ const t = (key: string) => labelFor("history", key);
 const PAGE = 20;
 const KINDS: readonly HistoryKind[] = ["decision", "rule", "run", "data"];
 const KIND_ICON: Record<HistoryKind, IconName> = { decision: "report", rule: "file", run: "clock", data: "layers" };
-const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
+const periodOf = (r: RunSummary) => periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? "";
 
 // Wireframe v3 RSTEP: where a run stands, by its status.
 export function stageOf(s: RunStatus): string {

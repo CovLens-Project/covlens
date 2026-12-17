@@ -6,7 +6,7 @@ import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill } from "../../../lib/format";
+import { fill, periodText } from "../../../lib/format";
 import { AssetThumb } from "../projects/AssetThumb";
 import { t } from "./format";
 import styles from "./inbox.module.css";
@@ -38,7 +38,7 @@ export function PreDecisions() {
         </span>
       ),
     },
-    { key: "period", header: t("pre_col_period"), render: ({ run }) => run.period_label ?? `${run.period.start} ~ ${run.period.end}` },
+    { key: "period", header: t("pre_col_period"), render: ({ run }) => periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }) ?? "" },
     { key: "kind", header: t("pre_col_kind"), render: ({ request }) => labelFor("review_request_kind", request.kind) },
     { key: "item", header: t("pre_col_item"), render: ({ request }) => <b>{request.title}</b> },
     {

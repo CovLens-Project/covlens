@@ -6,7 +6,7 @@ import type { components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill, formatDateTime } from "../../../../../lib/format";
+import { fill, formatDateTime, periodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
@@ -59,7 +59,7 @@ function Activity({ run, findings }: { run: RunDetail; findings: readonly Findin
   const skipped = (node: string) => run.steps.some((s) => s.node === node && s.status === "skipped");
   const c = run.counts;
   const flagged = c.caution + c.suspected_breach + c.undeterminable;
-  const head = [fill(t("act_intake"), { run_no: run.run_no }), run.period_label, run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
+  const head = [fill(t("act_intake"), { run_no: run.run_no }), periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }), run.reason ? labelFor("check_reason", run.reason) : null].filter(Boolean).join(" · ");
   return (
     <section className={styles.panel} aria-label={t("activity_title")}>
       <h2 className={styles.panelTitle}>{t("activity_title")}</h2>

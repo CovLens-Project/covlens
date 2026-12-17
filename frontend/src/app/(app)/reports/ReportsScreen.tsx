@@ -7,7 +7,7 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime } from "../../../lib/format";
+import { fill, formatDateTime, joinMeta, periodText } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { marketLines } from "../runs/MarketItems";
 import { AssetThumb } from "../projects/AssetThumb";
@@ -66,7 +66,7 @@ function PublicationPanel({ pubid, onSelect }: { pubid: string; onSelect: (key: 
   return (
     <section className={styles.panel} aria-labelledby="rep-preview">
       <h2 id="rep-preview">{fill(t("pub_title"), { version: p.version })}</h2>
-      <p className={styles.meta}>{fill(t("pub_meta"), { asset: name, period: p.period_label ?? "", run: p.run_no ?? "", at: formatDateTime(p.published_at) })}</p>
+      <p className={styles.meta}>{joinMeta([name, p.period_label && periodText({ period_label: p.period_label }), p.run_no, fill(t("approved_at"), { at: formatDateTime(p.published_at) })])}</p>
       <div className={styles.rpv}>
         <div>
           <PublicationDoc pub={p} />
@@ -108,7 +108,7 @@ function DraftPanel({ row }: { row: ReportListItem }) {
           {t("draft_tag")}
         </span>
       </h2>
-      <p className={styles.meta}>{fill(t("draft_meta"), { asset: name, period: periodOf(row) })}</p>
+      <p className={styles.meta}>{joinMeta([name, periodOf(row), t("draft_note")])}</p>
       <div className={styles.rpv}>
         {q.data ? <ReportDoc name={name} period={periodOf(row)} date={null} sections={q.data.sections} /> : q.isError ? <p role="alert" className={styles.error}>{t("draft_error")}</p> : <p role="status">{t("loading")}</p>}
         <div className={styles.side}>
@@ -165,7 +165,7 @@ export function ReportsScreen() {
         </span>
       ),
     },
-    { key: "period", header: t("col_period"), render: periodOf },
+    { key: "period", header: t("col_period"), render: (r) => periodOf(r) || t("none") },
     { key: "kind", header: t("col_kind"), render: (r) => (r.reason ? labelFor("check_reason", r.reason) : "") },
     {
       key: "run",

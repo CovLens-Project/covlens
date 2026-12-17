@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { labelFor } from "../../../../components/ui/labels";
-import { fill, formatDateTime } from "../../../../lib/format";
+import { fill, formatDateTime, periodText } from "../../../../lib/format";
 import { ProjectFrame, useProject } from "./ProjectHeader";
 import { useAssetRuns } from "./useAssetRuns";
 import styles from "./assetTabs.module.css";
@@ -18,7 +18,7 @@ const COUNT_ORDER: readonly Verdict[] = ["normal", "caution", "suspected_breach"
 const TONE: Record<Verdict, string> = { normal: "var(--ok-bg)", caution: "var(--caution-bg)", suspected_breach: "var(--breach-bg)", undeterminable: "var(--none-bg)" };
 const INK: Record<Verdict, string> = { normal: "var(--ok-fg)", caution: "var(--caution-fg)", suspected_breach: "var(--breach-fg)", undeterminable: "var(--none-fg)" };
 
-const periodOf = (r: RunSummary) => r.period_label ?? `${r.period.start} ~ ${r.period.end}`;
+const periodOf = (r: RunSummary) => periodText({ period_label: r.period_label, period_start: r.period.start, period_end: r.period.end }) ?? "";
 
 const STATE: Record<Verdict, string | undefined> = { normal: styles.stOk, caution: styles.stWarn, suspected_breach: styles.stBad, undeterminable: styles.stNone };
 // Worst verdict colours the card's dot and bar (same order as the asset list's risk sort).

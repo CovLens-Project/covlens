@@ -6,7 +6,7 @@ import type { components } from "@covlens/contracts";
 import { Badge, FlagBadges, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
-import { fill } from "../../../../../lib/format";
+import { fill, periodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { ProjectFrame, useProject } from "../ProjectHeader";
 import styles from "../assetTabs.module.css";
@@ -39,7 +39,7 @@ export function ResultsScreen({ pid }: { pid: string }) {
       {run ? (
         <div className={styles.resHead}>
           <p>
-            {run.period_label ?? `${run.period_start} ~ ${run.period_end}`} · <span className={styles.tag}>{labelFor("run_status", run.status)}</span>
+            {periodText(run) ?? ""} · <span className={styles.tag}>{labelFor("run_status", run.status)}</span>
           </p>
           <Link className={`${styles.btn} ${styles.btnPrimary}`} href={`/runs/${run.id}/findings`}>
             {t("open_findings")} <span aria-hidden="true">→</span>
@@ -50,7 +50,7 @@ export function ResultsScreen({ pid }: { pid: string }) {
         <div className={styles.panelHead}>
           <h2 id="res-title">
             {t("results_title")}
-            {run ? <small>{fill(t("results_run"), { period: run.period_label ?? `${run.period_start} ~ ${run.period_end}`, run: run.run_no })}</small> : null}
+            {run ? <small>{fill(t("results_run"), { period: periodText(run) ?? "", run: run.run_no })}</small> : null}
           </h2>
         </div>
         {run?.counts ? (
