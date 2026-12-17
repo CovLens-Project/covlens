@@ -1,5 +1,6 @@
-/* Design tokens. Values from the asset-centred wireframe v3 (CovLens_Wireframe_수정본.html), which
-   renders at html{zoom:.8}; the same zoom is set in global.css, so these are the pre-zoom values. */
+/* Design tokens (D-59). The team prototype screens (proto.css) are the look reference; their px values are
+   our wireframe-v3 values x 0.88, so global.css sets html{zoom:.88} and every value here is the prototype
+   value / 0.88 (e.g. prototype 63.36 gnb = 72 here, 14.96 body = 17, 7.04 radius = 8). */
 :root {
   /* colors (10 doc, "색상") */
   --black: #0b0c0b;
@@ -28,14 +29,14 @@
   --decision-line: #adb7a2;
 
   /* typography (10 doc, "글자·간격") */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
-  --fs-body: 16px;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --fs-body: 17px;
   --lh-body: 1.65;
   --fs-page-title: 34px;
-  --fs-section-title: 21px;
+  --fs-section-title: 20px;
   --fs-panel-title: 21px;
   --fs-table-head: 16px;
-  --fs-kpi: 26px;
+  --fs-kpi: 38px;
   --fw-title: 800;
   --fw-table-head: 600;
 
@@ -69,16 +70,17 @@
   --body-padding-x: 32px;
   --button-min-height: 44px;
   --dialog-narrow: 600px;
-  --dialog-wide: 1400px;
+  --dialog-wide: 1120px;
   --scrim: rgba(11, 12, 11, 0.45); /* 10 doc: near-black at 45% */
 
-  --nav-item-height: 48px;
+  --nav-item-height: 50px;
   --primary-min-height: 52px;
   --ok-bg: #eef1ea;
   --ok-fg: #46603c;
   --none-bg: #efefed;
   --none-fg: #5c5c58;
-  --shadow-dialog: 0 12px 40px rgba(11, 12, 11, 0.18); /* no source; soft shadow so the dialog lifts off the scrim */
+  --shadow-dialog: 0 18px 48px rgba(0, 0, 0, 0.18); /* prototype --pop 0 15.84 42.24 */
+  --hairline: 1px; /* prototype .88px borders */
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,8 @@
 @import "./tokens.css";
 
+/* Pretendard Variable v1.3.9 (SIL OFL, license beside the file); same declaration as the team prototype a-fix.css. */
+@font-face { font-family: "Pretendard Variable"; font-weight: 45 920; font-style: normal; font-display: swap; src: url("/fonts/PretendardVariable.woff2") format("woff2-variations"), url("/fonts/PretendardVariable.woff2") format("woff2"); }
+
 *,
 *::before,
 *::after {
@@ -12,8 +15,8 @@ body {
   padding: 0;
 }
 
-/* Wireframe v3 is drawn at 80%; tokens hold its pre-zoom values. */
-html { zoom: 0.8; }
+/* The team prototype is drawn at 88% of the wireframe-v3 sizes (D-59); tokens hold the pre-zoom values. */
+html { zoom: 0.88; }
 
 body {
   background: var(--bg);
@@ -47,12 +50,12 @@ select,
 textarea {
   min-height: var(--button-min-height);
   padding: 0 var(--s3);
-  border: 1.25px solid var(--line2);
+  border: var(--hairline) solid var(--line2);
   border-radius: var(--radius-control);
   background-color: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-body);
   font-weight: 500;
   transition: border-color var(--dur-fast) var(--ease);
 }
