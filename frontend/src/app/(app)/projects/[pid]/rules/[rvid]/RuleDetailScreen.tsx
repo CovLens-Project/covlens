@@ -8,12 +8,11 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatDateTime, keyName, metricName, nameOr } from "../../../../../../lib/format";
+import { fill, formatDateTime, keyName, metricName, nameOr, slotName } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
 import { NotRedistributable, PageImageBox } from "../../documents/[did]/PageImageDialog";
-import { slotName } from "../../../../runs/RunCoverage";
 import { authorLabel, comparatorName, formatThreshold } from "../format";
 
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];

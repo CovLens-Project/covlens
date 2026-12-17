@@ -470,6 +470,7 @@
     "translating": "번역 중"
   },
   "rules": {
+    "cmp_by_date": "{value}까지",
     "title": "규칙·매핑",
     "subtabs_label": "규칙·매핑 하위 메뉴",
     "subtab_rules": "규칙",
@@ -556,7 +557,6 @@
     "col_cause_name": "이름",
     "policy_none": "설정된 항목이 없습니다.",
     "cmp_between": "{value} 범위",
-    "cmp_by_date": "{value}까지",
     "cmp_name_ge": "이상",
     "cmp_name_le": "이하",
     "cmp_name_gt": "초과",
@@ -1596,6 +1596,17 @@
     "target_not_found": "결정 대상이 없습니다. 화면을 새로 고쳐 주세요."
   },
   "audit_event": {
+    "review.approve": "검토 결정: 승인",
+    "review.revise": "검토 결정: 규칙 수정",
+    "review.reject": "검토 결정: 반려",
+    "review.supplement": "검토 결정: 보완 요청",
+    "review.reject_run": "검토 결정: 발행 없이 종료",
+    "report.published": "보고서 발행",
+    "rule.approved": "규칙 승인",
+    "rule.revoked": "규칙 승인 취소",
+    "mapping.approved": "모델 매핑 승인",
+    "mapping.revoked": "모델 매핑 승인 취소",
+    "hypothesis_check": "원인 가설 확인 실행",
     "review_submitted": "검토 결정 제출",
     "run_review_confirmed": "판정 확인",
     "checklist_checked": "체크리스트 확인",
@@ -1636,20 +1647,9 @@
     "run.resume": "점검 재개",
     "run.completed": "점검 완료",
     "run.failed": "점검 실패",
-    "hypothesis_check": "원인 가설 확인 실행",
     "supplement_requested": "보완 요청",
     "version_chosen": "문서 판 선택",
-    "missing_type_confirmed": "없는 조항 유형 확인",
-    "review.approve": "검토 결정: 승인",
-    "review.revise": "검토 결정: 규칙 수정",
-    "review.reject": "검토 결정: 반려",
-    "review.supplement": "검토 결정: 보완 요청",
-    "review.reject_run": "검토 결정: 발행 없이 종료",
-    "report.published": "보고서 발행",
-    "rule.approved": "규칙 승인",
-    "rule.revoked": "규칙 승인 취소",
-    "mapping.approved": "모델 매핑 승인",
-    "mapping.revoked": "모델 매핑 승인 취소"
+    "missing_type_confirmed": "없는 조항 유형 확인"
   },
   "report_edit": {
     "title": "보고서 초안 편집 · {name} · {period}",
@@ -1748,16 +1748,6 @@
     "view_publication": "발행본 보기",
     "previous_none": "이전 실행 없음",
     "next_none": "다음 실행 없음",
-    "task_classify_clauses": "조항 분류",
-    "task_check_xref": "교차참조 확인",
-    "task_translate_clauses": "조항 번역",
-    "task_propose_mapping": "모델 칸 매핑 제안",
-    "task_extract_rule": "규칙 추출",
-    "task_extract_rule_escalated": "규칙 추출(상위 모델)",
-    "task_compare_interpretations": "해석 비교",
-    "task_hypotheses": "원인 가설",
-    "task_questions": "확인 질문 작성",
-    "task_draft_paragraphs": "보고서 초안 작성",
     "task_other": "기타 AI 작업"
   },
   "request_why": {
@@ -1796,6 +1786,7 @@
     "failed": "추출 실패"
   },
   "slot_name": {
+    "availability_pct_model_assumption": "송전선 가용률 · 모델 가정 가용률",
     "cod_obligation": "준공 의무 · 계약 COD",
     "cod_termination_right": "해지 사유 · 해지 요청 가능 시점",
     "cod_change_limit": "준공 의무 · COD 변경 한도",
@@ -1803,6 +1794,13 @@
     "availability_target": "송전선 가용률 · 목표 가용률"
   },
   "unit": {
+    "date": "날짜",
+    "ratio": "비율",
+    "días": "일",
+    "meses": "개월",
+    "años": "년",
+    "Días hábiles": "영업일",
+    "fecha": "",
     "days": "일",
     "day": "일",
     "hours": "시간",
@@ -1814,11 +1812,15 @@
     "weeks": "주",
     "week": "주",
     "pct": "%",
-    "percent": "%",
-    "date": "날짜",
-    "ratio": "비율"
+    "percent": "%"
   },
   "metric": {
+    "actual_availability_if_no_further_outage": "추가 정전이 없을 때의 실제 가용률",
+    "allowed_outage": "허용 정전",
+    "exceptional_event": "예외 사건 정전",
+    "max_possible_availability": "최대 가능 가용량",
+    "sum_io": "공제되지 않은 정전 합계",
+    "total_outage": "정전 합계",
     "availability_pct": "가용률",
     "availability": "가용률",
     "outage_hours": "정전 시간",
@@ -1850,6 +1852,13 @@
     "at.cod_change_limit": "COD 변경 한도 계산"
   },
   "calc_value": {
+    "planned_cod": "모델 예정 COD",
+    "cod_delay_days": "COD 지연 일수",
+    "factor_breakdown": "괴리 요인 분해",
+    "model_assumption": "모델 가정 요인",
+    "target_gap": "목표 대비 차이",
+    "model_deviation": "모델 대비 괴리",
+    "margin_to_min": "최소 가용량 여유",
     "rated_capacity_mw": "정격 용량",
     "hours_in_relevant_year": "해당 연도 시간 수",
     "outages": "정전 목록",
@@ -1901,5 +1910,22 @@
   },
   "market_provider": {
     "elexon": "Elexon Insights"
+  },
+  "llm_task": {
+    "check_xref": "교차참조 확인",
+    "propose_mapping": "모델 매핑 제안",
+    "translate_clauses": "조항 번역",
+    "classify_clauses": "조항 분류",
+    "hypotheses": "원인 가설",
+    "questions": "확인 질문",
+    "draft_paragraphs": "보고서 문단 작성",
+    "extract_rule": "규칙 추출",
+    "extract_rule_escalated": "규칙 추출(상위 모델)",
+    "compare_interpretations": "해석 비교"
+  },
+  "doc_folder": {
+    "contract_regulatory": "계약·규제 문서",
+    "financial_model": "재무모델",
+    "operating_actuals": "운영 실적"
   }
 }

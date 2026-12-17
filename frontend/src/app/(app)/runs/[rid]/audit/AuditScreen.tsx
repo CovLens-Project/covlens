@@ -26,7 +26,7 @@ function actorLabel(actor: string): string {
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 
 const AUDIT = LABELS_KO.audit as Record<string, string>;
-const taskLabel = (task: string): string => AUDIT[`task_${task}`] ?? AUDIT.task_other ?? task;
+const taskLabel = (task: string): string => (LABELS_KO.llm_task as Record<string, string>)[task] ?? AUDIT.task_other ?? task;
 
 // "claude-haiku-5-5" -> "Claude Haiku 5.5": the model's own name, not its API id.
 export function modelLabel(model: string): string {

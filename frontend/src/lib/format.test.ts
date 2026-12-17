@@ -54,7 +54,7 @@ describe("metricName", () => {
   });
 
   it("names an unknown key by the longest known key it starts with, and leaves typed text alone", () => {
-    expect(metricName("availability_pct_model_assumption")).toBe("가용률");
+    expect(metricName("availability_pct_never_seen")).toBe("가용률");
     expect(keyName("termination_event")).toBe("해지 사유");
     expect(keyName("모델 가정 가용률")).toBe("모델 가정 가용률");
   });

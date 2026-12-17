@@ -58,6 +58,11 @@ export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }
 
+// Name of a rule slot: its own name, else the clause type it checks (change_in_law), else keyName.
+export function slotName(slot: string): string {
+  return keyName(slot);
+}
+
 // Korean name of a metric key (availability_pct, outage_hours ...). A key the dictionary lacks reads
 // through keyName, so no snake_case reaches the screen.
 export function metricName(metric: string): string {

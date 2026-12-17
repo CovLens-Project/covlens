@@ -20,6 +20,7 @@ import {
   nameOr,
   unitName,
 } from "../../../../../../lib/format";
+import { readableCodes } from "../../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import {
   ClauseText,
@@ -455,7 +456,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
                     data-outcome={h.outcome}
                   >
                     <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>{" "}
-                    · {h.text}
+                    · {readableCodes(h.text)}
                     {h.evidence && h.evidence.length > 0 ? (
                       <span className={styles.sub}>
                         {h.evidence.map(describeEvidence).join(" · ")}
@@ -469,7 +470,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
                   <h3>{t("questions_title")}</h3>
                   <ol>
                     {ex.questions.map((q) => (
-                      <li key={q}>{q}</li>
+                      <li key={q}>{readableCodes(q)}</li>
                     ))}
                   </ol>
                 </>

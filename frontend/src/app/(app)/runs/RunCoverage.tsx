@@ -5,7 +5,7 @@ import { Table, type Column } from "../../../components/ui";
 import { LABELS_KO, type components } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
-import { fill, keyName, nameOr } from "../../../lib/format";
+import { fill, keyName, nameOr, slotName } from "../../../lib/format";
 import { MarketItems } from "./MarketItems";
 import styles from "./runs.module.css";
 
@@ -21,9 +21,7 @@ function ruleCell(c: CoverageType): string {
 }
 
 // A configured slot has its own name; a synthetic slot (key = clause type) reads as the clause type's name.
-export function slotName(slotKey: string): string {
-  return keyName(slotKey);
-}
+export { slotName };
 
 // A reason that already carries a parenthesis joins with " · " so the brackets never nest.
 export function slotText(s: NonNullable<CoverageType["slots"]>[number]): string {

@@ -3,10 +3,9 @@ import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { RuleStatusBadge } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, metricName } from "../../../../../lib/format";
+import { fill, metricName, slotName } from "../../../../../lib/format";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../assetTabs.module.css";
-import { slotName } from "../../../runs/RunCoverage";
 import { formatCondition, formatThreshold } from "./format";
 
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
