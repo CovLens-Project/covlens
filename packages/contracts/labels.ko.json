@@ -1554,6 +1554,25 @@
     "missing": "빠짐",
     "failed": "추출 실패"
   },
+  "slot_name": {
+    "cod_obligation": "준공 의무 · 계약 COD",
+    "cod_termination_right": "해지 사유 · 해지 요청 가능 시점",
+    "cod_change_limit": "준공 의무 · COD 변경 한도",
+    "availability_minimum": "송전선 가용률 · 최소 가용률",
+    "availability_target": "송전선 가용률 · 목표 가용률"
+  },
+  "unit": {
+    "days": "일",
+    "day": "일",
+    "hours": "시간",
+    "hour": "시간",
+    "months": "개월",
+    "month": "개월",
+    "years": "년",
+    "year": "년",
+    "weeks": "주",
+    "week": "주"
+  },
   "slot_reason": {
     "no_evidence": "근거 조항 없음",
     "prep_clauses_failed": "조항 준비 실패",

@@ -1,6 +1,6 @@
 import { LABELS_KO, type Flag, type Verdict, type components } from "@covlens/contracts";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, formatNumber, nameOr } from "../../../../../lib/format";
+import { fill, formatNumber, nameOr, unitName } from "../../../../../lib/format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -40,7 +40,7 @@ export function show(value: number | string | null | undefined): string {
 }
 
 export function showQuantity(q: { value: number; unit: string } | null | undefined): string {
-  return q ? `${formatNumber(q.value)} ${q.unit}` : t("no_value");
+  return q ? `${formatNumber(q.value)} ${unitName(q.unit)}` : t("no_value");
 }
 
 export function consistencyLabel(result: string): string {
@@ -108,6 +108,10 @@ export function codFacts(d: Pick<FindingDetail, "calcs">): CodFacts | null {
     changeLimit: str(limit?.outputs?.latest_changed_cod),
     withinLimit: bool(limit?.outputs?.within_limit),
   };
+}
+
+export function delayText(days: number | undefined): string | undefined {
+  return days === undefined ? undefined : fill(t("cod_delay_days"), { days: formatNumber(days) });
 }
 
 // "(약 588시간)": the hours a full outage would take to use up the margin, as the margin calc stored it.

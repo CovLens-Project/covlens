@@ -48,6 +48,8 @@ NON_ENUM_SECTIONS = {
     "clause_type",  # checked against clause_types.yaml below
     "slot_status",
     "slot_reason",
+    "slot_name",  # checked against the project YAML slots below
+    "unit",  # display names of English unit codes the API sends
     "formula_name",
     "calc_value",
     "market_indicator",
@@ -207,3 +209,11 @@ def test_screen_formula_and_value_names_match_the_draft_names() -> None:
         formula, _, output = key.rpartition(".")
         if formula in FORMULA_NAMES:  # other keys (consistency.*, …) are not calc outputs
             assert LABELS["calc_value"].get(output) == name, key
+
+
+def test_slot_names_cover_every_configured_slot_key() -> None:
+    from covlens.domain.config import load_project
+
+    keys = {s.slot_key for code in ("at", "vl") for s in load_project(code).slots}
+    assert keys <= set(LABELS["slot_name"])
+    assert all(label.strip() for label in LABELS["slot_name"].values())

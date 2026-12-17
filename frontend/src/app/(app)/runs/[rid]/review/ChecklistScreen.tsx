@@ -10,13 +10,13 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
-import { fill, nameOr } from "../../../../../lib/format";
+import { fill, nameOr, unitName } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
-import { consistencyLabel, describeEvidence, show, showQuantity } from "../findings/format";
+import { codFacts, consistencyLabel, delayText, describeEvidence, show, showQuantity } from "../findings/format";
 import styles from "./review.module.css";
 import { t } from "./format";
 
@@ -78,7 +78,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       title: t("b_actual"),
       body: (
         <p className={styles.qv}>
-          <strong>{show(f.compliance.value)}</strong>
+          <strong>{show(codFacts(f)?.actualCod ?? f.compliance.value)}</strong>
           {rows.length > 0 ? <span className={runStyles.muted}> · {rows.map((e) => describeEvidence(e)).join(" · ")}</span> : null}
         </p>
       ),
@@ -91,7 +91,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
         <pre className={styles.calc} data-calc={calc.formula_id}>
           {[
             `${nameOr(LABELS_KO.formula_name, calc.formula_id)}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
-            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${i.unit ? ` ${i.unit}` : ""}`),
+            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${i.unit ? ` ${unitName(i.unit)}` : ""}`),
             `→ ${show(calc.result)}`,
           ].join("\n")}
         </pre>
@@ -161,6 +161,8 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
   const verdict = f?.verdict;
   const reasons = f?.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ") ?? "";
   const modelValue = f?.consistency?.model_value;
+  // Date items (COD): base is the contract date, actual the real date, deviation the delay (the plain value/threshold are 0 there).
+  const cod = f ? codFacts(f) : null;
   return (
     <article className={styles.qitem} data-item={item.item_key} data-status={item.status} aria-label={rowTitle(item.item_key, item.title)}>
       <div className={styles.qch}>
@@ -181,7 +183,7 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
               <dl>
                 <div>
                   <dt>{t("base_value")}</dt>
-                  <dd>{show(f.compliance?.threshold ?? f.consistency?.contract_value)}</dd>
+                  <dd>{cod ? show(cod.contractCod) : show(f.compliance?.threshold ?? f.consistency?.contract_value)}</dd>
                 </div>
                 <div>
                   <dt>{t("model_assume")}</dt>
@@ -189,11 +191,11 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
                 </div>
                 <div>
                   <dt>{t("actual_value")}</dt>
-                  <dd className={styles.big}>{f.compliance?.value != null ? show(f.compliance.value) : <span className={runStyles.muted}>{t("na")}</span>}</dd>
+                  <dd className={styles.big}>{cod ? show(cod.actualCod) : f.compliance?.value != null ? show(f.compliance.value) : <span className={runStyles.muted}>{t("na")}</span>}</dd>
                 </div>
                 <div>
                   <dt>{t("deviation")}</dt>
-                  <dd>{f.deviation ? showQuantity(f.deviation) : showQuantity(f.compliance?.margin)}</dd>
+                  <dd>{cod ? show(delayText(cod.delayDays)) : f.deviation ? showQuantity(f.deviation) : showQuantity(f.compliance?.margin)}</dd>
                 </div>
               </dl>
             </div>

@@ -20,10 +20,17 @@ function ruleCell(c: CoverageType): string {
   return p("rule_not_needed");
 }
 
-function slotText(s: NonNullable<CoverageType["slots"]>[number]): string {
+// A configured slot has its own name; a synthetic slot (key = clause type) reads as the clause type's name.
+export function slotName(slotKey: string): string {
+  return LABELS_KO.slot_name[slotKey as keyof typeof LABELS_KO.slot_name] ?? nameOr(LABELS_KO.clause_type, slotKey);
+}
+
+// A reason that already carries a parenthesis joins with " · " so the brackets never nest.
+export function slotText(s: NonNullable<CoverageType["slots"]>[number]): string {
   const status = nameOr(LABELS_KO.slot_status, s.status);
-  const why = s.reason ? ` (${nameOr(LABELS_KO.slot_reason, s.reason)})` : "";
-  return `${s.slot_key} ${status}${why}`;
+  const reason = s.reason ? nameOr(LABELS_KO.slot_reason, s.reason) : "";
+  const why = reason === "" ? "" : reason.includes("(") ? ` · ${reason}` : ` (${reason})`;
+  return `${slotName(s.slot_key)} ${status}${why}`;
 }
 
 // Coverage of the run's pinned inputs: which clause types have a rule and which are missing. No report yet (404) hides the block.

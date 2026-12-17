@@ -166,9 +166,17 @@ describe("coverage and market indicators", () => {
     const text = container.textContent ?? "";
     expect(text).toContain(L.clause_type.interconnector_availability);
     expect(text).toContain(L.clause_type.change_in_law);
-    expect(text).toContain(`ST-01 ${L.slot_status.missing} (${L.slot_reason.no_evidence})`);
-    expect(text).toContain(`AV-01 ${L.slot_status.needs_human}`);
-    for (const code of ["change_in_law", "needs_human", "reference_only", "no_evidence", "interconnector_availability"]) expect(text).not.toContain(code);
+    expect(text).toContain(`${L.clause_type.change_in_law} ${L.slot_status.missing} (${L.slot_reason.no_evidence})`);
+    expect(text).toContain(`${L.slot_name.availability_minimum} ${L.slot_status.needs_human}`);
+    for (const code of ["change_in_law", "availability_minimum", "cod_termination_right", "needs_human", "reference_only", "no_evidence", "interconnector_availability"]) expect(text).not.toContain(code);
+  });
+
+  it("never nests brackets in a slot cell", async () => {
+    const { container } = render(wrap(<CoveragePanel rid={RID_R2} />));
+    await screen.findByRole("region", { name: L.run_progress.coverage_title });
+    const text = container.textContent ?? "";
+    expect(text).toContain(`${L.slot_name.cod_termination_right} ${L.slot_status.needs_human} · ${L.slot_reason.reference_only}`);
+    expect(text).not.toContain(`(${L.slot_reason.reference_only})`);
   });
 
   it("says so when the run could not fetch market prices, and stays quiet otherwise", async () => {
