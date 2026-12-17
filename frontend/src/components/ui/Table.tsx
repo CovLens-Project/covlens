@@ -16,12 +16,14 @@ type TableProps<Row> = {
   emptyText: string;
   // The row shown in a detail panel below the table (wireframe v3 tr.sel: grey fill, black left edge).
   selectedKey?: string;
+  // Tables whose cells hold several lines (the verdict table) align them to the top.
+  alignTop?: boolean;
 };
 
-export function Table<Row>({ columns, rows, rowKey, emptyText, selectedKey }: TableProps<Row>) {
+export function Table<Row>({ columns, rows, rowKey, emptyText, selectedKey, alignTop }: TableProps<Row>) {
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <table className={alignTop ? `${styles.table} ${styles.top}` : styles.table}>
         <thead>
           <tr>
             {columns.map((c) => (

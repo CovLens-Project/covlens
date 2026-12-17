@@ -221,7 +221,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
             <h1 className={styles.heading}>
               {t("title")}{" "}
               <span className={styles.headingSub}>
-                {fill(t("heading_sub"), { run_no: run.data.run_no })}
+                {t("heading_sub")}
               </span>
             </h1>
             {parentId !== null ? (
@@ -302,6 +302,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
           ) : null}
           {list.data ? (
             <Table
+              alignTop
               columns={columns}
               rows={rows}
               rowKey={(r) => r.id}

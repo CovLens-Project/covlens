@@ -118,7 +118,7 @@ export function findingColumns({
             ) : null}
             {rowTitle(r.item_key, r.title)}
           </strong>
-          <span className={styles.sub}>
+          <span className={styles.desc}>
             {(r.rule_titles ?? []).join(" · ")}
           </span>
           {r.flags.length > 0 ? (
@@ -238,6 +238,14 @@ export function findingColumns({
           >
             {t("detail")} →
           </Link>
+          {r.flags.includes("unexplained") || detailOf(r)?.data?.explanation ? (
+            <Link
+              className={`${styles.detail} ${styles.block}`}
+              href={`/runs/${rid}/findings/${r.id}#explain`}
+            >
+              {t("go_explain")} →
+            </Link>
+          ) : null}
         </>
       ),
     },

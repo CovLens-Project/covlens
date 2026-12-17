@@ -304,7 +304,9 @@ describe("run progress", () => {
       ),
     );
     render(wrap(<ProgressScreen rid="r2" />));
-    const link = await screen.findByRole("link", { name: L.run_progress.next_supplement });
-    expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/documents`);
+    const links = await screen.findAllByRole("link", { name: L.run_progress.next_supplement });
+    // The grey strip under the steps and the closing bar both lead to the documents screen.
+    expect(links).toHaveLength(2);
+    for (const link of links) expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/documents`);
   });
 });

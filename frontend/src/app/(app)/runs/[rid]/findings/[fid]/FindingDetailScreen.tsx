@@ -393,7 +393,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           )}
         </section>
 
-        <section className={styles.sec} aria-label={t("explain_title")}>
+        <section id="explain" className={styles.sec} aria-label={t("explain_title")}>
           <h2>
             {t("explain_title")}{" "}
             {ex?.unexplained ? <Badge flag="unexplained" /> : null}

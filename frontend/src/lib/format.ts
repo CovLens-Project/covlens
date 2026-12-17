@@ -72,6 +72,11 @@ export function periodText(r: { period_label?: string | null; period_start?: str
   return r.period_start && r.period_end ? `${r.period_start} ~ ${r.period_end}` : null;
 }
 
+// Period name of a RunDetail (its nested period object), "-" when the run has none.
+export function runPeriodText(run: { period_label?: string | null; period: { start?: string | null; end?: string | null } }): string {
+  return periodText({ period_label: run.period_label, period_start: run.period.start, period_end: run.period.end }) ?? "-";
+}
+
 // Joins the parts that exist so a missing one leaves no empty " ·  · " piece.
 export function joinMeta(parts: readonly (string | null | undefined)[]): string {
   return parts.filter((p): p is string => typeof p === "string" && p.trim() !== "").join(" · ");

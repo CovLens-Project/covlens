@@ -1,6 +1,6 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
-import { fill, groupDecimal, nameOr } from "../../../lib/format";
+import { fill, formatShortDateTime, groupDecimal, nameOr } from "../../../lib/format";
 
 // The shape both the run's snapshot list and the issued bundle's `market` share.
 export type MarketItem = {
@@ -10,6 +10,8 @@ export type MarketItem = {
   period_end: string;
   summary: { [key: string]: unknown };
   attribution: string;
+  // Only the run's own snapshots carry it; the issued bundle does not.
+  fetched_at?: string;
 };
 
 const p = (key: string) => labelFor("run_progress", key);
@@ -60,7 +62,7 @@ export function MarketItems<T extends MarketItem>({ items, keyOf, mutedClass }: 
                       <li key={x}>{x}</li>
                     ))}
                   </ul>
-                  <p className={mutedClass}>{l.source}</p>
+                  <p className={mutedClass}>{i.fetched_at ? `${l.source} · ${fill(p("market_fetched"), { at: formatShortDateTime(i.fetched_at) })}` : l.source}</p>
                   <p className={mutedClass}>{l.attribution}</p>
                 </div>
               );
