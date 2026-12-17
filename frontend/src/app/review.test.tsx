@@ -72,6 +72,21 @@ describe("checklist", () => {
     expect(document.querySelector('[data-step="findings"]')?.className).toMatch(/done/);
   });
 
+  it("takes the hold strip counts from the run's own tally when the run carries one", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/runs/${RID_R2}`, { headers: { authorization: "Bearer t" } })).json();
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () =>
+        HttpResponse.json({ ...base, review_tally: { decisions: 5, checklist: 9, checklist_unchecked: 0 } }),
+      ),
+    );
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const strip = (await screen.findByText(L.run_progress.hold_title)).closest("div") as HTMLElement;
+    await waitFor(() => expect(strip.textContent).toContain("5건"));
+    expect(strip.textContent).toContain("확인할 항목이 0건");
+    // Nothing left to check, so the button goes straight to the decisions.
+    expect(within(strip).getByRole("link", { name: new RegExp(L.run_progress.hold_open) }).getAttribute("href")).toBe(`/runs/${RID_R2}/review/decide`);
+  });
+
   it("shows dates and the delay in days on a COD card, with no zero base and no English unit", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     const card = await openCard("상업운전개시일");

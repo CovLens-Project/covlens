@@ -87,12 +87,18 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
   ];
 
   // Grey strip under the steps (prototype .qhold): what is left before the report can go out, one black button.
-  const unchecked = checklist.data ? checklist.data.items.filter((i) => i.status === "unchecked").length : 0;
+  // The run carries its own tally (D-60); the two lists are the fallback for older responses.
+  const tally = run.review_tally
+    ? { decide: run.review_tally.decisions, check: run.review_tally.checklist_unchecked }
+    : review.data && checklist.data
+      ? { decide: review.data.requests.length, check: checklist.data.items.filter((i) => i.status === "unchecked").length }
+      : null;
+  const unchecked = tally?.check ?? 0;
   const hold =
-    run.status === "waiting_review" && review.data && checklist.data
+    run.status === "waiting_review" && tally
       ? {
           title: p("hold_title"),
-          note: fill(p("hold_note"), { decide: review.data.requests.length, check: unchecked }),
+          note: fill(p("hold_note"), tally),
           href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`,
           action: p("hold_open"),
         }

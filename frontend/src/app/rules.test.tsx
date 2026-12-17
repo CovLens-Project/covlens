@@ -98,6 +98,21 @@ describe("rules list", () => {
     expect(within(rows[2]!).getByText(L.finding_consistency.match)).toBeTruthy();
   });
 
+  it("shows a date-valued mapping without a unit word after the date", async () => {
+    const base = await (await fetch(`${MOCK_API_BASE}/v1/projects/${PID_VL}/mappings`)).json();
+    const first = base.items[0];
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/mappings`, () =>
+        HttpResponse.json({ ...base, items: [{ ...first, value: "2019-06-30", unit: "date", consistency: null, consistency_run_id: null }], total: 1 }),
+      ),
+    );
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    fireEvent.click(screen.getByRole("button", { name: L.rules.subtab_mappings }));
+    const cell = await screen.findByText("2019-06-30");
+    expect(cell.textContent).toBe("2019-06-30");
+    expect(document.body.textContent).not.toContain("2019-06-30 date");
+  });
+
 });
 
 describe("rule detail", () => {

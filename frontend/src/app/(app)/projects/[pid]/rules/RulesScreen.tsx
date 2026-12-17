@@ -42,7 +42,8 @@ function ErrorLine({ error }: { error: Error }) {
 const withUnit = (v: string | number | null | undefined, unit: string | null | undefined) => {
   if (v === null || v === undefined) return m("value_missing");
   const text = groupDecimal(v);
-  if (!unit) return text;
+  // "date" names the kind of value, not a unit; the date itself says enough.
+  if (!unit || unit === "date") return text;
   const name = unitName(unit);
   return `${text}${/[가-힣]/.test(name) ? "" : " "}${name}`;
 };
