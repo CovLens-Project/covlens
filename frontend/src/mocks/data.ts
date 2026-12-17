@@ -280,6 +280,8 @@ export const RULES: RuleVersionDetail[] = [
     status: "pending_approval",
     slot_key: "AV-02",
     metric: "제외 정전 적용 요건",
+    // Reads the outage-hours mapping as an input, so the mapping detail shows a rule that is not its own metric.
+    input_refs: ["정전 시간"],
     threshold: { value: "근거 미확인" },
     comparator: "==",
     formula_id: null,
@@ -352,6 +354,24 @@ export const MAPPINGS: MappingOut[] = [
   { id: "b0000000-0000-4000-8000-000000000003", project_id: PID_VL, metric: "정전 시간", sheet: "VL_모델 Outages", cell: "C9", status: "run_approved", definition_note: "이 실행에만 쓰는 위치", is_mock: true },
 ];
 MAPPINGS_ALL.push(...MAPPINGS);
+
+// Server side of MappingDetail.used_by: newest rule per slot that judges this metric or reads it as an input (F-06).
+export function mappingUsedBy(m: MappingOut): NonNullable<MappingDetail["used_by"]> {
+  return latestRules(m.project_id)
+    .filter((r) => r.metric === m.metric || (r.input_refs ?? []).includes(m.metric))
+    .map((r) => ({
+      rule_version_id: r.id,
+      slot_key: r.slot_key,
+      status: r.status,
+      metric: r.metric,
+      comparator: r.comparator,
+      threshold: r.threshold,
+      formula_id: r.formula_id ?? null,
+      // The rule list does not carry the run that proposed a rule; the mock run stands in for it.
+      run_id: RUN.id,
+      basis: (r.evidence ?? []).flatMap((e) => (e.kind === "clause" ? [{ evidence_id: e.evidence_id, document_title: e.document_title, clause_no: e.clause_no }] : [])),
+    }));
+}
 
 export function latestMappings(pid: string): MappingOut[] {
   const newest = new Map<string, MappingOut>();

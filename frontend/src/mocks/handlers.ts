@@ -11,7 +11,7 @@ import { auditOf } from "./audit";
 import { allChecked, checklistOf, putChecklist, putDraft, recordClose, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { alertPolicyFor, actualsBucketsFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
-import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, VID_MODEL, clausesOf, latestMappings, latestRules } from "./data";
+import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, VID_MODEL, clausesOf, latestMappings, latestRules, mappingUsedBy } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
 type FollowUpPatch = components["schemas"]["FollowUpPatch"];
@@ -480,7 +480,7 @@ export const handlers = [
     const m = MAPPINGS_ALL.find((x) => x.id === params.mid);
     const extra = MAPPING_DETAILS[String(params.mid)];
     if (!m) return HttpResponse.json(errorBody("MAPPING_NOT_FOUND", "Mapping not found"), { status: 404 });
-    const out: MappingDetail = { ...m, row_label: null, value: null, unit: null, formula: null, formula_refs: [], approvals: [], document_version_id: "40000000-0000-4000-8000-000000000002", ...extra };
+    const out: MappingDetail = { ...m, row_label: null, value: null, unit: null, formula: null, formula_refs: [], approvals: [], document_version_id: "40000000-0000-4000-8000-000000000002", ...extra, used_by: mappingUsedBy(m) };
     return HttpResponse.json(out);
   }),
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/alert-policy`, ({ params }) => {

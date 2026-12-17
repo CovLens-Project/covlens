@@ -3,15 +3,19 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
-import { MappingStatusBadge } from "../../../../../../../components/ui";
+import { MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../../../../../../components/ui";
 import { labelFor } from "../../../../../../../components/ui/labels";
 import { api } from "../../../../../../../lib/api";
 import { errorText } from "../../../../../../../lib/errors";
 import { fill } from "../../../../../../../lib/format";
 import styles from "../../../../projects.module.css";
+import { slotName } from "../../../../../runs/RunCoverage";
 import { ProjectFrame } from "../../../ProjectHeader";
+import { formatThreshold } from "../../format";
 
 type MappingDetail = components["schemas"]["MappingDetail"];
+type MappingRuleUse = components["schemas"]["MappingRuleUse"];
+type Threshold = components["schemas"]["RuleVersionOut"]["threshold"];
 
 const m = (key: string) => labelFor("mappings", key);
 
@@ -82,6 +86,41 @@ function Approvals({ mapping }: { mapping: MappingDetail }) {
   );
 }
 
+function thresholdText(threshold: unknown): string {
+  if (threshold !== null && typeof threshold === "object" && !Array.isArray(threshold)) return formatThreshold(threshold as Threshold);
+  return threshold === null || threshold === undefined ? "-" : String(threshold);
+}
+
+// Screen 19: which rules would change if this cell moved. A rule reads the mapping either as the metric it judges or as one of its inputs.
+function UsedBy({ pid, mapping }: { pid: string; mapping: MappingDetail }) {
+  const columns: readonly Column<MappingRuleUse>[] = [
+    {
+      key: "rule",
+      header: m("col_rule"),
+      render: (u) => (
+        <Link className={styles.link} href={`/projects/${pid}/rules/${u.rule_version_id}`}>
+          {slotName(u.slot_key)} · {u.metric}
+        </Link>
+      ),
+    },
+    { key: "link", header: m("col_link"), render: (u) => m(u.metric === mapping.metric ? "link_metric" : "link_input") },
+    { key: "status", header: m("col_rule_status"), render: (u) => <RuleStatusBadge status={u.status} /> },
+    { key: "threshold", header: m("col_threshold"), render: (u) => `${u.comparator} ${thresholdText(u.threshold)}` },
+    {
+      key: "basis",
+      header: m("col_basis"),
+      render: (u) => ((u.basis ?? []).length === 0 ? m("no_basis") : (u.basis ?? []).map((b) => `${b.document_title} ${b.clause_no}`).join(", ")),
+    },
+  ];
+  return (
+    <section className={styles.panel} aria-label={m("used_by_title")}>
+      <h2>{m("used_by_title")}</h2>
+      <p className={styles.muted}>{m("used_by_note")}</p>
+      <Table columns={columns} rows={mapping.used_by ?? []} rowKey={(u) => u.rule_version_id} emptyText={m("used_by_empty")} />
+    </section>
+  );
+}
+
 export function MappingDetailScreen({ pid, mid }: { pid: string; mid: string }) {
   const query = useQuery({ queryKey: ["mapping", mid], queryFn: () => api.get("/v1/mappings/{mid}", { params: { mid } }) });
   const mapping = query.data;
@@ -110,6 +149,7 @@ export function MappingDetailScreen({ pid, mid }: { pid: string; mid: string }) 
             <Fields mapping={mapping} />
             <p className={styles.muted}>{m("approve_elsewhere")}</p>
           </section>
+          <UsedBy pid={pid} mapping={mapping} />
           <FormulaTrace mapping={mapping} />
           <Approvals mapping={mapping} />
         </>
