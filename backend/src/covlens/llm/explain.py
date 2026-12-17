@@ -151,16 +151,18 @@ def _draft_finding(finding: FindingSummary, *, group_digits: bool = False) -> di
 
 
 def format_number(value: str) -> str:
-    """Thousands separators for the model's input: "11658780.00" -> "11,658,780.00".
+    """How a number reads in the model's input: "11658780.00" -> "11,658,780".
 
-    Only the grouping changes, so the value is the code's own; the number check reads the
-    grouped form back as the same value (`translation_check.canon`).
+    Grouping is added and trailing zeros after the point are dropped (I-49: "823,480.0" in a
+    sentence). Neither changes the value: the number check reads the shown form back and
+    compares at the digits shown (`_number_allowed`).
     """
     text = value.strip()
     if not re.fullmatch(r"-?\d+(?:\.\d+)?", text):
         return value
     sign = "-" if text.startswith("-") else ""
     whole, _, frac = text.lstrip("-").partition(".")
+    frac = frac.rstrip("0")
     return f"{sign}{int(whole):,}" + (f".{frac}" if frac else "")
 
 
@@ -268,7 +270,7 @@ def build_draft_payload(
         ]
     )
     body = {
-        "finding": _draft_finding(finding),
+        "finding": _draft_finding(finding, group_digits=True),
         "hypotheses": [
             {
                 "statement": h["statement"],
