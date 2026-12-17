@@ -116,6 +116,52 @@ describe("intake two steps", () => {
     expect((screen.getByRole("button", { name: L.run_intake.submit }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("adds the rule and mapping approval rows, the market row and the reference documents to the checklist", async () => {
+    render(wrap(<IntakeScreen />));
+    await toStep2(PID_VL);
+    const rules = (await waitFor(() => {
+      const el = document.querySelector('[data-extra="rules"]');
+      if (!el) throw new Error("rules row missing");
+      return el;
+    })) as HTMLElement;
+    expect(within(rules).getByText("승인 4 / 6")).toBeTruthy();
+    expect(within(rules).getByRole("link", { name: new RegExp(`^${L.run_intake.go_approve}`) }).getAttribute("href")).toBe(`/projects/${PID_VL}/rules`);
+    expect(within(document.querySelector('[data-extra="mappings"]') as HTMLElement).getByText("1 / 2 승인")).toBeTruthy();
+    expect(within(document.querySelector('[data-extra="market"]') as HTMLElement).getByText(L.run_intake.market_none)).toBeTruthy();
+    expect(await within(document.querySelector('[data-extra="reference"]') as HTMLElement).findByText("VL_누락증빙.pdf")).toBeTruthy();
+  });
+
+  it("names the competing versions of a conflict and sends no version choice with the request", async () => {
+    let body: Record<string, unknown> | null = null;
+    server.use(
+      http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, () =>
+        HttpResponse.json({
+          inputs: [{ role: "contract", title: "VL_조건서.pdf", version_label: "v2", sha256: "a".repeat(64), is_mock: false }],
+          exclusions: [],
+          missing: [],
+          version_conflicts: [{ role: "contract", candidate_version_ids: ["40000000-0000-4000-8000-000000000001", "40000000-0000-4000-8000-000000000005"] }],
+          warnings: [],
+        }),
+      ),
+      http.post(`${MOCK_API_BASE}/v1/runs`, async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ existing: false, run: readRun("90000000-0000-4000-8000-0000000000f1") }, { status: 201 });
+      }),
+    );
+    render(wrap(<IntakeScreen />));
+    await toStep2(PID_VL);
+    const list = await waitFor(() => {
+      const el = document.querySelector('[data-candidates="contract"]');
+      if (!el) throw new Error("candidates missing");
+      return el as HTMLElement;
+    });
+    expect(list.textContent).toContain("VL_조건서.pdf · v2 · 유효 2030-01-01 ~ -");
+    expect(list.textContent).toContain("VL_조건서.pdf · v1 · 유효 2029-01-01 ~ 2029-12-31");
+    fireEvent.click(screen.getByRole("button", { name: L.run_intake.submit }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(Object.keys(body as unknown as object).sort()).toEqual(["period", "project_id", "reference_date"]);
+  });
+
   it("with no data at all shows screen 68: documents link and no submit", async () => {
     server.use(
       http.post(`${MOCK_API_BASE}/v1/runs\\:preview`, () =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -120,6 +120,86 @@ function SidePanel({
   );
 }
 
+// Spare rows of the team screen's checklist: what the rules and mappings stand at, and which public texts are
+// only read as reference. All values come from stored rows; nothing here is computed.
+function ExtraRows({ pid }: { pid: string }) {
+  const project = useQuery({ queryKey: ["project", pid], queryFn: () => api.get("/v1/projects/{pid}", { params: { pid } }) });
+  const docs = useQuery({ queryKey: ["documents", pid, "", ""], queryFn: () => api.get("/v1/projects/{pid}/documents", { params: { pid }, query: {} }) });
+  const rs = project.data?.rules_summary;
+  const references = (docs.data?.items ?? []).filter((d) => d.role === "reference");
+  const open = (done: boolean) => (done ? styles.ikMark : `${styles.ikMark} ${styles.ikOpen}`);
+  return (
+    <>
+      <li className={styles.ikNeutral} data-extra="market">
+        <span className={styles.ikMark} aria-hidden="true">
+          –
+        </span>
+        <b>{t("row_market")}</b>
+        <span className={styles.ikVal}>
+          <span>{t("market_none")}</span>
+        </span>
+      </li>
+      <li className={styles.ikNeutral} data-extra="reference">
+        <span className={styles.ikMark} aria-hidden="true">
+          –
+        </span>
+        <b>{t("row_reference")}</b>
+        <span className={styles.ikVal}>
+          {references.length === 0 ? <span>{t("none")}</span> : references.map((d) => <span key={d.id}>{d.title}</span>)}
+        </span>
+      </li>
+      {rs?.extracted ? (
+        <>
+          <li className={rs.rules_approved < rs.rules_total ? styles.ikMiss : undefined} data-extra="rules">
+            <span className={open(rs.rules_approved >= rs.rules_total)} aria-hidden="true">
+              {rs.rules_approved >= rs.rules_total ? "✓" : "✕"}
+            </span>
+            <b>{t("row_rules")}</b>
+            <span className={styles.ikRow}>
+              <span>{fill(t("approved_of"), { approved: rs.rules_approved, total: rs.rules_total })}</span>
+              {rs.rules_approved < rs.rules_total ? (
+                <Link className={styles.link} href={`/projects/${pid}/rules`}>
+                  {t("go_approve")} <span aria-hidden="true">→</span>
+                </Link>
+              ) : null}
+            </span>
+          </li>
+          <li className={rs.mappings_approved < rs.mappings_total ? styles.ikMiss : undefined} data-extra="mappings">
+            <span className={open(rs.mappings_approved >= rs.mappings_total)} aria-hidden="true">
+              {rs.mappings_approved >= rs.mappings_total ? "✓" : "✕"}
+            </span>
+            <b>{t("row_mappings")}</b>
+            <span className={styles.ikVal}>
+              <span>{fill(t("mappings_of"), { approved: rs.mappings_approved, total: rs.mappings_total })}</span>
+            </span>
+          </li>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+// Several versions are valid on the reference date: list them so the person sees which ones compete. The request
+// has no field to pick one (RunRequest), so this is shown, not chosen.
+function Candidates({ pid, conflict }: { pid: string; conflict: RunPreviewResponse["version_conflicts"][number] }) {
+  const docs = useQuery({ queryKey: ["documents", pid, "", ""], queryFn: () => api.get("/v1/projects/{pid}/documents", { params: { pid }, query: {} }) });
+  const sameRole = (docs.data?.items ?? []).filter((d) => d.role === conflict.role);
+  const details = useQueries({
+    queries: sameRole.map((d) => ({ queryKey: ["document", d.id], queryFn: () => api.get("/v1/documents/{did}", { params: { did: d.id } }) })),
+  });
+  const found = details.flatMap((q) => (q.data ? q.data.versions.filter((v) => conflict.candidate_version_ids.includes(v.id)).map((v) => ({ doc: q.data, v })) : []));
+  if (found.length === 0) return null;
+  return (
+    <ul className={styles.list} data-candidates={conflict.role}>
+      {found.map(({ doc, v }) => (
+        <li key={v.id}>
+          {doc.title} · {v.version_label} · {fill(t("valid_range"), { from: v.valid_from ?? "-", to: v.valid_to ?? "-" })}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PreviewView({
   preview,
   pid,
@@ -162,6 +242,7 @@ function PreviewView({
                 </span>
               </li>
             ))}
+            <ExtraRows pid={pid} />
           </ul>
         </section>
       ) : null}
@@ -192,6 +273,7 @@ function PreviewView({
                 {fill(t("conflict_note"), {
                   count: c.candidate_version_ids.length,
                 })}
+                <Candidates pid={pid} conflict={c} />
               </li>
             ))}
           </ul>

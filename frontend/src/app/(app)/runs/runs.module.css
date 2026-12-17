@@ -71,6 +71,9 @@
 .ikMark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ok-bg); color: var(--ok-fg); font-size: 15px; font-weight: 800; }
 .ikChk li.ikMiss { background: var(--caution-bg); color: var(--caution-fg); }
 .ikMiss .ikMark { background: var(--surface); color: var(--caution-fg); border: 1.5px solid currentColor; }
+.ikChk li.ikNeutral .ikMark { background: var(--sub); color: var(--muted); }
+.ikMark.ikOpen { background: var(--surface); color: var(--caution-fg); border: 1.5px solid currentColor; }
+.ikRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .ikNote { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--caution-bg); color: var(--caution-fg); font-weight: 700; }
 .ikVal { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
 .ikVal small { color: var(--muted); font-size: 15px; }
