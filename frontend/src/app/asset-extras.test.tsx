@@ -45,7 +45,8 @@ describe("mapping detail", () => {
     render(wrap(<RulesScreen pid={PID_VL} />));
     const link = await screen.findByRole("link", { name: "보고 기한" });
     expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/rules/mappings/${MID_FORMULA}`);
-    expect(screen.getAllByRole("row")).toHaveLength(4);
+    // The mapping table itself (header and three newest mappings); the consistency table above it is separate.
+    expect(within(link.closest("table") as HTMLElement).getAllByRole("row")).toHaveLength(4);
     expect(screen.queryByText("VL_모델 Inputs!B1")).toBeNull();
   });
 
