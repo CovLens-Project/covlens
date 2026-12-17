@@ -3,13 +3,6 @@ import type { ReactNode } from "react";
 // Line icons drawn for the shell, steppers and KPI cards (captures 02, 04, 39). Decorative only:
 // every icon sits next to a text label or inside an element that carries its own aria-label.
 const PATHS: Record<string, ReactNode> = {
-  logo: (
-    <>
-      <circle cx="12" cy="12" r="9.5" />
-      <circle cx="12" cy="12" r="5" />
-      <path d="M12 2.5v4.5M21.5 12H17M12 21.5V17M2.5 12H7" />
-    </>
-  ),
   bell: (
     <>
       <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z" />
