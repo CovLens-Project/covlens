@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from covlens.api.schemas.common import Evidence, Period, ProjectRef
+from covlens.api.schemas.common import ClauseEvidence, Evidence, Period, ProjectRef
 from covlens.api.schemas.findings import (
     CalcInput,
     CalcRecord,
@@ -44,7 +44,7 @@ from covlens.api.schemas.runs import (
 )
 from covlens.db.models import findings as fm
 from covlens.db.models.accounts import Project, User
-from covlens.db.models.documents import Document, DocumentVersion
+from covlens.db.models.documents import Clause, ClauseTranslation, Document, DocumentVersion
 from covlens.db.models.findings import Finding
 from covlens.db.models.review import (
     REQUEST_PENDING,
@@ -59,11 +59,64 @@ from covlens.db.models.runs import RunInput as RunInputRow
 from covlens.db.models.runs import RunStep as RunStepRow
 from covlens.domain.config import load_clause_types, load_project
 from covlens.domain.periods import CheckPeriod
-from covlens.domain.types import ChecklistStatus, Flag, RunStatus, Verdict
+from covlens.domain.types import ChecklistStatus, Flag, RunStatus, TranslationStatus, Verdict
+from covlens.ingest.translate import TARGET_LANG, current_prompt_version
+from covlens.tools.search import InvalidEvidenceIdError, parse_evidence_id
 
 # A run in one of these states produced no usable test dates (same rule as the asset list).
 NO_DATES = (RunStatus.FAILED, RunStatus.REJECTED, RunStatus.INVALIDATED)
 _EVIDENCE = TypeAdapter(list[Evidence])
+
+
+async def _evidence(db: AsyncSession, stored: list[Any]) -> list[Evidence]:
+    """Evidence as stored, with each clause's Korean translation read as it is now.
+
+    compare snapshots the translation it found; a clause translated (or failed) after that run
+    would otherwise stay "pending" on every screen. Only the stored translation row is read.
+    """
+    items = _EVIDENCE.validate_python(stored)
+    prompt_version = current_prompt_version()
+    out: list[Evidence] = []
+    for item in items:
+        if (
+            not isinstance(item, ClauseEvidence)
+            or item.translation_status == TranslationStatus.DONE
+        ):
+            out.append(item)
+            continue
+        try:
+            version_id, clause_no = parse_evidence_id(item.evidence_id)
+        except InvalidEvidenceIdError:
+            out.append(item)
+            continue
+        found = (
+            await db.execute(
+                select(ClauseTranslation.text, ClauseTranslation.status)
+                .join(Clause, Clause.text_hash == ClauseTranslation.text_hash)
+                .where(
+                    Clause.document_version_id == version_id,
+                    Clause.clause_no == clause_no,
+                    ClauseTranslation.target_lang == TARGET_LANG,
+                    ClauseTranslation.prompt_version == prompt_version,
+                )
+                .limit(1)
+            )
+        ).first()
+        if found is None:
+            out.append(item)
+            continue
+        done = found.status == TranslationStatus.DONE.value
+        out.append(
+            item.model_copy(
+                update={
+                    "translation_ko": found.text if done else None,
+                    "translation_status": TranslationStatus(found.status),
+                }
+            )
+        )
+    return out
+
+
 # Pipeline order of the nodes inside a stage, for the step list (03 §2).
 _NODE_ORDER = (
     "intake", "index_clauses", "map_model", "prep_actuals", "resolve_rules", "compare",
@@ -625,7 +678,7 @@ async def finding_detail(db: AsyncSession, row: FindingRow, finding: Finding) ->
         deviation=Deviation.model_validate(finding.deviation)
         if finding.deviation is not None
         else None,
-        evidence=_EVIDENCE.validate_python(finding.evidence),
+        evidence=await _evidence(db, finding.evidence),
         explanation=await _explanation(db, finding.id),
         interpretation_results=[
             InterpretationResult(
@@ -672,7 +725,7 @@ async def _explanation(db: AsyncSession, finding_id: UUID) -> Explanation | None
             Hypothesis(
                 text=h.text,
                 outcome=h.outcome,
-                evidence=_EVIDENCE.validate_python(h.evidence or []),
+                evidence=await _evidence(db, h.evidence or []),
             )
             for h in hypotheses
         ],
