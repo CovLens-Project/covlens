@@ -53,6 +53,11 @@ export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }
 
+// Korean name of a metric key (availability_pct, outage_hours ...); a key the dictionary lacks shows as it is.
+export function metricName(metric: string): string {
+  return nameOr(LABELS_KO.metric, metric);
+}
+
 // Commas in the integer part only; sign and decimals stay exactly as the server sent them ("1234567.50" -> "1,234,567.50").
 // A number is grouped as it is; anything that is not a number or a decimal string shows as "-".
 export function groupDecimal(value: unknown): string {

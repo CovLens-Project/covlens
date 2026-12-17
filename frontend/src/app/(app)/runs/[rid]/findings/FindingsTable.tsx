@@ -9,7 +9,7 @@ import { fill } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
-import { DETAIL_ROW_LIMIT, codFacts, complianceGap, consistencyLabel, diffAgainstPrevious, flagsOf, marginHours, show, showQuantity, t } from "./format";
+import { DETAIL_ROW_LIMIT, codFacts, complianceGap, consistencyLabel, diffAgainstPrevious, flagsOf, marginHours, showQuantity, t, valueShower } from "./format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -134,7 +134,7 @@ export function findingColumns({
       header: head(t("col_actual"), t("col_actual_sub")),
       render: (r) =>
         direction(r, true, (d) =>
-          show(codFacts(d)?.actualCod ?? d.compliance?.value),
+          valueShower(d)(codFacts(d)?.actualCod ?? d.compliance?.value),
         ),
     },
     {
@@ -142,7 +142,7 @@ export function findingColumns({
       header: head(t("col_contract"), t("col_contract_sub")),
       render: (r) =>
         direction(r, false, (d) =>
-          show(
+          valueShower(d)(
             codFacts(d)?.contractCod ??
               d.compliance?.threshold ??
               d.consistency?.contract_value,
@@ -153,7 +153,7 @@ export function findingColumns({
       key: "model",
       header: head(t("col_model"), t("col_model_sub")),
       render: (r) =>
-        direction(r, false, (d) => show(d.consistency?.model_value)),
+        direction(r, false, (d) => valueShower(d)(d.consistency?.model_value)),
     },
     {
       key: "consistency",

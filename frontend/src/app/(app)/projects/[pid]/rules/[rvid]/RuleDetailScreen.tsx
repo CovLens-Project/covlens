@@ -8,7 +8,7 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatDateTime, nameOr } from "../../../../../../lib/format";
+import { fill, formatDateTime, metricName, nameOr } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -106,7 +106,7 @@ function EvidencePanel({ evidence }: { evidence: readonly Evidence[] }) {
 
 function Condition({ rule }: { rule: RuleVersionDetail }) {
   const rows: [string, string][] = [
-    [r("metric"), rule.metric],
+    [r("metric"), metricName(rule.metric)],
     [r("comparator"), rule.comparator],
     [r("threshold"), formatThreshold(rule.threshold)],
     [r("period"), rule.period ?? "-"],

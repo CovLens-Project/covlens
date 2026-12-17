@@ -73,12 +73,12 @@ describe("mapping detail", () => {
     render(wrap(<MappingDetailScreen pid={PID_VL} mid="b0000000-0000-4000-8000-000000000001" />));
     const used = await screen.findByRole("region", { name: L.mappings.used_by_title });
     const rows = within(used).getAllByRole("row").slice(1);
-    // AV-01 has two versions in the mock; only the newest (reused, 87 %) shows, not the older reviewer revision (85 %).
+    // AV-01 has two versions in the mock; only the newest (reused, 87%) shows, not the older reviewer revision (85%).
     expect(rows).toHaveLength(1);
     expect(within(rows[0]!).getByText(L.mappings.link_metric)).toBeTruthy();
     expect(within(rows[0]!).getByText(L.rule_status.reused)).toBeTruthy();
-    expect(rows[0]!.textContent).toContain("87 %");
-    expect(rows[0]!.textContent).not.toContain("85 %");
+    expect(rows[0]!.textContent).toContain("87%");
+    expect(rows[0]!.textContent).not.toContain("85%");
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toMatch(new RegExp(`^/projects/${PID_VL}/rules/[0-9a-f-]+$`));
   });
 

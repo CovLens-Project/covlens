@@ -3,10 +3,10 @@ import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { RuleStatusBadge } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill } from "../../../../../lib/format";
+import { fill, metricName } from "../../../../../lib/format";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../assetTabs.module.css";
-import { formatThreshold } from "./format";
+import { formatCondition, formatThreshold } from "./format";
 
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
 type RuleStatus = components["schemas"]["RuleStatus"];
@@ -24,10 +24,10 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
           <span className={styles.rid}>{rule.slot_key}</span>
         </div>
         <Link className={styles.rlabel} href={href}>
-          {rule.metric}
+          {metricName(rule.metric)}
         </Link>
         <p className={styles.rval}>
-          {rule.comparator} {formatThreshold(rule.threshold)}
+          {formatCondition(rule.comparator, formatThreshold(rule.threshold))}
         </p>
         {rule.period || rule.consequence ? (
           <div className={styles.vnums}>

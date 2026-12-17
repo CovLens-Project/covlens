@@ -7,11 +7,11 @@ import { MappingStatusBadge, RuleStatusBadge, Table, type Column } from "../../.
 import { labelFor } from "../../../../../../../components/ui/labels";
 import { api } from "../../../../../../../lib/api";
 import { errorText } from "../../../../../../../lib/errors";
-import { fill, formatDateTime } from "../../../../../../../lib/format";
+import { fill, formatDateTime, metricName } from "../../../../../../../lib/format";
 import styles from "../../../../projects.module.css";
 import { slotName } from "../../../../../runs/RunCoverage";
 import { ProjectFrame } from "../../../ProjectHeader";
-import { formatThreshold } from "../../format";
+import { formatCondition, formatThreshold } from "../../format";
 
 type MappingDetail = components["schemas"]["MappingDetail"];
 type MappingRuleUse = components["schemas"]["MappingRuleUse"];
@@ -99,13 +99,13 @@ function UsedBy({ pid, mapping }: { pid: string; mapping: MappingDetail }) {
       header: m("col_rule"),
       render: (u) => (
         <Link className={styles.link} href={`/projects/${pid}/rules/${u.rule_version_id}`}>
-          {slotName(u.slot_key)} · {u.metric}
+          {slotName(u.slot_key)} · {metricName(u.metric)}
         </Link>
       ),
     },
     { key: "link", header: m("col_link"), render: (u) => m(u.metric === mapping.metric ? "link_metric" : "link_input") },
     { key: "status", header: m("col_rule_status"), render: (u) => <RuleStatusBadge status={u.status} /> },
-    { key: "threshold", header: m("col_threshold"), render: (u) => `${u.comparator} ${thresholdText(u.threshold)}` },
+    { key: "threshold", header: m("col_threshold"), render: (u) => formatCondition(u.comparator, thresholdText(u.threshold)) },
     {
       key: "basis",
       header: m("col_basis"),
@@ -141,7 +141,7 @@ export function MappingDetailScreen({ pid, mid }: { pid: string; mid: string }) 
         <>
           <section className={styles.panel}>
             <h2 className={styles.row}>
-              {m("detail_title")} · {mapping.metric}
+              {m("detail_title")} · {metricName(mapping.metric)}
               <MappingStatusBadge status={mapping.status} />
             </h2>
             <p role="note">{m(NOTE[mapping.status])}</p>

@@ -216,8 +216,23 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
   );
 }
 
+type DueCheck = components["schemas"]["DueCheck"];
+
+// The due period of the same asset that ends soonest after this check's reference date. A period that already has a run is
+// not in the due list, so another intake of this same period cannot be mistaken for the next one.
+export function nextDuePeriod(run: Pick<RunDetail, "reference_date" | "period">, due: readonly DueCheck[]): DueCheck | undefined {
+  return due
+    .filter((d) => d.period.end > run.reference_date && !(d.period.start === run.period.start && d.period.end === run.period.end))
+    .sort((a, b) => (a.period.end < b.period.end ? -1 : a.period.end > b.period.end ? 1 : 0))[0];
+}
+
 export function PublishedLine({ run }: { run: RunDetail }) {
   const draft = useReportDraft(run);
+  const due = useQuery({
+    queryKey: ["checks-due", { project_id: run.project.id }],
+    queryFn: () => api.get("/v1/checks/due", { query: { project_id: run.project.id } }),
+  });
+  const next = nextDuePeriod(run, due.data?.items ?? []);
   return (
     <p className={styles.pubLine}>
       <span className={styles.tag} data-tone="ok">
@@ -230,6 +245,14 @@ export function PublishedLine({ run }: { run: RunDetail }) {
       <Link className={runStyles.link} href={`/runs/${run.id}/audit`}>
         {t("go_audit")}
       </Link>
+      {next ? (
+        <>
+          {" "}
+          <Link className={runStyles.primary} href={`/runs/new?project_id=${next.project.id}&start=${next.period.start}&end=${next.period.end}`}>
+            {fill(t("next_intake"), { period: next.period_label })} →
+          </Link>
+        </>
+      ) : null}
     </p>
   );
 }

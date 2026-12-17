@@ -57,6 +57,7 @@ const availabilityCalc = {
     { name: "기간 시간", value: 2190, unit: "h", evidence_id: null },
   ],
   result: 88,
+  outputs: { availability_pct: 88 },
 };
 
 const marginCalc = {
@@ -122,7 +123,13 @@ function detail(n: number, iset: string, rid: string, over: Partial<FindingDetai
 const unexplained: FindingDetail["explanation"] = {
   unexplained: true,
   residual_ratio: 0.4,
-  factors: [],
+  // Shape of explain.py `_factor_rows`: MWh per factor, the residual last.
+  factors: [
+    { key: "residual", kind: "residual", value: 152340, unit: "MWh" },
+    { key: "OUT-2025-03", kind: "outage_event", value: 98200.5, unit: "MWh" },
+    { key: "model_assumption", kind: "model_assumption", value: 365800, unit: "MWh" },
+    { key: "OUT-2025-01", kind: "outage_event", value: 41000, unit: "MWh" },
+  ],
   questions: ["정전 기록과 승인된 제외 정전 증빙을 확인해 주세요."],
   hypotheses: [
     { text: "계획 정비·고장 정전", outcome: "uncertain", evidence: [docEvidence] },

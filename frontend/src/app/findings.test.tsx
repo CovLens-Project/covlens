@@ -61,9 +61,10 @@ describe("findings table", () => {
     const row = await rowFor("가용률");
     await waitFor(() => expect(within(row).getByText(L.finding_consistency.mismatch)).toBeTruthy());
     const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
-    expect(cells).toContain("87");
-    expect(cells).toContain("89");
-    expect(cells).toContain("88");
+    // The availability item carries an availability_pct calc output, so its ratio values read as percentages.
+    expect(cells).toContain("87%");
+    expect(cells).toContain("89%");
+    expect(cells).toContain("88%");
   });
 
   it("shows the COD dates in the actual and contract columns and thousands separators in the margin", async () => {
@@ -152,10 +153,10 @@ describe("findings table detail loading", () => {
     );
     render(wrap(<FindingsScreen rid={RID_R2} />));
     const row = await rowFor("가용률");
-    await waitFor(() => expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toContain("80"));
+    await waitFor(() => expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toContain("80%"));
     const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
-    expect(cells).not.toContain("87");
-    expect(cells).toContain("89");
+    expect(cells).not.toContain("87%");
+    expect(cells).toContain("89%");
   });
 
   it("marks a row whose detail failed as an error, apart from no value, and retries it", async () => {
@@ -170,10 +171,10 @@ describe("findings table detail loading", () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     const row = await rowFor("가용률");
     await waitFor(() => expect(within(row).getAllByText(L.findings.detail_error).length).toBeGreaterThan(0));
-    expect(within(row).queryByText("87")).toBeNull();
+    expect(within(row).queryByText("87%")).toBeNull();
     fail = false;
     fireEvent.click(within(row).getByRole("button", { name: L.findings.detail_retry }));
-    await waitFor(() => expect(within(row).getByText("87")).toBeTruthy());
+    await waitFor(() => expect(within(row).getByText("87%")).toBeTruthy());
     expect(within(row).queryByText(L.findings.detail_error)).toBeNull();
   });
 
@@ -201,7 +202,7 @@ describe("findings table detail loading", () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     const last = await rowFor(`모의 항목 ${total - 1}`);
     const first = await rowFor("모의 항목 0");
-    await waitFor(() => expect(within(first).getByText("87")).toBeTruthy());
+    await waitFor(() => expect(within(first).getByText("87%")).toBeTruthy());
     expect(asked.size).toBe(DETAIL_ROW_LIMIT);
     expect(within(last).getAllByText(L.findings.detail_over_limit).length).toBeGreaterThan(0);
     expect(within(first).queryByText(L.findings.detail_over_limit)).toBeNull();
@@ -229,11 +230,55 @@ describe("finding detail", () => {
     expect(rows.map((r) => r.textContent).join("|")).toContain("1,925");
     // Source of an input is the described evidence, not a bare id.
     expect(within(calc).getByText(/VL_운영기록\.csv · 7행/)).toBeTruthy();
-    expect(within(calc).getByText("88")).toBeTruthy();
+    expect(within(calc).getAllByText("88").length).toBeGreaterThan(0);
     const head = screen.getByRole("region", { name: L.findings.lead_in_detail });
     for (const flag of ["pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
     expect(head.querySelector('[data-flag="mock"]')).toBeNull();
     expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
+  });
+
+  it("shows the cause factors as a table, largest first and the residual last, with units and commas", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "cause_analysis")} />));
+    const table = await screen.findByRole("table", { name: L.findings.factors_title });
+    const rows = within(table).getAllByRole("row").slice(1).map((r) => [...r.querySelectorAll("td")].map((c) => c.textContent));
+    expect(rows).toEqual([
+      [L.findings.factor_model_assumption, "365,800 MWh"],
+      [L.findings.factor_outage_event.replace("{key}", "OUT-2025-03"), "98,200.5 MWh"],
+      [L.findings.factor_outage_event.replace("{key}", "OUT-2025-01"), "41,000 MWh"],
+      [L.findings.factor_residual, "152,340 MWh"],
+    ]);
+    // The ratio reads as a percentage, and the unexplained mark stays.
+    expect(screen.getByText(`${L.findings.residual} 40%`)).toBeTruthy();
+    expect(document.querySelector('[data-flag="unexplained"]')).not.toBeNull();
+  });
+
+  it("draws no factor table when the explanation has no factors", async () => {
+    const fid = idOf(RID_R2, "cause_analysis");
+    const detail = findingDetail(fid)!;
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, explanation: { ...detail.explanation!, factors: [] } })));
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={fid} />));
+    await screen.findByText(`${L.findings.residual} 40%`);
+    expect(screen.queryByRole("table", { name: L.findings.factors_title })).toBeNull();
+  });
+
+  it("adds % to the ratio values of the compliance and consistency cards, only when the item's calc says percent", async () => {
+    const fid = idOf(RID_R2, "availability");
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={fid} />));
+    const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
+    expect(within(head).getByRole("region", { name: L.findings.compare_title }).textContent).toContain("88%");
+    expect(within(head).getByRole("region", { name: L.findings.basis_title }).textContent).toContain("87%");
+    expect(within(head).getByRole("region", { name: L.findings.assumption_title }).textContent).toContain("89%");
+  });
+
+  it("leaves the values bare when no calc output names a percentage", async () => {
+    const fid = idOf(RID_R2, "availability");
+    const detail = findingDetail(fid)!;
+    const strip = (c: NonNullable<typeof detail.calcs>[number]) => ({ ...c, outputs: {} });
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, calcs: (detail.calcs ?? []).map(strip), compliance: { ...detail.compliance!, calc: strip(detail.compliance!.calc!) } })));
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={fid} />));
+    const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
+    expect(within(head).getByRole("region", { name: L.findings.compare_title }).textContent).not.toContain("%");
+    expect(within(head).getByRole("region", { name: L.findings.basis_title }).textContent).not.toContain("87%");
   });
 
   it("hides the calc input table when the record has no input rows", async () => {

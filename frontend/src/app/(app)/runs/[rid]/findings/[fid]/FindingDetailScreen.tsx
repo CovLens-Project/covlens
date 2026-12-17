@@ -42,6 +42,9 @@ import {
   show,
   showQuantity,
   t,
+  valueShower,
+  factorRows,
+  ratioAsPercent,
   type CodFacts,
 } from "../format";
 
@@ -183,6 +186,29 @@ function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
   );
 }
 
+function FactorTable({ factors }: { factors: NonNullable<FindingDetail["explanation"]>["factors"] }) {
+  const rows = factorRows(factors);
+  if (rows.length === 0) return null;
+  return (
+    <table className={styles.calc} aria-label={t("factors_title")}>
+      <thead>
+        <tr>
+          <th>{t("factor_col_name")}</th>
+          <th>{t("factor_col_value")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key} data-factor={r.kind}>
+            <td>{r.name}</td>
+            <td>{showQuantity({ value: r.value, unit: r.unit })}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function CodPanel({ cod }: { cod: CodFacts }) {
   const row = (key: string, label: string, value: string | undefined) => (
     <div key={key} data-cod={key}>
@@ -222,6 +248,7 @@ function Directions({ f }: { f: FindingDetail }) {
   // A date item (COD): the dates and the delay come from the calc record; the generic value/threshold are not dates.
   const cod = codFacts(f);
   const cell = f.evidence.find((e) => e.kind === "model_cell");
+  const val = valueShower(f);
   return (
     <div className={styles.cards}>
       <section className={styles.card} aria-label={t("compare_title")}>
@@ -229,7 +256,7 @@ function Directions({ f }: { f: FindingDetail }) {
           <Icon name="alert" size={20} />
         </span>
         <h3>{t("compare_title")}</h3>
-        <p className={styles.big}>{cod ? show(cod.actualCod) : show(p?.value)}</p>
+        <p className={styles.big}>{cod ? show(cod.actualCod) : val(p?.value)}</p>
         <p>
           {cod ? t("cod_delay") : t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
         </p>
@@ -239,7 +266,7 @@ function Directions({ f }: { f: FindingDetail }) {
           <Icon name="check" size={20} />
         </span>
         <h3>{t("basis_title")}</h3>
-        <p className={styles.big}>{cod ? show(cod.contractCod) : show(p?.threshold)}</p>
+        <p className={styles.big}>{cod ? show(cod.contractCod) : val(p?.threshold)}</p>
         <p>{t("basis_note")}</p>
       </section>
       <section className={styles.card} aria-label={t("assumption_title")}>
@@ -248,7 +275,7 @@ function Directions({ f }: { f: FindingDetail }) {
         </span>
         <h3>{t("assumption_title")}</h3>
         <p className={styles.big}>
-          {show(c?.model_value)}
+          {val(c?.model_value)}
           {cell && cell.kind === "model_cell" ? <span className={styles.cellChip}>{`${cell.sheet}!${cell.cell}`}</span> : null}
         </p>
         <p>{t("assumption_note")}</p>
@@ -261,6 +288,7 @@ function Directions({ f }: { f: FindingDetail }) {
 function HowSection({ f }: { f: FindingDetail }) {
   const c = f.consistency;
   const d = f.deviation;
+  const val = valueShower(f);
   if (!c && !d) return null;
   return (
     <section className={styles.sec} aria-label={t("how_title")}>
@@ -270,7 +298,7 @@ function HowSection({ f }: { f: FindingDetail }) {
           <>
             <dt>{t("consistency_title")}</dt>
             <dd>
-              {consistencyLabel(c.result)} · {t("contract_value")}: {show(c.contract_value)} · {t("model_value")}: {show(c.model_value)}
+              {consistencyLabel(c.result)} · {t("contract_value")}: {val(c.contract_value)} · {t("model_value")}: {val(c.model_value)}
             </dd>
           </>
         ) : null}
@@ -404,9 +432,10 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
             <>
               {ex.residual_ratio !== null && ex.residual_ratio !== undefined ? (
                 <p>
-                  {t("residual")}: {show(ex.residual_ratio)}
+                  {t("residual")} {ratioAsPercent(ex.residual_ratio)}
                 </p>
               ) : null}
+              <FactorTable factors={ex.factors} />
               <h3>{t("hypotheses_title")}</h3>
               <ul className={styles.evidenceList}>
                 {ex.hypotheses?.map((h) => (

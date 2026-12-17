@@ -11,7 +11,8 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
-import { fill } from "../../../../../lib/format";
+import { fill, metricName } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
@@ -106,7 +107,7 @@ function RequestCard({ req }: { req: ReviewRequestOut }) {
                 {results.map((r) => (
                   <span key={r.item_key} className={runStyles.muted}>
                     {" "}
-                    · {t("request_preview")} {r.item_key} <Badge verdict={r.verdict} />
+                    · {t("request_preview")} {rowTitle(r.item_key, metricName(r.item_key))} <Badge verdict={r.verdict} />
                   </span>
                 ))}
               </li>
