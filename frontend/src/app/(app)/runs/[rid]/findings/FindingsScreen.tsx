@@ -9,6 +9,7 @@ import { Badge, FlagBadges, Table, type Column } from "../../../../../components
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { CoveragePanel, MarketPanel } from "../../RunCoverage";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
@@ -181,7 +182,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
         <>
           <strong className={styles.itemTitle}>
             {checkOf.get(r.id) === "unchecked" ? <span className={styles.dot} role="img" aria-label={t("todo_dot")} /> : null}
-            {r.title}
+            {rowTitle(r.item_key, r.title)}
           </strong>
           <span className={styles.sub}>{(r.rule_titles ?? []).join(" · ") || r.item_key}</span>
           {r.flags.length > 0 ? (

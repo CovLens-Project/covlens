@@ -149,6 +149,14 @@ describe("findings table detail loading", () => {
     expect(within(row).queryByText(L.findings.detail_error)).toBeNull();
   });
 
+  it("titles a cross-reference row by its clause, not by the key", async () => {
+    const base = listFindings(RID_R2, { input_set_id: null, type: null, state: null })[0]!;
+    const items = [{ ...base, title: "xref:7.1(d)", item_key: "xref:7.1(d)" }];
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/${RID_R2}/findings`, () => HttpResponse.json({ items, total: 1 })));
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    expect(await screen.findByText("교차참조 확인 7.1(d)")).toBeTruthy();
+  });
+
   it("loads details only for the first rows and points the rest to the detail screen", async () => {
     const base = listFindings(RID_R2, { input_set_id: null, type: null, state: null })[0]!;
     const total = DETAIL_ROW_LIMIT + 2;

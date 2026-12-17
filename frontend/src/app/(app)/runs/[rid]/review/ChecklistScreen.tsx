@@ -11,6 +11,7 @@ import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
 import { RunFrame, StepNext } from "../../RunFrame";
@@ -161,13 +162,13 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
   const reasons = f?.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ") ?? "";
   const modelValue = f?.consistency?.model_value;
   return (
-    <article className={styles.qitem} data-item={item.item_key} data-status={item.status} aria-label={item.title}>
+    <article className={styles.qitem} data-item={item.item_key} data-status={item.status} aria-label={rowTitle(item.item_key, item.title)}>
       <div className={styles.qch}>
         {verdict ? <Badge verdict={verdict} /> : null}
         {f?.consistency ? <span className={styles.qrefs}>{consistencyLabel(f.consistency.result)}</span> : null}
         {f ? <FlagBadges flags={f.flags} /> : null}
       </div>
-      <h3>{item.title}</h3>
+      <h3>{rowTitle(item.item_key, item.title)}</h3>
       {f ? (
         <>
           <div className={styles.qtop}>
@@ -228,7 +229,7 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
           <div>
             <label className={styles.noField}>
               <span>{t("disagree_title")}</span>
-              <textarea className={styles.memo} value={note} onChange={(e) => setNote(e.target.value)} aria-label={`${item.title} ${t("memo_label")}`} />
+              <textarea className={styles.memo} value={note} onChange={(e) => setNote(e.target.value)} aria-label={`${rowTitle(item.item_key, item.title)} ${t("memo_label")}`} />
             </label>
             {memoEmpty ? <p className={styles.hint}>{t("memo_required")}</p> : null}
             <div className={styles.row}>
@@ -314,13 +315,13 @@ export function ChecklistScreen({ rid }: { rid: string }) {
                     type="button"
                     className={`${styles.qck} ${on ? styles.qckOn : ""} ${ok ? styles.qckOk : ""}`}
                     aria-current={on ? "true" : undefined}
-                    aria-label={`${fill(t("item_label"), { n: n + 1, title: i.title })}${ok ? ` · ${t("item_checked")}` : ""}`}
+                    aria-label={`${fill(t("item_label"), { n: n + 1, title: rowTitle(i.item_key, i.title) })}${ok ? ` · ${t("item_checked")}` : ""}`}
                     onClick={() => pick(i.finding_id)}
                   >
                     <span className={styles.qbox} aria-hidden="true">
                       {ok ? "✓" : ""}
                     </span>
-                    <span className={styles.qcl}>{i.title}</span>
+                    <span className={styles.qcl}>{rowTitle(i.item_key, i.title)}</span>
                   </button>
                 );
               })}

@@ -360,7 +360,7 @@ def test_get_run_without_a_round_has_empty_collections(
 # --- findings -----------------------------------------------------------------------------
 
 
-def test_list_findings_titles_cross_reference_and_sub_item_rows_in_korean(
+def test_list_findings_gives_the_item_key_as_title_for_rows_without_a_rule(
     client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
 ) -> None:
     run = _run(db, _project(db, "AT", "at"), users[Role.OPERATOR])
@@ -368,10 +368,9 @@ def test_list_findings_titles_cross_reference_and_sub_item_rows_in_korean(
     _finding(db, run, "cod_obligation:contract_cod:at.cod_delay_days/delay_cause", "undeterminable")
 
     body = _get(client, auth, f"/v1/runs/{run.id}/findings").json()
-    assert {r["item_key"]: r["title"] for r in body["items"]} == {
-        "xref:7.1(d)": "교차참조 확인 7.1(d)",
-        "cod_obligation:contract_cod:at.cod_delay_days/delay_cause": "지연 사유의 면책 해당 여부",
-    }
+    # The screen words these titles from the key (labels live in the frontend).
+    assert all(r["title"] == r["item_key"] for r in body["items"])
+    assert len(body["items"]) == 2
 
 
 def test_list_findings_defaults_to_the_current_round_and_names_rules(

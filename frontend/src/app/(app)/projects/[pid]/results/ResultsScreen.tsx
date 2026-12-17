@@ -7,6 +7,7 @@ import { Badge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { ProjectFrame, useProject } from "../ProjectHeader";
 import styles from "../assetTabs.module.css";
 
@@ -15,7 +16,7 @@ type FindingRow = components["schemas"]["FindingRow"];
 const t = (key: string) => labelFor("projects", key);
 
 const COLUMNS: readonly Column<FindingRow>[] = [
-  { key: "item", header: labelFor("findings", "col_item"), render: (f) => <span className={styles.strong}>{f.title}</span> },
+  { key: "item", header: labelFor("findings", "col_item"), render: (f) => <span className={styles.strong}>{rowTitle(f.item_key, f.title)}</span> },
   { key: "verdict", header: t("col_verdict"), render: (f) => <Badge verdict={f.verdict} inTable /> },
 ];
 
