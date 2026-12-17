@@ -13,6 +13,7 @@ from covlens.api.rules_view import (
     latest_mappings_query,
     latest_rules_query,
     mapping_items,
+    mapping_used_by,
     rule_detail,
     rule_list_items,
 )
@@ -180,6 +181,7 @@ async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
         unit=cell.unit,
         formula=cell.formula,
         formula_refs=refs,
+        used_by=await mapping_used_by(db, mapping.project_id, mapping.metric),
         approvals=[
             ApprovalRecord(
                 approved_by=a.approved_by,

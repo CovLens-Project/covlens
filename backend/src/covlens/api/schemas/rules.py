@@ -68,6 +68,28 @@ class FormulaRef(ApiModel):
     resolved: bool
 
 
+class RuleBasisLabel(ApiModel):
+    """Clause a rule rests on, shown as `document_title clause_no`."""
+
+    evidence_id: str
+    document_title: str
+    clause_no: str
+
+
+class MappingRuleUse(ApiModel):
+    """Newest version of a rule slot that reads the mapping's metric (screen 19)."""
+
+    rule_version_id: UUID
+    slot_key: str
+    status: RuleStatus
+    metric: str
+    comparator: str
+    threshold: object
+    formula_id: str | None = None
+    run_id: UUID
+    basis: list[RuleBasisLabel] = Field(default_factory=list)
+
+
 class MappingDetail(MappingOut):
     document_version_id: UUID
     row_label: str | None = None
@@ -77,3 +99,5 @@ class MappingDetail(MappingOut):
     formula: str | None = None
     formula_refs: list[FormulaRef] = Field(default_factory=list)
     approvals: list[ApprovalRecord] = Field(default_factory=list)
+    # Rules compared against this metric: `metric` equal or listed in `input_refs`.
+    used_by: list[MappingRuleUse] = Field(default_factory=list)

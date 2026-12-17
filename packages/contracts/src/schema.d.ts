@@ -2092,6 +2092,8 @@ export interface components {
             status: components["schemas"]["MappingStatus"];
             /** Unit */
             unit?: string | null;
+            /** Used By */
+            used_by?: components["schemas"]["MappingRuleUse"][];
             /** Value */
             value?: string | null;
         };
@@ -2118,6 +2120,35 @@ export interface components {
             /** Sheet */
             sheet: string;
             status: components["schemas"]["MappingStatus"];
+        };
+        /**
+         * MappingRuleUse
+         * @description Newest version of a rule slot that reads the mapping's metric (screen 19).
+         */
+        MappingRuleUse: {
+            /** Basis */
+            basis?: components["schemas"]["RuleBasisLabel"][];
+            /** Comparator */
+            comparator: string;
+            /** Formula Id */
+            formula_id?: string | null;
+            /** Metric */
+            metric: string;
+            /**
+             * Rule Version Id
+             * Format: uuid
+             */
+            rule_version_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Slot Key */
+            slot_key: string;
+            status: components["schemas"]["RuleStatus"];
+            /** Threshold */
+            threshold: unknown;
         };
         /**
          * MappingStatus
@@ -2662,6 +2693,18 @@ export interface components {
          * @enum {string}
          */
         Role: "operator" | "reviewer";
+        /**
+         * RuleBasisLabel
+         * @description Clause a rule rests on, shown as `document_title clause_no`.
+         */
+        RuleBasisLabel: {
+            /** Clause No */
+            clause_no: string;
+            /** Document Title */
+            document_title: string;
+            /** Evidence Id */
+            evidence_id: string;
+        };
         /** RuleInterpretation */
         RuleInterpretation: {
             /** Description */

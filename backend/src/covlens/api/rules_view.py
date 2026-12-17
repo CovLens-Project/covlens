@@ -14,6 +14,8 @@ from covlens.api.schemas.documents import ClauseOut, ClauseRefOut, Translation
 from covlens.api.schemas.rules import (
     ApprovalRecord,
     MappingOut,
+    MappingRuleUse,
+    RuleBasisLabel,
     RuleInterpretation,
     RuleVersionDetail,
     RuleVersionOut,
@@ -202,6 +204,40 @@ async def mapping_items(db: AsyncSession, mappings: list[CellMapping]) -> list[M
         )
         for m in mappings
     ]
+
+
+async def mapping_used_by(db: AsyncSession, project_id: UUID, metric: str) -> list[MappingRuleUse]:
+    """Newest version per slot (same basis as the rule list) that reads `metric`."""
+    rules = (
+        await db.scalars(latest_rules_query(project_id, None).order_by(RuleVersion.slot_key))
+    ).all()
+    uses: list[MappingRuleUse] = []
+    for rule in rules:
+        refs = [str(r) for r in (rule.input_refs or [])]
+        if rule.metric != metric and metric not in refs:
+            continue
+        basis = [
+            RuleBasisLabel(
+                evidence_id=e["evidence_id"],
+                document_title=e["document_title"],
+                clause_no=e["clause_no"],
+            )
+            for e in await _clause_evidence(db, list(rule.evidence_ids))
+        ]
+        uses.append(
+            MappingRuleUse(
+                rule_version_id=rule.id,
+                slot_key=rule.slot_key,
+                status=RuleStatus(rule.status),
+                metric=rule.metric,
+                comparator=rule.comparator,
+                threshold=rule.threshold,
+                formula_id=rule.formula_id,
+                run_id=rule.run_id,
+                basis=basis,
+            )
+        )
+    return uses
 
 
 # --- clauses -----------------------------------------------------------------------------------
