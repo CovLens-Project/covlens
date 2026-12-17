@@ -57,6 +57,9 @@ class Worker:
     async def process(self, job: ClaimedJob) -> None:
         handler = self._handlers.get(job.kind)
         error: Exception | None = None
+        # Without renewal a handler longer than the stale-lock time gets reclaimed and
+        # run twice (I-21 follow-up).
+        heartbeat = asyncio.create_task(self._heartbeat(job), name=f"heartbeat-{job.id}")
         try:
             if handler is None:
                 raise UnknownJobKind(job.kind)
@@ -65,11 +68,32 @@ class Worker:
             # Handler failures are recorded on the job, never swallowed silently.
             logger.exception("job handler raised", extra={"job_id": str(job.id)})
             error = exc
+        finally:
+            # Also runs on cancellation: the renewal must never outlive the handler.
+            heartbeat.cancel()
+            await asyncio.gather(heartbeat, return_exceptions=True)
         if error is not None:
             failure = error
             await self._db("fail", lambda: self._queue.fail(job, failure))
         else:
             await self._db("complete", lambda: self._queue.complete(job))
+
+    async def _heartbeat(self, job: ClaimedJob) -> None:
+        interval = self._settings.worker_heartbeat_seconds
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                owned = await self._db("renew_lock", lambda: self._queue.renew_lock(job))
+            except Exception:
+                # A failed renewal must not kill the handler; the next tick retries.
+                logger.exception("lock renewal failed", extra={"job_id": str(job.id)})
+                continue
+            if not owned:
+                logger.warning(
+                    "lock lost: job was reclaimed while running",
+                    extra={"job_id": str(job.id), "kind": job.kind},
+                )
+                return
 
     async def _db[T](self, operation: str, call: Callable[[], Awaitable[T]]) -> T:
         """Run a queue call, retrying DB errors with capped exponential backoff.

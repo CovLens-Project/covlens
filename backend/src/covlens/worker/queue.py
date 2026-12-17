@@ -95,11 +95,22 @@ class JobQueue:
                 attempts=row.attempts,
             )
 
+    async def renew_lock(self, job: ClaimedJob) -> bool:
+        """Push `locked_at` forward while the job is still ours. False means it was
+        reclaimed (status or attempts changed), so a long handler is no longer protected."""
+        async with self._sessions() as session, session.begin():
+            result = await session.execute(
+                update(Job)
+                .where(Job.id == job.id, Job.status == RUNNING, Job.attempts == job.attempts)
+                .values(locked_at=func.now())
+            )
+        return bool(result.rowcount)  # type: ignore[attr-defined]
+
     async def complete(self, job: ClaimedJob) -> None:
         async with self._sessions() as session, session.begin():
             result = await session.execute(
                 update(Job)
-                .where(Job.id == job.id, Job.status == RUNNING)
+                .where(Job.id == job.id, Job.status == RUNNING, Job.attempts == job.attempts)
                 .values(status=DONE, locked_at=None, last_error=None)
             )
         if not result.rowcount:  # type: ignore[attr-defined]
@@ -116,7 +127,7 @@ class JobQueue:
         async with self._sessions() as session, session.begin():
             result = await session.execute(
                 update(Job)
-                .where(Job.id == job.id, Job.status == RUNNING)
+                .where(Job.id == job.id, Job.status == RUNNING, Job.attempts == job.attempts)
                 .values(status=status, locked_at=None, last_error=text[:MAX_STORED_CHARS])
             )
         if not result.rowcount:  # type: ignore[attr-defined]
