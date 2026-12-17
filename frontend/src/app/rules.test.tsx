@@ -96,7 +96,7 @@ describe("rule detail", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
     const approvals = screen.getByRole("region", { name: L.rules.approvals_title });
     expect(within(approvals).getByText(new RegExp(L.approval_scope.long_term))).toBeTruthy();
-    expect(screen.getByText(/Minimum availability/, { selector: "blockquote" })).toBeTruthy();
+    expect(screen.getByText(/minimum availability/, { selector: "blockquote" })).toBeTruthy();
     expect(screen.getByText(L.rules.approve_elsewhere)).toBeTruthy();
     expect(screen.getByText(L.formula_name["vl.margin_to_min"])).toBeTruthy();
     expect(screen.queryByText("vl.margin_to_min")).toBeNull();
@@ -135,7 +135,7 @@ describe("rule detail", () => {
 
   it("evidence: switches the three views, tags machine translation, summarises model cells", async () => {
     open(RID_REUSED);
-    expect(await screen.findByText(/Mock clause A/, { selector: "p" })).toBeTruthy();
+    expect(await screen.findByText(/Clause 4.2/, { selector: "p" })).toBeTruthy();
     // default is the side-by-side view with both texts
     expect(screen.getByText(/조건 A에서/)).toBeTruthy();
     expect(screen.getAllByText(`[${L.clause_view.machine_translation}]`).length).toBeGreaterThanOrEqual(2);

@@ -175,20 +175,20 @@ function clause(n: string, over: Partial<ClauseOut>): ClauseOut {
 export const CLAUSES: ClauseOut[] = [
   clause("A", {
     heading: "조건 A",
-    excerpt: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+    excerpt: "Clause 4.2 The minimum availability for the quarter shall be 87%.",
     labels: ["availability"],
     translation: { status: "done", text_ko: "조건 A에서 해당 분기의 가용률은 87% 이상이다.", check_notes: [] },
   }),
   clause("B", {
     heading: "조건 B",
-    excerpt: "Mock clause B. The supporting evidence was not supplied.",
+    excerpt: "Clause 7.1 The supporting evidence for the exception shall be supplied by the operator.",
     needs_source_check: true,
     refs: [{ to_clause_no: "Z9", kind: "cross_ref", broken: true, mismatch: false, check_note: null, suggested_target: "A" }],
-    translation: { status: "check_failed", text_ko: "이 항목의 예외는 별도 증빙으로 확인한다.", check_notes: ["mock check: number mismatch"] },
+    translation: { status: "check_failed", text_ko: "이 항목의 예외는 별도 증빙으로 확인한다.", check_notes: ["number mismatch between the source and the translation"] },
   }),
   clause("C", {
     heading: "조건 C",
-    excerpt: "Mock clause C. Cláusula de ejemplo sobre la disponibilidad mínima.",
+    excerpt: "Cláusula 4.3 La disponibilidad mínima será confirmada por el operador.",
     page_from: 2,
     page_to: 3,
     refs: [{ to_clause_no: "A", kind: "definition", broken: false, mismatch: true, check_note: null, suggested_target: null }],
@@ -196,7 +196,7 @@ export const CLAUSES: ClauseOut[] = [
   }),
   clause("D", {
     heading: "조건 D",
-    excerpt: "Mock clause D. Reporting is due within ten days.",
+    excerpt: "Clause 8.1 Reporting shall be due within ten days.",
     page_from: null,
     page_to: null,
     translation: { status: "failed", text_ko: null, check_notes: [] },
@@ -210,9 +210,9 @@ export function clausesOf(vid: string): ClauseOut[] {
   const a = CLAUSES[0]!;
   const b = CLAUSES[1]!;
   return [
-    { ...a, excerpt: "Mock clause A. Minimum availability for the sample quarter is 85%.", translation: { status: "done", text_ko: "조건 A에서 해당 분기의 가용률은 85% 이상이다.", check_notes: [] } },
+    { ...a, excerpt: "Clause 4.2 The minimum availability for the quarter shall be 85%.", translation: { status: "done", text_ko: "조건 A에서 해당 분기의 가용률은 85% 이상이다.", check_notes: [] } },
     b,
-    clause("E", { heading: "조건 E", excerpt: "Mock clause E. A step-in notice is required.", translation: { status: "done", text_ko: "조건 E에서 개입 통지가 필요하다.", check_notes: [] } }),
+    clause("E", { heading: "조건 E", excerpt: "Clause 9.1 A step-in notice shall be required.", translation: { status: "done", text_ko: "조건 E에서 개입 통지가 필요하다.", check_notes: [] } }),
   ];
 }
 
@@ -257,7 +257,7 @@ export const RULES: RuleVersionDetail[] = [
   rule(6, { status: "human_revised", slot_key: "AV-01", threshold: { value: 85, unit: "%" }, author: "user:mock-reviewer" }),
   rule(1, {
     status: "reused",
-    quote: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+    quote: "Clause 4.2 The minimum availability for the quarter shall be 87%.",
     approvals: [{ approved_by: USER_REVIEWER, approved_at: "2030-06-01T09:00:00Z", run_id: null, revoked_reason: null }],
     evidence: [
       {
@@ -266,7 +266,7 @@ export const RULES: RuleVersionDetail[] = [
         document_title: "VL_조건서.pdf",
         version_label: "v1",
         clause_no: "A",
-        excerpt: "Mock clause A. Minimum availability for the sample quarter is 87%.",
+        excerpt: "Clause 4.2 The minimum availability for the quarter shall be 87%.",
         translation_status: "done",
         translation_ko: "조건 A에서 해당 분기의 가용률은 87% 이상이다.",
         page: 1,
@@ -283,7 +283,7 @@ export const RULES: RuleVersionDetail[] = [
     threshold: { value: "근거 미확인" },
     comparator: "==",
     formula_id: null,
-    quote: "Mock clause B. The supporting evidence was not supplied.",
+    quote: "Clause 7.1 The supporting evidence for the exception shall be supplied by the operator.",
     supersedes_id: rid(5),
     evidence: [
       {
@@ -292,7 +292,7 @@ export const RULES: RuleVersionDetail[] = [
         document_title: "VL_누락증빙.pdf",
         version_label: "v1",
         clause_no: "B",
-        excerpt: "Mock clause B. The supporting evidence was not supplied.",
+        excerpt: "Clause 7.1 The supporting evidence for the exception shall be supplied by the operator.",
         translation_status: "check_failed",
         translation_ko: "이 항목의 예외는 별도 증빙으로 확인한다.",
         page: 1,
@@ -307,7 +307,7 @@ export const RULES: RuleVersionDetail[] = [
     slot_key: "AV-03",
     metric: "변경·유예 교차참조",
     formula_id: null,
-    quote: "Mock clause C. Cláusula de ejemplo sobre la disponibilidad mínima.",
+    quote: "Cláusula 4.3 La disponibilidad mínima será confirmada por el operador.",
     interpretations: [
       { label: "해석 1", description: "유예 기간에는 기준값을 적용하지 않는다." },
       { label: "해석 2", description: "유예 기간에도 기준값을 그대로 적용한다." },

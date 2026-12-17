@@ -3,15 +3,17 @@
 import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, formatDateTime } from "../../../../../lib/format";
+import { bucketAggregateFor } from "../../../../../lib/actualUnits";
+import { fill, formatDateTime, groupDecimal } from "../../../../../lib/format";
 import styles from "../assetTabs.module.css";
 
 type ActualPoint = components["schemas"]["ActualPoint"];
+type ActualBucket = components["schemas"]["ActualBucket"];
 type OutageOut = components["schemas"]["OutageOut"];
 
 const t = (key: string) => labelFor("projects", key);
 
-// More than this many rows is not readable as a table; the chart still draws every point (D-48 leftover, no client-side bucketing).
+// More than this many points are not readable as a table, so the table gives way to the server's monthly buckets (D-58); the chart still draws every point.
 export const TABLE_ROW_LIMIT = 24;
 
 const W = 640;
@@ -52,7 +54,44 @@ function PointsTable({ points }: { points: readonly ActualPoint[] }) {
   );
 }
 
-export function SeriesPanel({ series }: { series: readonly ActualPoint[] }) {
+// The month figures are the server's strings; the screen only picks sum or mean by unit and groups the digits.
+// While the month query is out (or failed) an empty table would claim there are no values, so it says so instead.
+export type MonthlyState = { loading: boolean; error: string | null };
+
+function MonthlyTable({ buckets, state }: { buckets: readonly ActualBucket[]; state: MonthlyState }) {
+  if (state.error !== null) return <p role="alert">{state.error}</p>;
+  if (state.loading) return <p role="status">{t("loading")}</p>;
+  const kind = bucketAggregateFor(buckets[0]?.unit);
+  const columns: readonly Column<ActualBucket>[] = [
+    { key: "month", header: t("col_month"), render: (b) => b.month },
+    { key: "count", header: t("col_count"), render: (b) => groupDecimal(String(b.count)), align: "right" },
+    {
+      key: "value",
+      header: t(kind === "sum" ? "col_value_sum" : "col_value_mean"),
+      render: (b) => {
+        const v = kind === "sum" ? b.sum : b.mean;
+        return v ? `${groupDecimal(v)}${b.unit ? ` ${b.unit}` : ""}` : "-";
+      },
+      align: "right",
+    },
+  ];
+  return (
+    <>
+      <p className={styles.small}>{t("series_monthly_note")}</p>
+      <Table columns={columns} rows={buckets} rowKey={(b) => `${b.metric}-${b.month}`} emptyText={t("series_empty")} />
+    </>
+  );
+}
+
+export function SeriesPanel({
+  series,
+  buckets,
+  monthly = { loading: false, error: null },
+}: {
+  series: readonly ActualPoint[];
+  buckets?: readonly ActualBucket[];
+  monthly?: MonthlyState;
+}) {
   const byMetric = new Map<string, ActualPoint[]>();
   for (const p of series) byMetric.set(p.metric, [...(byMetric.get(p.metric) ?? []), p]);
   return (
@@ -65,7 +104,7 @@ export function SeriesPanel({ series }: { series: readonly ActualPoint[] }) {
             {metric} <small>{fill(t("series_count"), { count: points.length })}</small>
           </h3>
           <Line metric={metric} points={points} />
-          <PointsTable points={points} />
+          {points.length > TABLE_ROW_LIMIT ? <MonthlyTable buckets={(buckets ?? []).filter((b) => b.metric === metric)} state={monthly} /> : <PointsTable points={points} />}
         </div>
       ))}
     </section>

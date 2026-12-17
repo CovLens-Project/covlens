@@ -277,7 +277,7 @@ describe("finding detail", () => {
     const ev = await screen.findByRole("region", { name: L.findings.evidence_title });
     for (const kind of ["clause", "model_cell", "actual_row", "document", "calc"]) expect(ev.querySelector(`[data-evidence-kind="${kind}"]`)).not.toBeNull();
     expect(within(ev).getByText(/Inputs!B2/)).toBeTruthy();
-    expect(within(ev).getByText(/Mock clause A/)).toBeTruthy();
+    expect(within(ev).getByText(/Clause 4.2/)).toBeTruthy();
     expect(within(ev).getByText(/조건 A에서/)).toBeTruthy();
     expect(within(ev).getByRole("img").getAttribute("src")).toContain("/pages/1.png");
     expect(within(ev).getAllByTestId("bbox")).toHaveLength(1);
@@ -286,7 +286,7 @@ describe("finding detail", () => {
   it("shows no page image for a document that cannot be redistributed", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "excused_outage")} />));
     const ev = await screen.findByRole("region", { name: L.findings.evidence_title });
-    expect(within(ev).getAllByText(/Mock clause B/).length).toBeGreaterThan(0);
+    expect(within(ev).getAllByText(/Clause 3.1/).length).toBeGreaterThan(0);
     expect(within(ev).queryByRole("img")).toBeNull();
     expect(within(ev).getByRole("note")).toBeTruthy();
   });
