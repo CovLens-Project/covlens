@@ -13,14 +13,14 @@
   max-height: 100%;
   overflow: auto;
   padding: var(--s5);
-  border: 1.25px solid var(--line);
+  border: var(--hairline) solid var(--line);
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-dialog);
 }
 .panel:focus { outline: none; }
 .narrow { max-width: var(--dialog-narrow); }
 .wide { max-width: var(--dialog-wide); }
-.title { margin: 0 0 var(--s3); padding-bottom: var(--s3); border-bottom: 1.25px solid var(--line); font-size: var(--fs-panel-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
+.title { margin: 0 0 var(--s4); padding-bottom: 14px; border-bottom: var(--hairline) solid var(--line); font-size: var(--fs-section-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
 .body { margin-bottom: var(--s5); }
-.actions { display: flex; justify-content: flex-end; gap: var(--s2); padding-top: var(--s3); border-top: 1.25px solid var(--line); }
+.actions { display: flex; justify-content: flex-end; gap: var(--s2); padding-top: var(--s3); border-top: var(--hairline) solid var(--line); }

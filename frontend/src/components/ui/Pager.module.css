@@ -1,7 +1,7 @@
-/* Wireframe v3 .pager / .pnums */
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); }
+/* Prototype .pager / .pnums (D-59): 34px squares = 29.9 / 0.88 */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: var(--hairline) solid var(--line); color: var(--ink); }
 .nums { display: flex; align-items: center; gap: 4px; }
-.nums button { min-width: 34px; height: 34px; min-height: 0; padding: 0 8px; border: 1px solid var(--line2); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.nums button { min-width: 34px; height: 34px; min-height: 0; padding: 0 8px; border: var(--hairline) solid var(--line2); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .nums button.on { border-color: var(--ink); background: var(--ink); color: var(--on-black); }
 .nums button:disabled { opacity: 0.4; cursor: default; }
 .gap { padding: 0 4px; color: var(--muted); }
