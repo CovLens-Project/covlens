@@ -18,10 +18,13 @@ export function SourceLink({ url }: { url: string | null | undefined }) {
   );
 }
 
+// A document that cannot be redistributed shows no page image (05 §1). The project lead asked for no
+// notice sentence about it, so only the source link is left, and nothing when there is no link.
 export function NotRedistributable({ sourceUrl }: { sourceUrl: string | null | undefined }) {
+  if (!sourceUrl) return null;
   return (
-    <p role="note">
-      {t("not_redistributable")} <SourceLink url={sourceUrl} />
+    <p>
+      <SourceLink url={sourceUrl} />
     </p>
   );
 }

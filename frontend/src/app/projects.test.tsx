@@ -346,9 +346,9 @@ describe("document detail", () => {
     await screen.findByText(/Clause 4.2/);
     fireEvent.click(screen.getAllByRole("button", { name: /1쪽 그림/ })[0]!);
     const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText(new RegExp(L.clause_view.not_redistributable))).toBeTruthy();
+    expect(await within(dialog).findByRole("link", { name: L.documents.source_link })).toBeTruthy();
     expect(within(dialog).queryByRole("img")).toBeNull();
-    expect(within(dialog).getByRole("link", { name: L.documents.source_link })).toBeTruthy();
+    expect(within(dialog).queryByText(new RegExp(L.clause_view.not_redistributable))).toBeNull();
   });
 
   it("offers no page button for a non-redistributable version and shows the failure", async () => {
