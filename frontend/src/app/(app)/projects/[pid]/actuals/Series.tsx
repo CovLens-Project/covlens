@@ -55,7 +55,12 @@ function PointsTable({ points }: { points: readonly ActualPoint[] }) {
 }
 
 // The month figures are the server's strings; the screen only picks sum or mean by unit and groups the digits.
-function MonthlyTable({ buckets }: { buckets: readonly ActualBucket[] }) {
+// While the month query is out (or failed) an empty table would claim there are no values, so it says so instead.
+export type MonthlyState = { loading: boolean; error: string | null };
+
+function MonthlyTable({ buckets, state }: { buckets: readonly ActualBucket[]; state: MonthlyState }) {
+  if (state.error !== null) return <p role="alert">{state.error}</p>;
+  if (state.loading) return <p role="status">{t("loading")}</p>;
   const kind = bucketAggregateFor(buckets[0]?.unit);
   const columns: readonly Column<ActualBucket>[] = [
     { key: "month", header: t("col_month"), render: (b) => b.month },
@@ -78,7 +83,15 @@ function MonthlyTable({ buckets }: { buckets: readonly ActualBucket[] }) {
   );
 }
 
-export function SeriesPanel({ series, buckets }: { series: readonly ActualPoint[]; buckets?: readonly ActualBucket[] }) {
+export function SeriesPanel({
+  series,
+  buckets,
+  monthly = { loading: false, error: null },
+}: {
+  series: readonly ActualPoint[];
+  buckets?: readonly ActualBucket[];
+  monthly?: MonthlyState;
+}) {
   const byMetric = new Map<string, ActualPoint[]>();
   for (const p of series) byMetric.set(p.metric, [...(byMetric.get(p.metric) ?? []), p]);
   return (
@@ -91,7 +104,7 @@ export function SeriesPanel({ series, buckets }: { series: readonly ActualPoint[
             {metric} <small>{fill(t("series_count"), { count: points.length })}</small>
           </h3>
           <Line metric={metric} points={points} />
-          {points.length > TABLE_ROW_LIMIT ? <MonthlyTable buckets={(buckets ?? []).filter((b) => b.metric === metric)} /> : <PointsTable points={points} />}
+          {points.length > TABLE_ROW_LIMIT ? <MonthlyTable buckets={(buckets ?? []).filter((b) => b.metric === metric)} state={monthly} /> : <PointsTable points={points} />}
         </div>
       ))}
     </section>

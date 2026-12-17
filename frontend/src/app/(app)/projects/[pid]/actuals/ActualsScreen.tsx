@@ -108,7 +108,11 @@ export function ActualsScreen({ pid }: { pid: string }) {
       {view.isError ? <p role="alert">{errorText(view.error, t("load_error"))}</p> : null}
       {view.data ? (
         <>
-          <SeriesPanel series={view.data.series ?? []} buckets={monthly.data?.buckets ?? []} />
+          <SeriesPanel
+            series={view.data.series ?? []}
+            buckets={monthly.data?.buckets ?? []}
+            monthly={{ loading: monthly.isLoading, error: monthly.isError ? errorText(monthly.error, t("load_error")) : null }}
+          />
           <OutagesPanel outages={view.data.outages ?? []} />
         </>
       ) : null}

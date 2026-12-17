@@ -168,6 +168,41 @@ describe("actuals monthly table", () => {
     expect(screen.queryByText("2,728 %")).toBeNull();
   });
 
+  it("says it is loading, not that there are no values, while the month query is out", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const series = pointsOf("generation", "MWh", TABLE_ROW_LIMIT + 1, () => "1000");
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, async ({ request }) => {
+        if (new URL(request.url).searchParams.get("bucket") !== "month") return HttpResponse.json({ items: [], total: 0, outages: [], series, buckets: [] });
+        await gate;
+        return HttpResponse.json({ items: [], total: 0, outages: [], series: [], buckets: [{ metric: "generation", month: "2030-01", unit: "MWh", count: 25, sum: "25000", mean: "1000", min: "1000", max: "1000" }] });
+      }),
+    );
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    const panel = await screen.findByRole("region", { name: L.projects.series_title });
+    expect(await within(panel).findByRole("status")).toBeTruthy();
+    expect(within(panel).queryByText(L.projects.series_empty)).toBeNull();
+    release();
+    expect(await screen.findByText("25,000 MWh")).toBeTruthy();
+    expect(within(panel).queryByRole("status")).toBeNull();
+  });
+
+  it("shows an alert when the month query fails", async () => {
+    const series = pointsOf("generation", "MWh", TABLE_ROW_LIMIT + 1, () => "1000");
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ request }) =>
+        new URL(request.url).searchParams.get("bucket") === "month"
+          ? HttpResponse.json(errorBody("INTERNAL", "boom"), { status: 500 })
+          : HttpResponse.json({ items: [], total: 0, outages: [], series, buckets: [] }),
+      ),
+    );
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    const panel = await screen.findByRole("region", { name: L.projects.series_title });
+    expect(await within(panel).findByRole("alert")).toBeTruthy();
+    expect(within(panel).queryByText(L.projects.series_empty)).toBeNull();
+  });
+
   it("answers bucket=month from the mock server with months for the long metric only", async () => {
     render(wrap(<ActualsScreen pid={PID_VL} />));
     expect(await screen.findByText("2030-04")).toBeTruthy();
