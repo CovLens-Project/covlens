@@ -534,3 +534,8 @@ def test_prompts_do_not_embed_documents_or_model_values(task: str) -> None:
     text = load_prompt(f"{task}.md").text
     assert len(text) < 6000
     assert "셀 값" not in text and "시트" not in text
+
+
+def test_item_ids_are_skipped_but_a_unit_joined_to_a_number_is_not() -> None:
+    _, numbers = extract_numbers("OUT-2025-02 정전, 발전량 MWh-9,817,920")
+    assert [n for n, _ in numbers] == ["9,817,920"]

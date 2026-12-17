@@ -334,7 +334,8 @@ _KO_REF = re.compile(r"제\s*\d+(?:\.\d+)*\s*(?:조|항|호)(?:\s*제?\s*\d+\s*(
 _CALENDAR_LABEL = re.compile(r"(?<!\d)\d{1,4}\s*(?:년|월|분기)|\bQ[1-4]\b")
 # Item and outage ids ("OUT-2025-02", "completion_obligation"): their digits name a thing, they
 # are not values the code computed (I-48 P7). Runs of ASCII only, so Korean particles end them.
-_ID_TOKEN = re.compile(r"(?<![A-Za-z\d_])[A-Za-z][A-Za-z\d_]*(?:-[A-Za-z\d_]+)+")
+# Not when a digit group follows ("MWh-9,817,920" is a unit and a number, not an ID).
+_ID_TOKEN = re.compile(r"(?<![A-Za-z\d_])[A-Za-z][A-Za-z\d_]*(?:-[A-Za-z\d_]+)++(?![,.]\d)")
 _NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({NUM})(\s*(?:%|퍼센트))?")
 
 
