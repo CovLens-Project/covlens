@@ -16,7 +16,7 @@ import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
-import { codFacts, consistencyLabel, delayText, describeEvidence, show, showQuantity } from "../findings/format";
+import { codFacts, complianceGap, consistencyLabel, delayText, describeEvidence, show, showQuantity } from "../findings/format";
 import styles from "./review.module.css";
 import { t } from "./format";
 
@@ -129,7 +129,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
     title: t("b_verdict"),
     body: (
       <p className={styles.qv}>
-        <Badge verdict={f.verdict} /> {f.compliance?.margin ? showQuantity(f.compliance.margin) : f.deviation ? showQuantity(f.deviation) : ""}
+        <Badge verdict={f.verdict} /> {complianceGap(f) ?? (f.deviation ? showQuantity(f.deviation) : "")}
       </p>
     ),
   });

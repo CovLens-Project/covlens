@@ -147,7 +147,7 @@ function Directions({ f }: { f: FindingDetail }) {
         <p className={styles.big}>{cod ? show(cod.actualCod) : show(p?.value)}</p>
         <p>{t("threshold")}: {cod ? show(cod.contractCod) : show(p?.threshold)}</p>
         <p>
-          {t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
+          {cod ? t("cod_delay") : t("margin")}: {cod ? show(delayText(cod.delayDays)) : showQuantity(p?.margin)} {hours}
         </p>
       </section>
       <section className={styles.card} aria-label={t("deviation_title")}>
