@@ -8,9 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from covlens.api.errors import ApiError
 from covlens.api.report_view import (
     api_issues,
+    bundle_market,
+    bundle_review_comment,
     draft_view,
     publication_detail,
-    read_review_comment,
+    read_bundle,
 )
 from covlens.api.routes.projects import Db, Limit, Offset
 from covlens.api.routes.review import RUN_NOT_FOUND
@@ -296,8 +298,12 @@ async def list_reports(
 )
 async def get_publication(pubid: UUID, db: Db, storage: Storage) -> Publication:
     row = await db.scalar(select(PublicationRow).where(PublicationRow.id == pubid))
-    comment = await read_review_comment(storage, row.s3_key) if row is not None else None
-    detail = await publication_detail(db, row, comment) if row is not None else None
+    bundle = await read_bundle(storage, row.s3_key) if row is not None else {}
+    detail = (
+        await publication_detail(db, row, bundle_review_comment(bundle), bundle_market(bundle))
+        if row is not None
+        else None
+    )
     if detail is None:
         raise ApiError(404, PUBLICATION_NOT_FOUND, "Publication not found")
     return detail

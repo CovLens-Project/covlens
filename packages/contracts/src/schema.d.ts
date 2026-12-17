@@ -2363,6 +2363,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Market */
+            market?: components["schemas"]["PublicationMarket"][] | null;
             /** Period Label */
             period_label?: string | null;
             /** Previous Publication Id */
@@ -2400,6 +2402,32 @@ export interface components {
             version: number;
             /** Watchlist */
             watchlist: components["schemas"]["WatchlistProposal"][];
+        };
+        /**
+         * PublicationMarket
+         * @description A market summary kept in the bundle: reference context, not a verdict input (SR-16).
+         */
+        PublicationMarket: {
+            /** Attribution */
+            attribution: string;
+            /** Indicator */
+            indicator: string;
+            /**
+             * Period End
+             * Format: date-time
+             */
+            period_end: string;
+            /**
+             * Period Start
+             * Format: date-time
+             */
+            period_start: string;
+            /** Provider */
+            provider: string;
+            /** Summary */
+            summary: {
+                [key: string]: unknown;
+            };
         };
         /** PublishRequest */
         PublishRequest: {

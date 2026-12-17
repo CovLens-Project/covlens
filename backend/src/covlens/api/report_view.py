@@ -24,14 +24,15 @@ from covlens.api.schemas.reports import (
     Publication as PublicationOut,
 )
 from covlens.api.schemas.reports import (
-    ReportDraft as ReportDraftOut,
-)
-from covlens.api.schemas.reports import (
+    PublicationMarket,
     ReportSection,
     ReportSentence,
     ReportValidation,
     ValidationIssue,
     WatchlistProposal,
+)
+from covlens.api.schemas.reports import (
+    ReportDraft as ReportDraftOut,
 )
 from covlens.db.models import findings as fm
 from covlens.db.models.accounts import Project
@@ -152,22 +153,37 @@ async def draft_view(db: AsyncSession, draft: ReportDraft) -> ReportDraftOut:
     )
 
 
-async def read_review_comment(storage: S3Storage, key: str) -> str | None:
-    """The publisher's note lives in the bundle; the publication row has no column for it."""
+async def read_bundle(storage: S3Storage, key: str) -> dict[str, Any]:
+    """The stored bundle, or {} when the object is gone; the row keeps no copy of its fields."""
     try:
         raw = await anyio.to_thread.run_sync(storage.read_bytes, key)
     except ObjectNotFound:
-        return None
+        return {}
     body: Any = json.loads(raw)
-    comment = body.get("review_comment") if isinstance(body, dict) else None
+    return body if isinstance(body, dict) else {}
+
+
+def bundle_review_comment(bundle: dict[str, Any]) -> str | None:
+    comment = bundle.get("review_comment")
     return comment if isinstance(comment, str) else None
+
+
+def bundle_market(bundle: dict[str, Any]) -> list[PublicationMarket] | None:
+    """None for a bundle written before `market` existed (D-08)."""
+    items = bundle.get("market")
+    if not isinstance(items, list):
+        return None
+    return [PublicationMarket.model_validate(i) for i in items]
 
 
 # --- publications -------------------------------------------------------------------------
 
 
 async def publication_detail(
-    db: AsyncSession, pub: Publication, review_comment: str | None = None
+    db: AsyncSession,
+    pub: Publication,
+    review_comment: str | None = None,
+    market: list[PublicationMarket] | None = None,
 ) -> PublicationOut | None:
     run = await db.scalar(select(Run).where(Run.id == pub.run_id))
     project = await db.scalar(select(Project).where(Project.id == run.project_id)) if run else None
@@ -239,4 +255,5 @@ async def publication_detail(
         previous_publication_id=prev[0] if prev else None,
         previous_version=prev[1] if prev else None,
         review_comment=review_comment,
+        market=market,
     )

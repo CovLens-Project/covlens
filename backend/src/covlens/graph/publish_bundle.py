@@ -20,6 +20,7 @@ from covlens.db.models import (
     Finding,
     Hypothesis,
     LlmCall,
+    MarketSnapshot,
     Project,
     Question,
     ReportDraft,
@@ -95,6 +96,19 @@ class AuditSummary(BaseModel):
     event_count: int
 
 
+class MarketOut(BaseModel):
+    """One stored market summary as the screen shows it; reference context only (SR-16)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str
+    indicator: str
+    period_start: dt.datetime
+    period_end: dt.datetime
+    summary: dict[str, Any]
+    attribution: str
+
+
 class Bundle(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -116,6 +130,9 @@ class Bundle(BaseModel):
     audit_summary: AuditSummary
     # The publisher's note (D-42); None for an auto publish or when none was written.
     review_comment: str | None = None
+    # Market indicators the reviewer saw next to the table (D-45); empty when none were stored.
+    # Never a judgment input, so nothing above is derived from it.
+    market: list[MarketOut] = []
 
 
 def bundle_key(run_id: uuid.UUID, version: int) -> str:
@@ -246,6 +263,24 @@ async def build_bundle(
     event_count = await session.scalar(
         select(func.count()).select_from(AuditEvent).where(AuditEvent.run_id == run.id)
     )
+    # Rows belong to the run, not an input set: the table has no input_set_id column.
+    market = [
+        MarketOut(
+            provider=m.provider,
+            indicator=m.indicator,
+            period_start=m.period_start,
+            period_end=m.period_end,
+            summary=m.summary,
+            attribution=m.attribution,
+        )
+        for m in await session.scalars(
+            select(MarketSnapshot)
+            .where(MarketSnapshot.run_id == run.id)
+            .order_by(
+                MarketSnapshot.provider, MarketSnapshot.indicator, MarketSnapshot.period_start
+            )
+        )
+    ]
     return Bundle(
         run_id=run.id,
         run_no=run.run_no,
@@ -258,6 +293,7 @@ async def build_bundle(
         published_by=published_by,
         published_at=published_at,
         review_comment=review_comment,
+        market=market,
         judgment_table=table,
         cause_report={
             "paragraphs": draft.sections.get("paragraphs", []),

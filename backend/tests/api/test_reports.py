@@ -351,3 +351,42 @@ def test_publication_without_a_bundle_has_no_comment(
     db.add(pub)
     db.commit()
     assert client.get(f"/v1/publications/{pub.id}", headers=auth).json()["review_comment"] is None
+
+
+def _store_bundle(
+    storage: S3Storage, db: Session, world: World, bundle: dict[str, object], version: int = 1
+) -> Publication:
+    key = f"publications/{world.run.id}/v{version}-market-{uuid.uuid4()}.json"
+    storage.put_bytes(key, json.dumps(bundle).encode(), "application/json")
+    pub = Publication(
+        run_id=world.run.id, version=version, report_draft_id=world.draft.id,
+        published_by="auto", s3_key=key, published_at=dt.datetime(2026, 1, 1, tzinfo=dt.UTC),
+    )  # fmt: skip
+    db.add(pub)
+    db.commit()
+    return pub
+
+
+def test_publication_detail_reads_the_market_block_from_the_bundle(
+    client: TestClient, auth: dict[str, str], world: World, db: Session, storage: S3Storage
+) -> None:
+    item = {
+        "provider": "elexon", "indicator": "MID",
+        "period_start": "2025-04-01T00:00:00Z", "period_end": "2025-07-01T00:00:00Z",
+        "summary": {"mean": "61.2"}, "attribution": "MOCK attribution",
+    }  # fmt: skip
+    pub = _store_bundle(storage, db, world, {"market": [item]})
+    body = client.get(f"/v1/publications/{pub.id}", headers=auth).json()
+    (got,) = body["market"]
+    assert got["summary"] == {"mean": "61.2"} and got["indicator"] == "MID"
+    assert got["attribution"] == "MOCK attribution" and got["provider"] == "elexon"
+    pub = _store_bundle(storage, db, world, {"market": []}, version=2)
+    assert client.get(f"/v1/publications/{pub.id}", headers=auth).json()["market"] == []
+
+
+def test_publication_detail_market_is_none_for_an_old_bundle(
+    client: TestClient, auth: dict[str, str], world: World, db: Session, storage: S3Storage
+) -> None:
+    pub = _store_bundle(storage, db, world, {"review_comment": "old"})
+    body = client.get(f"/v1/publications/{pub.id}", headers=auth).json()
+    assert body["market"] is None and body["review_comment"] == "old"
