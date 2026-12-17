@@ -13,12 +13,15 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from covlens.db.models import Document, DocumentVersion, Project
+from covlens.db.models.documents import Clause
 from covlens.domain.types import IngestStatus, JobKind
 from covlens.graph.handlers import JobHandler
 from covlens.graph.prep_inputs import is_text_source
 from covlens.ingest.pipeline import PipelineDeps, index_version
+from covlens.ingest.translate import translate_document_clauses
 
 NODE = "document.ingest"
+TRANSLATE_NODE = "clause.translate"
 
 
 async def _set_status(
@@ -70,4 +73,19 @@ def make_ingest_handlers(
                 await _set_status(sessions, version_id, IngestStatus.FAILED)
             raise
 
-    return {JobKind.DOCUMENT_INGEST: ingest}
+    async def translate(job: Any) -> None:
+        # A person asked for this one clause again; LLM failures are recorded on the
+        # translation row (03 §4.2), anything else raises and the queue retries.
+        clause_id = uuid.UUID(str(job.payload["clause_id"]))
+        async with sessions() as session, session.begin():
+            clause = await session.get(Clause, clause_id)
+            if clause is None:
+                raise LookupError(f"clause {clause_id} not found")
+            await translate_document_clauses(
+                session,
+                clause.document_version_id,
+                ctx=deps.llm_context(None, TRANSLATE_NODE),
+                only_clause_id=clause_id,
+            )
+
+    return {JobKind.DOCUMENT_INGEST: ingest, JobKind.CLAUSE_TRANSLATE: translate}

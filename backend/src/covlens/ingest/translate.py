@@ -76,10 +76,22 @@ class _Unit:
     error: str | None = None  # set when the LLM call failed; excludes the unit from checks
 
 
+def current_prompt_version() -> str:
+    return prompt_for(get_task(TASK)).version
+
+
 async def translate_document_clauses(
-    session: AsyncSession, document_version_id: uuid.UUID, *, ctx: LlmContext
+    session: AsyncSession,
+    document_version_id: uuid.UUID,
+    *,
+    ctx: LlmContext,
+    only_clause_id: uuid.UUID | None = None,
 ) -> TranslationSummary:
-    """Translate the non-Korean clauses of one document version. The caller commits."""
+    """Translate the non-Korean clauses of one document version. The caller commits.
+
+    `only_clause_id` is a person's request to translate that one clause again: only its text is
+    sent, and a `check_failed` row is retried too (it is final for a normal pass).
+    """
     row = (
         await session.execute(
             select(Project.code)
@@ -100,8 +112,13 @@ async def translate_document_clauses(
             )
         ).scalars()
     )
-    prompt_version = prompt_for(get_task(TASK)).version
-    foreign = [c for c in clauses if c.language != TARGET_LANG]
+    prompt_version = current_prompt_version()
+    foreign = [
+        c
+        for c in clauses
+        if c.language != TARGET_LANG and (only_clause_id is None or c.id == only_clause_id)
+    ]
+    final_statuses = _FINAL_STATUSES if only_clause_id is None else ("done",)
     if not foreign:
         return TranslationSummary()
 
@@ -127,7 +144,7 @@ async def translate_document_clauses(
             continue
         seen.add(clause.text_hash)
         found = existing.get(clause.text_hash)
-        if found is not None and found.status in _FINAL_STATUSES:
+        if found is not None and found.status in final_statuses:
             reuse += 1
             continue
         units.append(

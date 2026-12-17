@@ -119,3 +119,49 @@ class PageImageResponse(ApiModel):
     page_image_url: str
     expires_at: datetime
     bboxes: list[list[float]] = Field(default_factory=list)
+
+
+class DocumentUpdate(ApiModel):
+    """Only the fields that are sent change; `title` cannot be cleared."""
+
+    title: str | None = Field(default=None, min_length=1)
+    folder: str | None = None
+
+
+class DocumentVersionUpdate(ApiModel):
+    """Only the fields that are sent change; null clears a date or the note."""
+
+    valid_from: date | None = None
+    valid_to: date | None = None
+    note: str | None = None
+
+
+class TranslationRequestOut(ApiModel):
+    clause_id: UUID
+    job_id: UUID
+
+
+class ClauseDiffItem(ApiModel):
+    clause_no: str
+    heading: str | None = None
+    excerpt: str
+    # Changed clauses only: the opening of the text in the `from` version.
+    from_excerpt: str | None = None
+
+
+class ClauseDiffCounts(ApiModel):
+    added: int
+    removed: int
+    changed: int
+    same: int
+
+
+class VersionCompareResponse(ApiModel):
+    document_id: UUID
+    from_version_id: UUID
+    to_version_id: UUID
+    counts: ClauseDiffCounts
+    added: list[ClauseDiffItem]
+    removed: list[ClauseDiffItem]
+    changed: list[ClauseDiffItem]
+    same: list[ClauseDiffItem]
