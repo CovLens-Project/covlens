@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     elexon_timeout_seconds: float = 30.0
     elexon_retry_backoff_seconds: float = 0.5
     worker_poll_interval_seconds: float = 1.0
-    worker_stale_lock_seconds: int = 900
+    worker_stale_lock_seconds: float = 900.0
+    worker_heartbeat_seconds: float = 300.0  # 1/3 of the stale time: survives two missed beats
     worker_reclaim_interval_seconds: float = 60.0
     worker_shutdown_grace_seconds: float = 30.0
 
@@ -59,6 +60,10 @@ class Settings(BaseSettings):
         # without any visible failure (B-04).
         if not self.bge_m3_path and (self.app_env == "prod" or self.embedder == "bge-m3"):
             problems.append("BGE_M3_PATH (required in prod or when EMBEDDER=bge-m3)")
+        if not 0 < self.worker_heartbeat_seconds < self.worker_stale_lock_seconds:
+            problems.append(
+                "WORKER_HEARTBEAT_SECONDS (must be > 0 and below WORKER_STALE_LOCK_SECONDS)"
+            )
         if problems:
             raise ValueError("Invalid settings: " + "; ".join(problems))
         return self
