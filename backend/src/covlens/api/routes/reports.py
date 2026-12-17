@@ -22,6 +22,8 @@ from covlens.api.schemas.reports import (
     Publication,
     PublishRequest,
     PublishResponse,
+    RejectRunRequest,
+    RejectRunResponse,
     ReportDraft,
     ReportDraftPutRequest,
     ReportListItem,
@@ -47,6 +49,10 @@ PUBLICATION_NOT_FOUND = "PUBLICATION_NOT_FOUND"
 REPORT_DRAFT_NOT_FOUND = "REPORT_DRAFT_NOT_FOUND"
 RUN_NOT_WAITING_PUBLISH = "RUN_NOT_WAITING_PUBLISH"
 DRAFT_HAS_ISSUES = "DRAFT_HAS_ISSUES"
+RUN_NOT_CLOSABLE = "RUN_NOT_CLOSABLE"
+REASON_REQUIRED = "REASON_REQUIRED"
+# A run in these states waits for a person and can be ended without publishing (D-57).
+CLOSABLE_STATUSES = frozenset({RunStatus.WAITING_PUBLISH.value, RunStatus.WAITING_SUPPLEMENT.value})
 
 router = protected_router
 ReviewerUser = Annotated[User, Depends(require_role(Role.REVIEWER))]
@@ -212,6 +218,42 @@ async def publish_run(
     )
     await db.commit()
     return PublishResponse(status=RunStatus(run.status))
+
+
+@router.post(
+    "/runs/{rid}:reject",
+    response_model=RejectRunResponse,
+    tags=["reports"],
+    responses={404: ERR, 409: ERR, 422: ERR},
+)
+async def reject_run(
+    rid: UUID, body: RejectRunRequest, db: Db, user: ReviewerUser
+) -> RejectRunResponse:
+    reason = body.reason.strip()
+    if not reason:
+        raise ApiError(422, REASON_REQUIRED, "A reason is required to end a run")
+    run = await _run(db, rid, lock=True)
+    if run.status not in CLOSABLE_STATUSES:
+        raise ApiError(
+            409,
+            RUN_NOT_CLOSABLE,
+            "Only a run waiting to publish or for a supplement can be ended",
+            {"status": run.status},
+        )
+    # The graph is not resumed and the checkpoint stays: the run simply stops (D-57).
+    previous = run.status
+    run.status = RunStatus.REJECTED.value
+    db.add(
+        AuditEvent(
+            run_id=run.id,
+            actor=reviewer_actor(user.id),
+            event="run_rejected",
+            target=str(run.id),
+            data={"from_status": previous, "reason": reason},
+        )
+    )
+    await db.commit()
+    return RejectRunResponse(status=RunStatus(run.status))
 
 
 @router.get(
