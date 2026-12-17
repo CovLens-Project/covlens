@@ -1,5 +1,5 @@
-import { LABELS_KO, type Verdict, type components } from "@covlens/contracts";
-import { Badge } from "../../../components/ui";
+import { LABELS_KO, type Flag, type Verdict, type components } from "@covlens/contracts";
+import { Badge, FlagBadges } from "../../../components/ui";
 import { fill } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { watchlistReason } from "../../../lib/watchlist";
@@ -12,6 +12,7 @@ type Publication = components["schemas"]["Publication"];
 const t = (key: string) => (LABELS_KO.report_list as Record<string, string>)[key] ?? key;
 const p = (key: keyof typeof LABELS_KO.publication) => LABELS_KO.publication[key];
 const isVerdict = (v: unknown): v is Verdict => typeof v === "string" && v in LABELS_KO.verdict;
+const isFlag = (v: unknown): v is Flag => typeof v === "string" && v in LABELS_KO.flag;
 const REASONS = LABELS_KO.reason_code as Record<string, string>;
 
 export function ReportSections({ sections }: { sections: readonly ReportSection[] }) {
@@ -44,14 +45,15 @@ export function ReportDoc({ name, period, date, sections, children }: { name: st
   );
 }
 
-type VerdictRow = { item_key: string; title: string; verdict: Verdict; reasons: string[] };
+type VerdictRow = { item_key: string; title: string; verdict: Verdict; reasons: string[]; flags: Flag[] };
 
 // `verdict_table` rows are FindingRow-shaped JSON (the contract leaves them open); keep only well-formed ones.
 function verdictRows(raw: readonly Record<string, unknown>[]): VerdictRow[] {
   return raw.flatMap((r) => {
     if (typeof r.item_key !== "string" || typeof r.title !== "string" || !isVerdict(r.verdict)) return [];
     const reasons = Array.isArray(r.reason_codes) ? r.reason_codes.filter((c): c is string => typeof c === "string") : [];
-    return [{ item_key: r.item_key, title: r.title, verdict: r.verdict, reasons }];
+    const flags = Array.isArray(r.flags) ? [...new Set(r.flags.filter(isFlag))] : [];
+    return [{ item_key: r.item_key, title: r.title, verdict: r.verdict, reasons, flags }];
   });
 }
 
@@ -80,6 +82,7 @@ export function PublicationDoc({ pub }: { pub: Publication }) {
                   <td>{rowTitle(r.item_key, r.title)}</td>
                   <td>
                     <Badge verdict={r.verdict} inTable />
+                    <FlagBadges flags={r.flags} />
                   </td>
                   <td>{r.reasons.map((c) => REASONS[c] ?? c).join(" · ")}</td>
                 </tr>

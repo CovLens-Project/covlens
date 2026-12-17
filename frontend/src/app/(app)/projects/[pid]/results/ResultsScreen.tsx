@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
-import { Badge, Table, type Column } from "../../../../../components/ui";
+import { Badge, FlagBadges, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { fill } from "../../../../../lib/format";
@@ -18,7 +18,12 @@ const t = (key: string) => labelFor("projects", key);
 
 const COLUMNS: readonly Column<FindingRow>[] = [
   { key: "item", header: labelFor("findings", "col_item"), render: (f) => <span className={styles.strong}>{rowTitle(f.item_key, f.title)}</span> },
-  { key: "verdict", header: t("col_verdict"), render: (f) => <Badge verdict={f.verdict} inTable /> },
+  { key: "verdict", header: t("col_verdict"), render: (f) => (
+      <>
+        <Badge verdict={f.verdict} inTable /> <FlagBadges flags={[...new Set(f.flags)]} />
+      </>
+    ),
+  },
 ];
 
 export function ResultsScreen({ pid }: { pid: string }) {

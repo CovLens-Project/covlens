@@ -48,7 +48,7 @@ function entry(o: { market?: PublicationMarket[] | null; id: string; pid: string
       published_by: "00000000-0000-4000-8000-000000000002",
       published_at: o.at,
       verdict_table: [
-        { id: `${o.id}-1`, item_key: "availability", title: "가용률", verdict: "suspected_breach", reason_codes: [], flags: [] },
+        { id: `${o.id}-1`, item_key: "availability", title: "가용률", verdict: "suspected_breach", reason_codes: [], flags: ["pending_approval", "human_check"] },
         { id: `${o.id}-2`, item_key: "cumulative_outage", title: "누적 정전", verdict: "normal", reason_codes: [], flags: [] },
       ],
       cause_report: o.body,

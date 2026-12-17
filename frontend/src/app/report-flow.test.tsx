@@ -201,6 +201,9 @@ describe("publication (screen 47)", () => {
     const table = screen.getByRole("table");
     expect(within(table).getByText("가용률")).toBeTruthy();
     expect(table.querySelector('[data-verdict="suspected_breach"]')).not.toBeNull();
+    // Table rows carry their flags (frontend/CLAUDE.md): pending approval and human check are never dropped.
+    expect(within(table).getByText(L.flag.pending_approval)).toBeTruthy();
+    expect(within(table).getByText(L.flag.human_check)).toBeTruthy();
     expect(screen.getByText("약정 점검 결과")).toBeTruthy();
     expect(screen.getByText(L.publication.watchlist)).toBeTruthy();
     expect(screen.getByText(/가용률이 기준에 근접합니다/)).toBeTruthy();
@@ -278,6 +281,12 @@ describe("decision payloads and errors", () => {
     await waitFor(() => expect(screen.queryByText(L.review.locked)).toBeNull());
   }
   const pick = (a: keyof typeof L.decision_action) => fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${L.decision_action[a]}`) }));
+  // Approve starts with every waiting request selected; keep just the one under test.
+  function approveOnly(name: RegExp) {
+    pick("approve");
+    for (const box of screen.getAllByRole("checkbox", { name: /·/ })) if (!name.test(box.parentElement?.textContent ?? "")) fireEvent.click(box);
+    expect((screen.getByRole("checkbox", { name }) as HTMLInputElement).checked).toBe(true);
+  }
   async function confirm() {
     fireEvent.click(screen.getByRole("button", { name: L.review.submit }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: L.review.confirm_submit }));
@@ -296,8 +305,7 @@ describe("decision payloads and errors", () => {
   it("sends the document version id when approving a version conflict", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /VL_조건서.pdf/ }));
+    approveOnly(/VL_조건서.pdf/);
     fireEvent.click(screen.getByRole("radio", { name: "v2" }));
     fireEvent.change(reasonBox(), { target: { value: "최신 판 사용" } });
     await confirm();
@@ -308,8 +316,7 @@ describe("decision payloads and errors", () => {
   it("sends an empty payload when approving a rule and lists no missing_type target", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /가용률 규칙/ }));
+    approveOnly(/가용률 규칙/);
     fireEvent.change(reasonBox(), { target: { value: "승인" } });
     await confirm();
     await waitFor(() => expect(sent.body).toBeDefined());
@@ -319,8 +326,7 @@ describe("decision payloads and errors", () => {
   it("confirms a missing type: approve sends an empty payload and the dialog says it is not asked again", async () => {
     await openDecisions();
     const sent = capture();
-    pick("approve");
-    fireEvent.click(screen.getByRole("radio", { name: /불가항력 조항/ }));
+    approveOnly(/불가항력 조항/);
     expect(screen.getByText(L.review.help_approve_missing_type)).toBeTruthy();
     expect((screen.getByRole("button", { name: L.review.submit }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(reasonBox(), { target: { value: "계약서에 불가항력 조항 없음 확인" } });

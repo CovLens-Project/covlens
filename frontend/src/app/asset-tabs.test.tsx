@@ -46,6 +46,9 @@ describe("asset tabs", () => {
     const link = await screen.findByRole("link", { name: L.projects.open_findings });
     expect(link.getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/findings");
     expect((await screen.findAllByRole("row")).length).toBeGreaterThan(1);
+    // The verdict table keeps the flags of each row.
+    expect((await screen.findAllByText(L.flag.pending_approval)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(L.flag.human_check).length).toBeGreaterThan(0);
   });
 
   it("shows the review strip under the tabs with a link to the first review item", async () => {
