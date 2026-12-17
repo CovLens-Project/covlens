@@ -49,6 +49,9 @@ GOOD_ES = "지급 기한은 45일이고 위약금은 계약의 2,5%이다."
 Responder = Callable[[int, dict[str, Any]], Any]
 
 
+CUT = {"__cut__": True}  # a responder returns this to simulate an answer cut at max_tokens
+
+
 class Scripted(FakeBackend):
     """Fake backend whose answer is computed from the request."""
 
@@ -63,7 +66,7 @@ class Scripted(FakeBackend):
         return LlmResponse(
             output=output,
             model=request.spec.model,
-            stop_reason="end_turn",
+            stop_reason="max_tokens" if output is CUT else "end_turn",
             usage=Usage(input_tokens=10, output_tokens=5),
         )
 
@@ -532,3 +535,99 @@ async def test_single_clause_retry_sends_only_that_clause_and_retries_check_fail
     stored = await rows(factory)
     assert stored[hash_clause_text(ES_TEXT)].status == "done"
     assert stored[hash_clause_text(other)].status == "check_failed"  # untouched
+
+
+def _sizes(backend: Scripted) -> list[int]:
+    return [len(json.loads(r.payload.input)["clauses"]) for r in backend.requests]
+
+
+def _twenty() -> list[ClauseDraft]:
+    return [draft(f"N-{i:02d}", f"MOCK. Plazo de {i + 100} días.", "es") for i in range(20)]
+
+
+async def test_batch_cut_at_max_tokens_is_split_in_halves_and_passes(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+
+    def responder(_n: int, body: dict[str, Any]) -> Any:
+        return CUT if len(body["clauses"]) > 10 else echo(_n, body)
+
+    summary, backend, log = await run(factory, version_id, responder)
+    assert (summary.work, summary.failed, summary.check_failed) == (20, 0, 0)
+    assert _sizes(backend) == [20, 10, 10]
+    # Same prompt for every call, and all of them are recorded.
+    assert len({r.payload.fixed_context for r in backend.requests}) == 1
+    assert [r.outcome for r in log.records] == ["max_tokens", "ok", "ok"]
+
+
+async def test_clause_cut_even_alone_is_the_only_failed_one(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+
+    def responder(n: int, body: dict[str, Any]) -> Any:
+        ids = [c["clause_id"] for c in body["clauses"]]
+        return CUT if "N-03" in ids else echo(n, body)
+
+    summary, backend, _ = await run(factory, version_id, responder)
+    assert (summary.work, summary.failed, summary.check_failed) == (19, 1, 0)
+    assert 1 in _sizes(backend)
+    stored = await rows(factory)
+    failed = [r for r in stored.values() if r.status == "failed"]
+    assert len(failed) == 1
+    assert failed[0].text_hash == hash_clause_text("MOCK. Plazo de 103 días.")
+
+
+async def test_other_failures_are_not_split(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+
+    def broken(_n: int, _b: dict[str, Any]) -> Any:
+        raise RuntimeError("api down")
+
+    summary, backend, _ = await run(factory, version_id, broken)
+    assert summary.failed == 20
+    assert _sizes(backend) == [20]
+
+
+async def test_invalid_output_is_not_split(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+    summary, backend, log = await run(factory, version_id, lambda n, b: {"nope": 1})
+    assert summary.failed == 20
+    assert _sizes(backend) == [20]
+    assert [r.outcome for r in log.records] == ["invalid_output"]
+
+
+async def test_split_calls_are_capped_and_the_rest_fails(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+    summary, backend, _ = await run(factory, version_id, lambda n, b: CUT)
+    # 1 original batch: 2 * 1 + 10 = 12 extra calls at most.
+    assert len(backend.requests) <= 1 + 12 + 1
+    assert len(backend.requests) < 20  # not one call per clause
+    assert summary.failed == 20
+
+
+async def test_regeneration_round_splits_too(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    await seed(factory, version_id, _twenty())
+    state = {"first": True}
+
+    def responder(n: int, body: dict[str, Any]) -> Any:
+        if state["first"]:
+            state["first"] = False
+            return answer({c["clause_id"]: "숫자 없는 번역" for c in body["clauses"]})
+        if len(body["clauses"]) > 10:
+            return CUT
+        assert "feedback" in body  # the split halves keep the feedback
+        return echo(n, body)
+
+    summary, backend, _ = await run(factory, version_id, responder)
+    assert (summary.work, summary.failed, summary.check_failed) == (20, 0, 0)
+    assert _sizes(backend) == [20, 20, 10, 10]

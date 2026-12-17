@@ -164,10 +164,11 @@ async def translate_document_clauses(
     for unit in units:
         by_language[unit.language].append(unit)
 
+    budget = _SplitBudget.for_batches(sum(len(batches(g)) for g in by_language.values()))
     for language, group in by_language.items():
         glossary = load_glossary().entries_for(project_code, language)
         await _translate_round(
-            group, language, project_code, defined, glossary, ctx, feedback=False
+            group, language, project_code, defined, glossary, ctx, budget, feedback=False
         )
         retry = [u for u in group if u.error is None and u.issues]
         if retry:
@@ -182,6 +183,7 @@ async def translate_document_clauses(
                 defined,
                 glossary,
                 ctx,
+                budget,
                 feedback=True,
                 previous=previous,
             )
@@ -224,6 +226,27 @@ def _defined_terms(clauses: Sequence[Clause]) -> dict[str, str]:
     return {d.term: d.sentence for d in build_definitions(drafts).values()}
 
 
+@dataclass
+class _SplitBudget:
+    """Calls a document may spend on re-sending truncated batches in halves (cost cap).
+
+    Every halving of a batch cut at max_tokens costs two calls, so a runaway document would
+    otherwise pay for one call per clause on every batch. Past the cap the rest is `failed`.
+    """
+
+    remaining: int
+
+    @classmethod
+    def for_batches(cls, original_batches: int) -> "_SplitBudget":
+        return cls(remaining=SPLIT_CALLS_PER_BATCH * original_batches + SPLIT_CALLS_BASE)
+
+
+# Two calls per original batch plus a constant: enough to halve a few cut batches down to
+# single clauses, small enough that a document that always overflows stays bounded.
+SPLIT_CALLS_PER_BATCH = 2
+SPLIT_CALLS_BASE = 10
+
+
 async def _translate_round(
     units: list[_Unit],
     language: str,
@@ -231,31 +254,86 @@ async def _translate_round(
     defined: dict[str, str],
     glossary: Sequence[GlossaryEntry],
     ctx: LlmContext,
+    budget: _SplitBudget,
     *,
     feedback: bool,
     previous: dict[str, list[TranslationIssue]] | None = None,
 ) -> None:
     """Translate and check `units` in place. Units are sent 20 at a time."""
-    payloads = build_translate_payloads(
-        [ClauseText(clause_id=u.clause_id, text=u.source) for u in units],
+    for group in batches(units):
+        await _send_group(
+            group,
+            language,
+            project_code,
+            defined,
+            glossary,
+            ctx,
+            budget,
+            feedback=feedback,
+            previous=previous,
+            is_split=False,
+        )
+
+
+async def _send_group(
+    group: list[_Unit],
+    language: str,
+    project_code: str,
+    defined: dict[str, str],
+    glossary: Sequence[GlossaryEntry],
+    ctx: LlmContext,
+    budget: _SplitBudget,
+    *,
+    feedback: bool,
+    previous: dict[str, list[TranslationIssue]] | None,
+    is_split: bool,
+) -> None:
+    if is_split:
+        budget.remaining -= 1
+    (payload,) = build_translate_payloads(
+        [ClauseText(clause_id=u.clause_id, text=u.source) for u in group],
         lang=language,
         project_code=project_code,
         defined_terms=defined,
     )
-    for group, payload in zip(batches(units), payloads, strict=True):
-        if feedback and previous:
-            payload = _with_feedback(payload, group, previous)
-        try:
-            output = await call(TASK, payload, ctx=ctx)
-        except (LlmFailed, LlmRefused) as exc:
-            # 03 §4.2: a translation failure is not a document-processing failure.
-            for unit in group:
-                unit.error = type(exc).__name__
-                unit.translation = None
-            continue
-        if not isinstance(output, ClauseTranslations):  # call() validates; this narrows the type
-            raise TypeError(f"unexpected output type {type(output).__name__}")
-        _apply(group, output, glossary)
+    if feedback and previous:
+        payload = _with_feedback(payload, group, previous)
+    try:
+        output = await call(TASK, payload, ctx=ctx)
+    except LlmFailed as exc:
+        # An answer cut at max_tokens would be cut again if sent as it was: halve it. Other
+        # failures (API error, invalid output) are not a size problem and are not split.
+        if exc.outcome == "max_tokens" and len(group) > 1 and budget.remaining >= 2:
+            mid = len(group) // 2
+            for half in (group[:mid], group[mid:]):
+                await _send_group(
+                    half,
+                    language,
+                    project_code,
+                    defined,
+                    glossary,
+                    ctx,
+                    budget,
+                    feedback=feedback,
+                    previous=previous,
+                    is_split=True,
+                )
+            return
+        _mark_failed(group, exc)
+        return
+    except LlmRefused as exc:
+        _mark_failed(group, exc)
+        return
+    if not isinstance(output, ClauseTranslations):  # call() validates; this narrows the type
+        raise TypeError(f"unexpected output type {type(output).__name__}")
+    _apply(group, output, glossary)
+
+
+def _mark_failed(group: list[_Unit], exc: Exception) -> None:
+    # 03 §4.2: a translation failure is not a document-processing failure.
+    for unit in group:
+        unit.error = type(exc).__name__
+        unit.translation = None
 
 
 def _with_feedback(
