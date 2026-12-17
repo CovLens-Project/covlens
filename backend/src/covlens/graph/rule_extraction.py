@@ -146,7 +146,11 @@ class Extractor:
             raise TypeError(f"{task} returned {type(out).__name__}")
         return out
 
-    async def run(self, slot: SlotSpec, bundle: Bundle) -> SlotDraft:
+    async def run(
+        self, slot: SlotSpec, bundle: Bundle, *, reference_only: bool = False
+    ) -> SlotDraft:
+        """`reference_only`: no verdict uses the rule (D-54), so one Haiku read with its single
+        validation retry is all it gets: no escalation, no readings, no reference check."""
         texts = bundle.texts
         conflicting = conflict(bundle.conflict_items())
         draft: RuleDraft | None = None
@@ -166,7 +170,7 @@ class Extractor:
         else:
             last_failure = first
 
-        if draft is None or errors or draft.ambiguous or conflicting:
+        if not reference_only and (draft is None or errors or draft.ambiguous or conflicting):
             escalated_task = get_task(EXTRACT).escalates_to
             if escalated_task is None:
                 raise LookupError(f"{EXTRACT} has no escalation task")
@@ -188,7 +192,13 @@ class Extractor:
         unchecked = False
         # D-43 (3): the model reads the references only of a draft that passed the code checks,
         # and not when the code check already sent it to a person.
-        if self.xref is not None and not code_findings and not errors and not draft.ambiguous:
+        if (
+            self.xref is not None
+            and not reference_only
+            and not code_findings
+            and not errors
+            and not draft.ambiguous
+        ):
             checked = await self.xref.check(self.session, self.ctx, known_ids)
             model_findings, unchecked = checked.mismatches, checked.failed
         result = SlotDraft(
@@ -201,7 +211,7 @@ class Extractor:
             xref_unchecked=unchecked,
             xref_by_model=bool(model_findings),
         )
-        if not result.clean:
+        if not result.clean and not reference_only:
             result.interpretations = await self._interpretations(slot, bundle)
         return result
 
