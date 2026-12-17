@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from uuid import UUID
 from zoneinfo import ZoneInfoNotFoundError
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -75,6 +75,20 @@ def _ref(p: Project) -> ProjectRef:
 
 def _current_round() -> ColumnElement[bool]:
     return (Run.id == Finding.run_id) & (Run.current_input_set_id == Finding.input_set_id)
+
+
+def _shown_runs(in_period: list[ColumnElement[bool]]) -> Select[UUID]:
+    """Each asset's newest usable run, in the chosen period or over all periods.
+
+    Verdict figures read only these runs: earlier runs of the same asset (re-runs, or runs for a
+    period a day apart) would count the same findings again (project lead's choice 2026-12-18).
+    """
+    return (
+        select(Run.id)
+        .where(Run.status.not_in(_NO_DATES), *in_period)
+        .ext(distinct_on(Run.project_id))
+        .order_by(Run.project_id, Run.created_at.desc(), Run.id)
+    )
 
 
 # --- checks still to be received ----------------------------------------------------------
@@ -279,17 +293,11 @@ _ATTENTION_ORDER = (Verdict.SUSPECTED_BREACH, Verdict.CAUTION, Verdict.UNDETERMI
 async def _attention_findings(
     db: AsyncSession, projects: list[Project], in_period: list[ColumnElement[bool]]
 ) -> list[AttentionFinding]:
-    """Non-normal findings of each asset's newest usable run per period, current round."""
+    """Non-normal findings of each asset's newest usable run, current round."""
     if not projects:
         return []
     by_id = {p.id: p for p in projects}
-    newest = (
-        select(Run.id)
-        .where(Run.project_id.in_(list(by_id)), Run.status.not_in(_NO_DATES), *in_period)
-        .ext(distinct_on(Run.project_id, Run.period_start, Run.period_end))
-        .order_by(Run.project_id, Run.period_start, Run.period_end, Run.created_at.desc(), Run.id)
-        .subquery()
-    )
+    newest = _shown_runs(in_period).where(Run.project_id.in_(list(by_id))).subquery()
     rows = (
         await db.execute(
             finding_select()
@@ -371,13 +379,14 @@ async def build_dashboard(
             )
         ).all()
     }
+    shown = _shown_runs(in_period)
     verdicts = {
         Verdict(v): n
         for v, n in (
             await db.execute(
                 select(Finding.verdict, func.count())
                 .join(Run, _current_round())
-                .where(Run.status.not_in(_NO_DATES), *in_period)
+                .where(Run.id.in_(shown.scalar_subquery()))
                 .group_by(Finding.verdict)
             )
         ).all()
@@ -389,11 +398,10 @@ async def build_dashboard(
                 .select_from(Finding)
                 .join(Run, _current_round())
                 .where(
-                    Run.status.not_in(_NO_DATES),
+                    Run.id.in_(shown.scalar_subquery()),
                     Finding.verdict.in_(
                         [Verdict.SUSPECTED_BREACH.value, Verdict.UNDETERMINABLE.value]
                     ),
-                    *in_period,
                 )
                 .distinct()
             )

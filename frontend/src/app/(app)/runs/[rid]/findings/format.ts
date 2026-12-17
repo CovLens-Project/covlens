@@ -62,9 +62,22 @@ export function showPercent(value: number | string | null | undefined): string {
   return typeof value === "number" ? `${formatNumber(value)}%` : show(value);
 }
 
-// The formatter for the direction values of one finding: with a percent unit when the item's records say so.
+// A COD item whose calc records did not come with the detail still says its unit in the margin: the margin of a delay
+// is the delay in days with the sign turned ("-152 days" next to the value 152). Same evidence rule as isPercentItem.
+export function isDayItem(d: Pick<FindingDetail, "compliance">): boolean {
+  const { value, margin } = d.compliance ?? {};
+  return typeof value === "number" && margin != null && /^days?$/.test(margin.unit) && Math.abs(margin.value) === Math.abs(value);
+}
+
+// "152일": a number of days sticks to its unit, like every delay on screen.
+export function showDays(value: number | string | null | undefined): string {
+  return typeof value === "number" ? delayText(value) ?? show(value) : show(value);
+}
+
+// The formatter for the direction values of one finding: with a percent or day unit when the item's records say so.
 export function valueShower(d: Pick<FindingDetail, "calcs" | "compliance">): (value: number | string | null | undefined) => string {
-  return isPercentItem(d) ? showPercent : show;
+  if (isPercentItem(d)) return showPercent;
+  return isDayItem(d) ? showDays : show;
 }
 
 export function consistencyLabel(result: string): string {

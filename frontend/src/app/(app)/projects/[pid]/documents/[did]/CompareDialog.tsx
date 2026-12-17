@@ -19,7 +19,7 @@ function Heading({ item }: { item: ClauseDiffItem }) {
   return (
     <div className={styles.clauseHead}>
       <span>{item.clause_no}</span>
-      {item.heading ? <span>{item.heading}</span> : null}
+      {item.heading && item.heading !== item.clause_no ? <span>{item.heading}</span> : null}
     </div>
   );
 }

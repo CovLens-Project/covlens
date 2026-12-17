@@ -12,6 +12,7 @@ import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { AlertPolicy } from "./AlertPolicy";
 import { RuleCards } from "./RuleCards";
+import { mappingNoteText } from "./mappingNote";
 
 type RuleStatus = components["schemas"]["RuleStatus"];
 type MappingOut = components["schemas"]["MappingOut"];
@@ -104,7 +105,7 @@ function MappingsTable({ pid }: { pid: string }) {
         </span>
       ),
     },
-    { key: "note", header: m("col_note"), render: (x) => x.definition_note ?? <span className={styles.muted}>{m("no_note")}</span> },
+    { key: "note", header: m("col_note"), render: (x) => (x.definition_note ? mappingNoteText(x.definition_note) : <span className={styles.muted}>{m("no_note")}</span>) },
   ];
   const proposed = list.data?.items.filter((x) => x.status === "proposed").length ?? 0;
   return (

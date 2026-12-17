@@ -1,14 +1,23 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { LABELS_KO } from "@covlens/contracts";
 import { Table } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
-import { metricName } from "../../../../../lib/format";
+import { keyName, metricName, nameOr } from "../../../../../lib/format";
 import styles from "../../projects.module.css";
 
 const r = (key: string) => labelFor("rules", key);
+const RULES = LABELS_KO.rules as Record<string, string>;
+
+// Policy ratios are fractions (0.05); people read them as percent.
+function ratioText(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return r("not_applicable");
+  const n = Number(value);
+  return Number.isFinite(n) ? `${Math.round(n * 10000) / 100}%` : String(value);
+}
 
 // Screen 20, read only. A null value means the asset's check has no such threshold, so it reads "not applicable", never blank.
 export function AlertPolicy({ pid }: { pid: string }) {
@@ -23,10 +32,10 @@ export function AlertPolicy({ pid }: { pid: string }) {
   const p = q.data;
   const indicators = p.market_indicators ?? [];
   const rows: [string, string][] = [
-    [r("policy_config"), p.config_key],
-    [r("policy_margin"), p.margin_caution_ratio ?? r("not_applicable")],
-    [r("policy_material"), p.material_deviation_ratio ?? r("not_applicable")],
-    [r("policy_indicators"), indicators.length === 0 ? r("not_applicable") : indicators.join(", ")],
+    [r("policy_config"), RULES[`config_${p.config_key}`] ?? keyName(p.config_key)],
+    [r("policy_margin"), ratioText(p.margin_caution_ratio)],
+    [r("policy_material"), ratioText(p.material_deviation_ratio)],
+    [r("policy_indicators"), indicators.length === 0 ? r("not_applicable") : indicators.map((i) => nameOr(LABELS_KO.market_indicator, i)).join(", ")],
   ];
   return (
     <>
@@ -43,8 +52,8 @@ export function AlertPolicy({ pid }: { pid: string }) {
       <Table
         columns={[
           { key: "metric", header: r("col_metric"), render: (x) => metricName(x.metric) },
-          { key: "by", header: r("col_decompose"), render: (x) => x.decompose_by },
-          { key: "res", header: r("col_residual"), render: (x) => x.residual_threshold_ratio },
+          { key: "by", header: r("col_decompose"), render: (x) => RULES[`decompose_${x.decompose_by}`] ?? keyName(x.decompose_by) },
+          { key: "res", header: r("col_residual"), render: (x) => ratioText(x.residual_threshold_ratio) },
         ]}
         rows={p.factor_tree ?? []}
         rowKey={(x) => `${x.metric}-${x.decompose_by}`}
@@ -53,7 +62,6 @@ export function AlertPolicy({ pid }: { pid: string }) {
       <h3>{r("policy_causes")}</h3>
       <Table
         columns={[
-          { key: "key", header: r("col_cause_key"), render: (x) => x.key },
           { key: "name", header: r("col_cause_name"), render: (x) => x.name_ko },
         ]}
         rows={p.cause_dictionary ?? []}

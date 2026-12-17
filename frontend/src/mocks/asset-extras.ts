@@ -13,11 +13,11 @@ export function alertPolicyFor(pid: string): AlertPolicyOut | undefined {
   if (pid === PID_VL) {
     return {
       project_id: PID_VL,
-      config_key: "viking_link",
+      config_key: "vl",
       is_mock: true,
       margin_caution_ratio: "0.05",
       material_deviation_ratio: "0.10",
-      market_indicators: ["MID", "SYSTEM_PRICES"],
+      market_indicators: ["MID", "SYSTEM_PRICE"],
       factor_tree: [{ metric: "가용률", decompose_by: "정전 사유", residual_threshold_ratio: "0.02" }],
       cause_dictionary: [
         { key: "planned_outage", name_ko: "계획 정전" },

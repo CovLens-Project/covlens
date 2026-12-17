@@ -12,7 +12,7 @@ import { useSession } from "../../../../../../lib/auth";
 import { errorText } from "../../../../../../lib/errors";
 import { POLL_INTERVAL_MS } from "../../../../../../lib/polling";
 import { hasRole } from "../../../../../../lib/roles";
-import { fill } from "../../../../../../lib/format";
+import { fill, folderName, keyName } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView, type View } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -35,7 +35,7 @@ function ClauseHead({ clause, canShowImage, onPage }: { clause: ClauseOut; canSh
   return (
     <div className={styles.clauseHead}>
       <span>{clause.clause_no}</span>
-      {clause.heading ? <span>{clause.heading}</span> : null}
+      {clause.heading && clause.heading !== clause.clause_no ? <span>{clause.heading}</span> : null}
       {pages.length > 0 ? <span>· {pages.length > 1 ? fill(t("page_range"), { from: pages[0] ?? 0, to: pages[pages.length - 1] ?? 0 }) : fill(t("page"), { page: pages[0] ?? 0 })}</span> : null}
       {canShowImage
         ? pages.map((n) => (
@@ -45,9 +45,9 @@ function ClauseHead({ clause, canShowImage, onPage }: { clause: ClauseOut; canSh
           ))
         : null}
       {clause.needs_source_check ? <Badge flag="human_check" /> : null}
-      {clause.labels?.map((l) => (
+      {clause.labels?.filter((l) => l !== "not_applicable").map((l) => (
         <span key={l} className={styles.muted}>
-          #{l}
+          #{keyName(l)}
         </span>
       ))}
       {clause.refs?.map((r) => (
@@ -182,7 +182,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
             </h2>
             <p className={styles.row}>
               <span>{labelFor("document_role", doc.role)}</span>
-              <span className={styles.muted}>{doc.folder}</span>
+              <span className={styles.muted}>{folderName(doc.folder)}</span>
               <SourceLink url={doc.source_url} />
             </p>
             <p className={styles.muted}>{d("no_download_note")}</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, metricName, periodText } from "./format";
+import { folderName, formatNumber, groupDecimal, formatShortDateTime, joinMeta, keyName, metricName, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -47,9 +47,33 @@ describe("formatShortDateTime", () => {
 });
 
 describe("metricName", () => {
-  it("reads a known metric key in Korean and leaves an unknown one as it is", () => {
+  it("reads a known metric key in Korean and never shows an unknown key as code", () => {
     expect(metricName("availability_pct")).toBe("가용률");
     expect(metricName("outage_hours")).toBe("정전 시간");
-    expect(metricName("never_seen_metric")).toBe("never_seen_metric");
+    expect(metricName("never_seen_metric")).toBe("이름이 기록되지 않은 항목");
+  });
+
+  it("names an unknown key by the longest known key it starts with, and leaves typed text alone", () => {
+    expect(metricName("availability_pct_never_seen")).toBe("가용률");
+    expect(keyName("termination_event")).toBe("해지 사유");
+    expect(keyName("모델 가정 가용률")).toBe("모델 가정 가용률");
+  });
+});
+
+describe("folderName", () => {
+  it("reads the seed folders in Korean and leaves a typed folder as typed", () => {
+    expect(folderName("contract_regulatory")).toBe("계약 · 인허가");
+    expect(folderName("operating_actuals")).toBe("운영 실적");
+    expect(folderName("My notes")).toBe("My notes");
+  });
+});
+
+describe("calcInputUnit", () => {
+  it("prefers the record's unit, then the formula input's fixed unit, else nothing", async () => {
+    const { calcInputUnit } = await import("./format");
+    expect(calcInputUnit("rated_capacity_mw", "days")).toBe("일");
+    expect(calcInputUnit("rated_capacity_mw", null)).toBe("MW");
+    expect(calcInputUnit("minimum_ratio", undefined)).toBe("비율");
+    expect(calcInputUnit("unknown_input", null)).toBe("");
   });
 });

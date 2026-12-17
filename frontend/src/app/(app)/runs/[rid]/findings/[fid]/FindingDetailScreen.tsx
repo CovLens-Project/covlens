@@ -13,10 +13,14 @@ import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import {
   fill,
+  calcInputUnit,
   formatNumber,
+  inputUnit,
+  PRIMARY_OUTPUT,
+  withNameUnit,
   nameOr,
-  unitName,
 } from "../../../../../../lib/format";
+import { readableCodes } from "../../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import {
   ClauseText,
@@ -68,6 +72,11 @@ function CalcRecordView({
   };
   const outputs = Object.entries(calc.outputs ?? {});
   const hasText = outputs.some(([, v]) => typeof v === "string");
+  // The calc record stores no unit and no evidence per input (compare.calc_row): the unit comes from
+  // the formula's input dictionary or the input's name, and the source column shows only when some input carries evidence.
+  const unitOf = (i: CalcRecord["inputs"][number]) => calcInputUnit(i.name, i.unit) || inputUnit(i.name);
+  const hasUnit = calc.inputs.some((i) => unitOf(i) !== "");
+  const hasSource = calc.inputs.some((i) => i.evidence_id);
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -83,8 +92,8 @@ function CalcRecordView({
           <tr>
             <th>{t("input_name")}</th>
             <th>{t("input_value")}</th>
-            <th>{t("input_unit")}</th>
-            <th>{t("input_source")}</th>
+            {hasUnit ? <th>{t("input_unit")}</th> : null}
+            {hasSource ? <th>{t("input_source")}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -92,8 +101,8 @@ function CalcRecordView({
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
               <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
-              <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td>
-              <td>{source(i.evidence_id)}</td>
+              {hasUnit ? <td>{unitOf(i) || show(null)}</td> : null}
+              {hasSource ? <td>{source(i.evidence_id)}</td> : null}
             </tr>
           ))}
         </tbody>
@@ -110,7 +119,9 @@ function CalcRecordView({
                     ? t("yes")
                     : t("no")
                   : typeof value === "number"
-                    ? formatNumber(value)
+                    ? name === "delay_days"
+                      ? (delayText(value) ?? formatNumber(value))
+                      : withNameUnit(formatNumber(value), name)
                     : (value ?? t("no_value"))}
               </strong>
             </li>
@@ -120,7 +131,7 @@ function CalcRecordView({
       {/* A date formula's number is only a stand-in for the contract (flags as 1/0); its outputs above are the result. */}
       {hasText ? null : (
         <p>
-          {t("calc_result")}: <strong>{show(calc.result)}</strong>
+          {t("calc_result")}: <strong>{calc.formula_id === "at.cod_delay_days" ? (delayText(calc.result) ?? show(calc.result)) : withNameUnit(show(calc.result), PRIMARY_OUTPUT[calc.formula_id] ?? "")}</strong>
         </p>
       )}
     </div>
@@ -445,7 +456,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
                     data-outcome={h.outcome}
                   >
                     <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>{" "}
-                    · {h.text}
+                    · {readableCodes(h.text)}
                     {h.evidence && h.evidence.length > 0 ? (
                       <span className={styles.sub}>
                         {h.evidence.map(describeEvidence).join(" · ")}
@@ -459,7 +470,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
                   <h3>{t("questions_title")}</h3>
                   <ol>
                     {ex.questions.map((q) => (
-                      <li key={q}>{q}</li>
+                      <li key={q}>{readableCodes(q)}</li>
                     ))}
                   </ol>
                 </>
