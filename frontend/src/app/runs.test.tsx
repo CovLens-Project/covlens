@@ -236,9 +236,35 @@ describe("run progress", () => {
       ["st_publish", "wait"],
     ]);
     const log = within(panel).getByRole("list", { name: L.run_progress.log_title });
-    expect(within(log).getAllByRole("listitem")).toHaveLength(2);
+    // One line per stage reached; the running stage nests its branches under its own line.
+    expect(log.querySelectorAll(":scope > li")).toHaveLength(2);
     expect(within(log).getByText(`${L.run_progress.st_prep} · ${L.run_progress.s_on}`)).toBeTruthy();
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
+  });
+
+  it("shows the running stage as alive: what it does, elapsed time from the step start, and each branch", async () => {
+    const rid = await createdRun();
+    const firstPhase = readRun(rid);
+    if (!firstPhase) throw new Error("mock run missing");
+    const started = new Date(Date.now() - 75_000).toISOString();
+    const steps = firstPhase.steps.map((s) => (s.status === "running" ? { ...s, started_at: started } : s));
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/:rid`, () => HttpResponse.json({ ...firstPhase, steps })));
+    render(wrap(<ProgressScreen rid={rid} />));
+    const panel = await screen.findByRole("region", { name: L.run_progress.steps_title });
+    const live = panel.querySelector('[data-live="st_prep"]') as HTMLElement;
+    expect(live).not.toBeNull();
+    expect(live.textContent).toContain(L.run_progress.doing_st_prep);
+    expect(live.textContent).toMatch(/1분 1[5-9]초 경과/);
+    const nodes = Array.from(live.querySelectorAll("[data-node]")).map((n) => [n.getAttribute("data-node"), n.getAttribute("data-state")]);
+    expect(nodes).toEqual([
+      ["index_clauses", "on"],
+      ["map_model", "on"],
+      ["prep_actuals", "on"],
+    ]);
+    expect(live.textContent).toContain(`${L.run_node.index_clauses} · ${L.run_progress.s_on}`);
+    // The tile for the running stage carries the moving bar; finished and waiting tiles do not.
+    expect(panel.querySelector('[data-stage="st_prep"] span[aria-hidden="true"]')).not.toBeNull();
+    expect(panel.querySelector('[data-stage="st_rules"] span[aria-hidden="true"]')).toBeNull();
   });
 
   it("polls until waiting_review, lists what it did with verdicts, then stops polling", async () => {

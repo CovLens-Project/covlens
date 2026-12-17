@@ -47,3 +47,14 @@ export function stageTitleKey(stage: { key: string }, steps: readonly RunStep[])
   const waitingReview = steps.some((s) => s.status === "waiting" && REVIEW_NODES.includes(s.node));
   return stage.key === "st_publish" && waitingReview ? "st_review" : stage.key;
 }
+
+// A stage starts when its first node starts; the screen counts up from there while it runs.
+export function stageStartedAt(steps: readonly RunStep[], nodes: readonly string[]): string | null {
+  const starts = steps.filter((s) => nodes.includes(s.node) && s.started_at).map((s) => s.started_at as string);
+  return starts.length === 0 ? null : starts.sort()[0] ?? null;
+}
+
+// Whole seconds since `from`; a clock slightly behind the server must not show a negative time.
+export function elapsedSeconds(from: string, nowMs: number): number {
+  return Math.max(0, Math.floor((nowMs - Date.parse(from)) / 1000));
+}
