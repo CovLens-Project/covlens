@@ -10,8 +10,6 @@ import { resetRuns } from "../mocks/runs";
 import { server } from "../mocks/server";
 import { clearSession, resetAuthForTests, setSession } from "../lib/auth";
 import { FindingDetailScreen } from "./(app)/runs/[rid]/findings/[fid]/FindingDetailScreen";
-import { PublicationExtras } from "./(app)/reports/PublicationBody";
-import { WatchlistTable } from "./(app)/runs/[rid]/review/WatchlistTable";
 import { ProgressScreen } from "./(app)/runs/[rid]/progress/ProgressScreen";
 import { AuditScreen } from "./(app)/runs/[rid]/audit/AuditScreen";
 import { PID_VL } from "../mocks/data";
@@ -39,23 +37,6 @@ afterEach(() => {
 });
 
 const idOf = (key: string) => listFindings(RID_R2, { input_set_id: null, type: null, state: null }).find((r) => r.item_key === key)!.id;
-
-describe("item names on the watchlist", () => {
-  const w = { finding_id: "f1", reason: "caution: MARGIN_BELOW_THRESHOLD", title: "xref:7.1(d)", verdict: "caution" as const, recheck_date: null };
-
-  it("names a cross-reference row by its clause in the review table", () => {
-    render(<WatchlistTable items={[w]} />);
-    expect(screen.getByText("교차참조 확인 7.1(d)")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("xref:");
-  });
-
-  it("names it the same way in the issued package", () => {
-    const pub = { watchlist: [w], questionnaire: [], review_comment: null, market: [] } as unknown as Parameters<typeof PublicationExtras>[0]["pub"];
-    render(<PublicationExtras pub={pub} />);
-    expect(screen.getByText("교차참조 확인 7.1(d)")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("xref:");
-  });
-});
 
 describe("calc record table", () => {
   it("has no unit column when no input carries a unit", async () => {

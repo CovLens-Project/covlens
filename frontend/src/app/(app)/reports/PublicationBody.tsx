@@ -108,7 +108,7 @@ export function PublicationExtras({ pub }: { pub: Publication }) {
             <ul>
               {pub.watchlist.map((w) => (
                 <li key={w.finding_id}>
-                  {w.title ? <strong>{rowTitle(w.title, w.title)} </strong> : null}
+                  {w.title ? <strong>{w.title} </strong> : null}
                   {w.verdict ? <Badge verdict={w.verdict} /> : null} {watchlistReason(w.reason)}
                   {w.recheck_date ? <span className={styles.muted}> · {fill(p("watch_recheck"), { date: w.recheck_date })}</span> : null}
                 </li>
