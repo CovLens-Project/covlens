@@ -161,6 +161,7 @@ async def watchlist_proposals(db: AsyncSession, run_id: UUID) -> list[WatchlistP
             recheck_date=w.recheck_date.isoformat() if w.recheck_date else None,
             title=named[w.finding_id].title if w.finding_id in named else None,
             verdict=named[w.finding_id].verdict if w.finding_id in named else None,
+            item_key=named[w.finding_id].item_key if w.finding_id in named else None,
         )
         for w in rows
     ]

@@ -699,6 +699,7 @@ def test_publication_detail_reads_the_stored_forms(
             "recheck_date": "2026-09-01",
             "title": "availability",
             "verdict": "suspected_breach",
+            "item_key": "availability",
         }
     ]
     assert body["questionnaire"] == ["Why?"]

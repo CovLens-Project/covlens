@@ -7476,6 +7476,17 @@
             "title": "Finding Id",
             "type": "string"
           },
+          "item_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Key"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
