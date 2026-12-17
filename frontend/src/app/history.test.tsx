@@ -65,7 +65,8 @@ describe("analysis history", () => {
     fireEvent.keyDown(search, { key: "Enter" });
     fireEvent.click(screen.getByRole("button", { name: "AT Solar" }));
     expect(currentQuery()).toBe(`project=${PID_AT}`);
-    expect(await within(runsTable()).findByText(`${H.runs_empty} ${H.runs_empty_hint}`)).toBeTruthy();
+    expect(await screen.findByText(H.runs_empty)).toBeTruthy();
+    expect(screen.getByText(H.runs_empty_hint)).toBeTruthy();
   });
 
   it("filters the audit feed by kind and pages through 20 rows at a time", async () => {

@@ -11,6 +11,7 @@ import { fill, formatDateTime } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { marketLines } from "../runs/MarketItems";
 import { AssetThumb } from "../projects/AssetThumb";
+import { EmptyBox } from "./EmptyBox";
 import { PublicationDoc, PublicationExtras, ReportDoc } from "./PublicationBody";
 import { ChipRow, FilterBar, type Chip } from "./FilterBar";
 import styles from "./reports.module.css";
@@ -220,7 +221,8 @@ export function ReportsScreen() {
             {t("load_error")}
           </p>
         ) : null}
-        {list.data ? <Table columns={columns} rows={rows} rowKey={keyOf} emptyText={`${t("empty")} ${t("empty_hint")}`} selectedKey={selected ? keyOf(selected) : undefined} /> : null}
+        {list.data && rows.length === 0 ? <EmptyBox title={t("empty")} hint={t("empty_hint")} /> : null}
+        {list.data && rows.length > 0 ? <Table columns={columns} rows={rows} rowKey={keyOf} emptyText="" selectedKey={selected ? keyOf(selected) : undefined} /> : null}
       </section>
       {selected?.publication_id ? <PublicationPanel key={selected.publication_id} pubid={selected.publication_id} onSelect={(sel) => setParams({ sel, state: "", period: "" })} /> : null}
       {selected && !selected.published ? <DraftPanel key={selected.run_id} row={selected} /> : null}
