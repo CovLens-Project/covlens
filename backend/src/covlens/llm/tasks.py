@@ -48,7 +48,8 @@ _SPECS = (
     TaskSpec("compare_interpretations", SONNET, "high", schemas.InterpretationSet),
     TaskSpec("hypotheses", HAIKU, "medium", schemas.HypothesisSet),
     TaskSpec("questions", HAIKU, "low", schemas.QuestionSet),
-    TaskSpec("draft_paragraphs", HAIKU, "medium", schemas.DraftParagraphs),
+    # 8192: thinking tokens count too, and 4096 cut real answers (I-48 P6).
+    TaskSpec("draft_paragraphs", HAIKU, "medium", schemas.DraftParagraphs, max_tokens=8192),
 )
 
 TASKS: dict[str, TaskSpec] = {spec.name: spec for spec in _SPECS}

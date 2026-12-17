@@ -440,6 +440,10 @@ async def _explain_finding(
             asked = await call("questions", build_questions_payload(summary, results), ctx=ctx)
             if not isinstance(asked, QuestionSet):
                 raise TypeError("questions answer has the wrong type")
+            if not asked.questions:
+                # 03 §4.7: an unsettled cause should grow the questions; say so, don't pass.
+                scope.warn("no_questions", "unexplained finding got no question",
+                           item_key=finding.item_key)  # fmt: skip
             for q in asked.questions:
                 scope.session.add(
                     Question(explanation_id=explanation.id, to_role=q.to_role, text=q.text,

@@ -163,6 +163,19 @@ def test_empty_paragraph_is_marked_and_each_problem_has_a_message() -> None:
     assert make_issue("number_mismatch", 2, 1, "9").paragraph == 2
 
 
+def test_item_ids_in_a_sentence_are_not_loose_numbers() -> None:
+    # I-48 P7: the digits of "OUT-2025-02" are part of an id, not a calculated value.
+    body = sections(("OUT-2025-02 정전의 공제 시간은 12.5MWh이다.", [CLAUSE]))
+    assert issues_of(body, basis_with(("x", "12.5"))) == []
+    body = sections(("항목 completion_obligation과 OUT-2025-03은 사람 확인 대상이다.", [CLAUSE]))
+    assert issues_of(body, basis_with(("x", "12.5"))) == []
+
+
+def test_a_wrong_number_next_to_an_item_id_is_still_marked() -> None:
+    body = sections(("OUT-2025-02 정전의 공제량은 13.5MWh이다.", [CLAUSE]))
+    assert codes(issues_of(body, basis_with(("x", "12.5")))) == [("number_mismatch", 0, "13.5")]
+
+
 # --- nodes against the database --------------------------------------------------------------
 
 
@@ -889,3 +902,52 @@ async def add_edited_version(sessions: Sessions, case: Case, sentence: str) -> N
                 validation={"passed": True, "issues": []}, edited_by=case.user,
             )
         )  # fmt: skip
+
+
+async def test_an_answer_cut_at_max_tokens_is_asked_again_shorter(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    # I-48 P6: a cut answer must not leave the item without a paragraph.
+    backend.queue("draft_paragraphs", FakeReply.max_tokens(), ok_reply())
+    update = await run_node(draft.run, world.state(), sessions, deps)
+    first, second = drafts_asked(backend)
+    assert "prior_feedback" not in first.payload.input
+    assert "cut off" in " ".join(json.loads(second.payload.input)["prior_feedback"])
+    (row,) = await world.drafts()
+    assert row.validation == {"passed": True, "issues": []}
+    assert row.sections["paragraphs"][0]["sentences"][0]["sentence"] == GOOD
+    assert not update.get("warnings")
+
+
+async def test_an_answer_cut_every_time_is_marked_empty_within_the_call_cap(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    backend.queue("draft_paragraphs", *[FakeReply.max_tokens() for _ in range(5)])
+    update = await run_node(draft.run, world.state(), sessions, deps)
+    assert (
+        len(drafts_asked(backend)) == 1 + draft.MAX_TRUNCATION_RETRIES <= draft.MAX_CALLS_PER_ITEM
+    )
+    (row,) = await world.drafts()
+    assert [i["code"] for i in row.validation["issues"]] == ["paragraph_empty"]
+    assert update["warnings"][0]["code"] == "llm_failed"
+
+
+async def test_one_section_per_finding_even_when_the_model_writes_several_paragraphs(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps
+) -> None:
+    # I-48 P8: the code fixes the section list; the model's paragraphs map onto it.
+    two = FakeReply(
+        output=DraftParagraphs(
+            paragraphs=[
+                [DraftSentence(sentence=GOOD, evidence_ids=[CLAUSE])],
+                [DraftSentence(sentence=GOOD, evidence_ids=[CLAUSE])],
+            ]
+        )
+    )
+    backend.queue("draft_paragraphs", two)
+    await run_node(draft.run, world.state(), sessions, deps)
+    (row,) = await world.drafts()
+    keys = [p["item_key"] for p in row.sections["paragraphs"]]
+    assert keys == ["a"]
+    assert len(row.sections["paragraphs"][0]["sentences"]) == 2
+    assert row.validation == {"passed": True, "issues": []}
