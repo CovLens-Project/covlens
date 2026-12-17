@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { LABELS_KO } from "@covlens/contracts";
+import { Table } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
@@ -73,26 +74,17 @@ export function AuditScreen({ rid }: { rid: string }) {
         {d.events.length === 0 ? (
           <p className={runStyles.muted}>{a("events_none")}</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>{a("col_at")}</th>
-                <th>{a("col_actor")}</th>
-                <th>{a("col_event")}</th>
-                <th>{a("col_target")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.events.map((e, i) => (
-                <tr key={i} data-event={e.event}>
-                  <td>{formatDateTime(e.at)}</td>
-                  <td>{actorLabel(e.actor)}</td>
-                  <td>{eventLabel(e.event)}</td>
-                  <td>{e.target ?? ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              { key: "at", header: a("col_at"), render: (e) => formatDateTime(e.at) },
+              { key: "actor", header: a("col_actor"), render: (e) => actorLabel(e.actor) },
+              { key: "event", header: a("col_event"), render: (e) => <span data-event={e.event}>{eventLabel(e.event)}</span> },
+              { key: "target", header: a("col_target"), render: (e) => e.target ?? "" },
+            ]}
+            rows={d.events}
+            rowKey={(e) => `${e.at}-${e.actor}-${e.event}-${e.target ?? ""}`}
+            emptyText={a("events_none")}
+          />
         )}
       </section>
 
@@ -141,30 +133,18 @@ export function AuditScreen({ rid }: { rid: string }) {
         {d.llm_calls.length === 0 ? (
           <p className={runStyles.muted}>{a("llm_none")}</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>{a("col_task")}</th>
-                <th>{a("col_model")}</th>
-                <th>{a("col_calls")}</th>
-                <th>{a("col_tokens")}</th>
-                <th>{a("col_cost")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.llm_calls.map((c) => (
-                <tr key={`${c.task}-${c.model}`}>
-                  <td>{c.task}</td>
-                  <td>{c.model}</td>
-                  <td>{c.calls}</td>
-                  <td>
-                    {c.input_tokens.toLocaleString("en-US")} · {c.output_tokens.toLocaleString("en-US")}
-                  </td>
-                  <td>{c.cost_usd.toFixed(4)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table
+            columns={[
+              { key: "task", header: a("col_task"), render: (c) => c.task },
+              { key: "model", header: a("col_model"), render: (c) => c.model },
+              { key: "calls", header: a("col_calls"), render: (c) => c.calls },
+              { key: "tokens", header: a("col_tokens"), render: (c) => `${c.input_tokens.toLocaleString("en-US")} · ${c.output_tokens.toLocaleString("en-US")}` },
+              { key: "cost", header: a("col_cost"), render: (c) => c.cost_usd.toFixed(4) },
+            ]}
+            rows={d.llm_calls}
+            rowKey={(c) => `${c.task}-${c.model}`}
+            emptyText={a("llm_none")}
+          />
         )}
       </section>
     </div>

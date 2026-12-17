@@ -8,7 +8,6 @@ import {
   Badge,
   FlagBadges,
   Icon,
-  type IconName,
 } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";

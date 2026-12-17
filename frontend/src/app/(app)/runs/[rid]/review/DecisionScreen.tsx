@@ -181,7 +181,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
   const submitError = !submit.isError ? null : submit.error instanceof ApiError && submit.error.status === 403 ? t("forbidden") : errorText(submit.error, t("submit_error"));
 
   const content = (
-    <>
+    <section className={runStyles.panel}>
+      <h1 className={runStyles.panelTitle}>{labelFor("review", "decide_title")}</h1>
       {run.isPending || review.isPending ? <p role="status">{t("loading")}</p> : null}
       {run.isError || review.isError ? (
         <p role="alert" className={runStyles.error}>
@@ -234,8 +235,8 @@ export function DecisionScreen({ rid }: { rid: string }) {
       ) : null}
       {run.data && review.data && waiting ? (
         <>
-          <section className={runStyles.panel}>
-            <h2 className={runStyles.panelTitle}>{t("requests_title")}</h2>
+          <section className={styles.subPanel}>
+            <h2>{t("requests_title")}</h2>
             {requests.length === 0 ? (
               <p>{t("requests_none")}</p>
             ) : (
@@ -246,7 +247,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
               </ul>
             )}
           </section>
-          <section className={runStyles.panel}>
+          <section className={styles.subPanel}>
             <fieldset className={styles.fieldset}>
               <legend>{t("decision_panel")}</legend>
               <div className={styles.actionRow}>
@@ -362,7 +363,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
           </Dialog>
         </>
       ) : null}
-    </>
+    </section>
   );
   return run.data ? (
     <RunFrame run={run.data} current="decide">

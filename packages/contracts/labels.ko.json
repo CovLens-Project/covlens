@@ -936,6 +936,8 @@
     "disagreed_line": "✗ 이견 · {note}",
     "next_left": "남은 것 보기 →",
     "all_link": "판정표 전체 보기 · 문제없는 {normal}개 포함 {total}개 항목 →",
+    "all_note": "판정표 {total}개 항목 · 문제없는 {normal}개 포함",
+    "all_button": "판정표 전체 보기 →",
     "done_note": "체크리스트를 다 봤습니다.",
     "go_publish": "검토 · 발행 →",
     "detail_error": "판정 상세를 불러오지 못했습니다.",

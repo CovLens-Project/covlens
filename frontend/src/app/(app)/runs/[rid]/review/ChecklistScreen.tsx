@@ -347,11 +347,12 @@ export function ChecklistScreen({ rid }: { rid: string }) {
           ) : (
             <p>{t("no_items")}</p>
           )}
-          <p className={styles.allLink}>
-            <Link className={runStyles.link} href={`/runs/${rid}/findings`}>
-              {fill(t("all_link"), { normal: all.filter((r) => r.verdict === "normal").length, total: all.length })}
+          <div className={styles.allBar}>
+            <span>{fill(t("all_note"), { normal: all.filter((r) => r.verdict === "normal").length, total: all.length })}</span>
+            <Link className={runStyles.ghost} href={`/runs/${rid}/findings`}>
+              {t("all_button")}
             </Link>
-          </p>
+          </div>
         </section>
       ) : null}
       {list.data?.all_checked ? <StepNext note={t("done_note")} href={`/runs/${rid}/review/decide`} action={t("go_publish")} /> : null}
