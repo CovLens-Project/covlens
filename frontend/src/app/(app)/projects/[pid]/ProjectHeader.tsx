@@ -6,7 +6,7 @@ import type { components } from "@covlens/contracts";
 import { Icon, Tabs, useCrumbs, type IconName, type Tab } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { api } from "../../../../lib/api";
-import { fill } from "../../../../lib/format";
+import { fill, formatShortDateTime } from "../../../../lib/format";
 import { AssetForm } from "../AssetForm";
 import { AssetThumb } from "../AssetThumb";
 import styles from "../projects.module.css";
@@ -47,6 +47,8 @@ function tailOf(key: TabKey, p: ProjectDetail | undefined): string | undefined {
     }
     case "actuals":
       return p.actuals_count === null || p.actuals_count === undefined ? undefined : fill(t("tail_actuals"), { count: p.actuals_count });
+    case "results":
+      return p.latest_run?.created_at ? fill(t("tail_results"), { time: formatShortDateTime(p.latest_run.created_at) }) : undefined;
     case "history":
       return p.run_count ? fill(t("tail_history"), { count: p.run_count }) : undefined;
     default:
@@ -58,11 +60,13 @@ function tailOf(key: TabKey, p: ProjectDetail | undefined): string | undefined {
 function ReviewBand({ project }: { project: ProjectDetail | undefined }) {
   const pending = project?.review_pending ?? 0;
   const run = project?.latest_run;
-  if (!project || pending <= 0 || !run) return null;
+  const tally = run?.review_tally;
+  const open = tally ? tally.decisions + tally.checklist_unchecked : pending;
+  if (!project || open <= 0 || !run) return null;
   return (
     <div className={tabStyles.reviewBand} role="status">
       <p>
-        <b>{t("review_band_title")}</b> · {fill(t("review_band_text"), { count: pending })}
+        <b>{t("review_band_title")}</b> · {tally ? fill(t("review_band_tally"), { decisions: tally.decisions, unchecked: tally.checklist_unchecked }) : fill(t("review_band_text"), { count: pending })}
       </p>
       <Link className={`${tabStyles.btn} ${tabStyles.btnPrimary}`} href={`/runs/${run.id}/review`}>
         {t("open_first_review")} <span aria-hidden="true">→</span>

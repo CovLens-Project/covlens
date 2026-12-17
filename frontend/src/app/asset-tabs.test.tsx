@@ -58,6 +58,14 @@ describe("asset tabs", () => {
     expect(open.getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/review");
   });
 
+  it("words the strip from the stored review tally and ends the results tab with the intake time", async () => {
+    render(wrap(<ResultsScreen pid={PID_VL} />));
+    const band = (await screen.findByText(L.projects.review_band_title)).closest("div") as HTMLElement;
+    expect(band.textContent).toContain("담당자가 결정할 항목이 2건, 읽고 넘길 항목이 3건 있습니다");
+    // 2030-10-01T00:30Z is 09:30 in Korea.
+    expect(await screen.findByText("10-01 09:30 접수")).toBeTruthy();
+  });
+
   it("shows the empty results text for an asset that was never checked", async () => {
     render(wrap(<ResultsScreen pid={PID_AT} />));
     expect(await screen.findByText(L.projects.no_results)).toBeTruthy();
