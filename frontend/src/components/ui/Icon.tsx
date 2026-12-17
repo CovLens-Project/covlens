@@ -116,6 +116,7 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3M6 6l1.6 1.6M16.4 16.4 18 18M6 18l1.6-1.6M16.4 7.6 18 6" />
     </>
   ),
+  pulse: <path d="M3.5 12h4l2.5-6 4 12 2.5-6h4" />,
   checkSquare: (
     <>
       <rect x="5" y="4.5" width="14" height="15" rx="2" />

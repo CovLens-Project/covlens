@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { components } from "@covlens/contracts";
-import { Icon, Tabs, useCrumbs, type Tab } from "../../../../components/ui";
+import { Icon, Tabs, useCrumbs, type IconName, type Tab } from "../../../../components/ui";
 import { labelFor } from "../../../../components/ui/labels";
 import { api } from "../../../../lib/api";
 import { fill } from "../../../../lib/format";
@@ -20,13 +20,13 @@ export function useProject(pid: string) {
 type TabKey = "overview" | "documents" | "rules" | "actuals" | "results" | "history";
 type ProjectDetail = components["schemas"]["ProjectDetail"];
 
-const TABS: readonly { key: TabKey; label: string; path: string }[] = [
-  { key: "overview", label: "tab_overview", path: "" },
-  { key: "documents", label: "tab_documents", path: "/documents" },
-  { key: "rules", label: "tab_rules", path: "/rules" },
-  { key: "actuals", label: "tab_actuals", path: "/actuals" },
-  { key: "results", label: "tab_findings", path: "/results" },
-  { key: "history", label: "tab_history", path: "/history" },
+const TABS: readonly { key: TabKey; label: string; path: string; icon: IconName }[] = [
+  { key: "overview", label: "tab_overview", path: "", icon: "pulse" },
+  { key: "documents", label: "tab_documents", path: "/documents", icon: "file" },
+  { key: "rules", label: "tab_rules", path: "/rules", icon: "arrows" },
+  { key: "actuals", label: "tab_actuals", path: "/actuals", icon: "bars" },
+  { key: "results", label: "tab_findings", path: "/results", icon: "checkCircle" },
+  { key: "history", label: "tab_history", path: "/history", icon: "clock" },
 ];
 
 // Wireframe v3 tab tails: documents ready/total, rule approval progress, actuals and run counts.
@@ -60,6 +60,7 @@ export function ProjectFrame({ pid, active, children }: { pid: string; active: T
   const tabs: Tab[] = TABS.map((tab) => ({
     key: tab.key,
     label: t(tab.label),
+    icon: tab.icon,
     href: `/projects/${pid}${tab.path}`,
     tail: tailOf(tab.key, project.data),
   }));
