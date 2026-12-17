@@ -107,6 +107,17 @@ class WatchlistProposal(ApiModel):
     recheck_date: str | None = None
 
 
+class PublicationMarket(ApiModel):
+    """A market summary kept in the bundle: reference context, not a verdict input (SR-16)."""
+
+    provider: str
+    indicator: str
+    period_start: datetime
+    period_end: datetime
+    summary: dict[str, object]
+    attribution: str
+
+
 class Publication(ApiModel):
     id: UUID
     run_id: UUID
@@ -127,3 +138,5 @@ class Publication(ApiModel):
     previous_version: int | None = None
     # The publisher's note, read from the stored bundle (D-42); None for an auto publish.
     review_comment: str | None = None
+    # Read from the stored bundle (D-08); None for a bundle written before the field existed.
+    market: list[PublicationMarket] | None = None

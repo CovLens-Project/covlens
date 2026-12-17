@@ -4730,6 +4730,20 @@
             "title": "Id",
             "type": "string"
           },
+          "market": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PublicationMarket"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          },
           "period_label": {
             "anyOf": [
               {
@@ -4872,6 +4886,49 @@
           "questionnaire"
         ],
         "title": "Publication",
+        "type": "object"
+      },
+      "PublicationMarket": {
+        "additionalProperties": false,
+        "description": "A market summary kept in the bundle: reference context, not a verdict input (SR-16).",
+        "properties": {
+          "attribution": {
+            "title": "Attribution",
+            "type": "string"
+          },
+          "indicator": {
+            "title": "Indicator",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date-time",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          }
+        },
+        "required": [
+          "provider",
+          "indicator",
+          "period_start",
+          "period_end",
+          "summary",
+          "attribution"
+        ],
+        "title": "PublicationMarket",
         "type": "object"
       },
       "PublishRequest": {

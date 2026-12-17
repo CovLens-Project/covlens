@@ -25,6 +25,7 @@ from covlens.db.models import (
     Finding,
     FollowUp,
     Hypothesis,
+    MarketSnapshot,
     Publication,
     ReportDraft,
     WatchlistProposal,
@@ -538,6 +539,48 @@ async def test_publish_writes_one_publication_and_a_versioned_bundle(
             )
         )
     assert len(events_) == 1 and events_[0].data["version"] == 1
+
+
+async def add_snapshot(
+    sessions: Sessions, run_id: uuid.UUID, indicator: str, summary: dict[str, Any]
+) -> None:
+    async with sessions() as s, s.begin():
+        s.add(
+            MarketSnapshot(
+                run_id=run_id, provider="elexon", indicator=indicator,
+                period_start=dt.datetime(2025, 4, 1, tzinfo=dt.UTC),
+                period_end=dt.datetime(2025, 7, 1, tzinfo=dt.UTC),
+                s3_key=f"MOCK_{indicator}", summary=summary,
+                fetched_at=dt.datetime(2025, 7, 2, tzinfo=dt.UTC),
+                attribution="MOCK attribution",
+            )
+        )  # fmt: skip
+
+
+async def test_bundle_carries_the_stored_market_summaries_as_they_are(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps, storage: MemoryStorage
+) -> None:
+    await add_snapshot(sessions, world.case.run_id, "SYSTEM_PRICE", {"mean": "61.2", "n": 3})
+    await add_snapshot(sessions, world.case.run_id, "MID", {"mean": "55.0"})
+    draft_id = await drafted(world, sessions, backend, deps)
+    await run_node(publish.run, world.state(draft_id=draft_id), sessions, deps)
+    (pub,) = await world.publications()
+    bundle = json.loads(storage.read_bytes(pub.s3_key))
+    assert [m["indicator"] for m in bundle["market"]] == ["MID", "SYSTEM_PRICE"]
+    assert bundle["market"][1] == {
+        "provider": "elexon", "indicator": "SYSTEM_PRICE",
+        "period_start": "2025-04-01T00:00:00Z", "period_end": "2025-07-01T00:00:00Z",
+        "summary": {"mean": "61.2", "n": 3}, "attribution": "MOCK attribution",
+    }  # fmt: skip
+
+
+async def test_bundle_market_is_empty_without_snapshots(
+    world: World, sessions: Sessions, backend: FakeBackend, deps: NodeDeps, storage: MemoryStorage
+) -> None:
+    draft_id = await drafted(world, sessions, backend, deps)
+    await run_node(publish.run, world.state(draft_id=draft_id), sessions, deps)
+    (pub,) = await world.publications()
+    assert json.loads(storage.read_bytes(pub.s3_key))["market"] == []
 
 
 async def test_publish_without_a_reviewer_is_published_by_auto(
