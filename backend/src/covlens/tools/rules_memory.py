@@ -24,7 +24,6 @@ EXTRACTION_REUSED_EVENT = "rule_extraction_reused"
 # Only a rule still waiting for a person is copied: approved rules take the approval path in
 # `get`, and a rejected, revised or superseded one says the extraction was not accepted as is.
 _COPYABLE = (RuleStatus.PENDING_APPROVAL.value, RuleStatus.NEEDS_HUMAN.value)
-_LOOKBACK = 20
 _RULE = "rule"
 _FEEDBACK_ACTIONS = (DecisionAction.REJECT.value, DecisionAction.REVISE.value)
 
@@ -152,13 +151,12 @@ def record_extraction(
     session: AsyncSession,
     rule: RuleVersion,
     *,
-    bundle_hashes: Collection[str],
-    prompt_key: str,
+    extraction_key: str,
     copied_from: uuid.UUID | None = None,
 ) -> None:
-    """What one extraction read: the body hashes of its whole evidence bundle and the prompt
-    versions. `rule_versions` keeps only the cited clauses, so this is the audit record that
-    lets a later run see that nothing it would read has changed (no schema change)."""
+    """What one extraction read, as one key over every input that can change its result.
+    `rule_versions` keeps only the cited clauses, so this audit record is what lets a later run
+    see that nothing it would read has changed (no schema change)."""
     session.add(
         AuditEvent(
             run_id=rule.run_id,
@@ -167,8 +165,7 @@ def record_extraction(
             target=str(rule.id),
             data={
                 "slot_key": rule.slot_key,
-                "bundle_hashes": sorted(set(bundle_hashes)),
-                "prompt_key": prompt_key,
+                "extraction_key": extraction_key,
                 **({"copied_from": str(copied_from)} if copied_from else {}),
             },
         )
@@ -176,30 +173,26 @@ def record_extraction(
 
 
 async def find_unchanged_extraction(
-    session: AsyncSession,
-    project_id: uuid.UUID,
-    slot_key: str,
-    *,
-    bundle_hashes: Collection[str],
-    prompt_key: str,
+    session: AsyncSession, project_id: uuid.UUID, slot_key: str, *, extraction_key: str
 ) -> RuleVersion | None:
-    """The newest earlier extraction of the slot that still waits for a person and read exactly
-    these clause bodies with these prompts. A rejected one is never offered."""
-    rows = await session.execute(
-        select(RuleVersion, AuditEvent)
-        .join(AuditEvent, AuditEvent.target == cast(RuleVersion.id, String))
-        .where(
-            AuditEvent.event.in_((EXTRACTED_EVENT, EXTRACTION_REUSED_EVENT)),
-            RuleVersion.project_id == project_id,
-            RuleVersion.slot_key == slot_key,
-            RuleVersion.status.in_(_COPYABLE),
+    """The newest earlier extraction of the slot that still waits for a person and was made from
+    exactly this input. Any reject or revise on the slot (a sibling copy included) means a
+    person said no to a reading of it, so nothing is offered then and the slot is extracted
+    again with that feedback in its prompt."""
+    if await prior_feedback(session, project_id, slot_key, limit=1):
+        return None
+    return (
+        await session.scalars(
+            select(RuleVersion)
+            .join(AuditEvent, AuditEvent.target == cast(RuleVersion.id, String))
+            .where(
+                AuditEvent.event.in_((EXTRACTED_EVENT, EXTRACTION_REUSED_EVENT)),
+                AuditEvent.data["extraction_key"].as_string() == extraction_key,
+                RuleVersion.project_id == project_id,
+                RuleVersion.slot_key == slot_key,
+                RuleVersion.status.in_(_COPYABLE),
+            )
+            .order_by(AuditEvent.at.desc(), RuleVersion.created_at.desc())
+            .limit(1)
         )
-        .order_by(AuditEvent.at.desc(), RuleVersion.created_at.desc())
-        .limit(_LOOKBACK)
-    )
-    wanted = sorted(set(bundle_hashes))
-    for rule, event in rows.all():
-        data = event.data or {}
-        if data.get("bundle_hashes") == wanted and data.get("prompt_key") == prompt_key:
-            return rule
-    return None
+    ).first()

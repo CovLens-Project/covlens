@@ -6,9 +6,11 @@ is `pending_approval`, or `needs_human` with its readings when it is ambiguous (
 """
 
 import datetime as dt
+import hashlib
+import json
 import uuid
 from collections.abc import Callable, Collection
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from sqlalchemy import select
@@ -16,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.db.models import (
     Clause,
+    ClauseRef,
     CoverageReport,
     Project,
     ReviewRequest,
@@ -250,6 +253,7 @@ async def _reuse(
     *,
     status: str = RuleStatus.REUSED.value,
     interpretations: Any = None,
+    link_source: bool = True,
 ) -> RuleVersion:
     old_hashes: dict[str, str] = {}
     for evidence_id in approved.evidence_ids:
@@ -282,17 +286,72 @@ async def _reuse(
         status=status,
         interpretations=interpretations,
         author=approved.author,
-        supersedes_id=approved.id,
+        supersedes_id=approved.id if link_source else None,
     )
     scope.session.add(copy)
     await scope.session.flush()
     return copy
 
 
-def _prompt_key() -> str:
-    """The prompts one extraction chain reads; a changed prompt means a new extraction."""
-    names = (EXTRACT, "extract_rule_escalated", INTERPRET, "check_xref")
-    return ",".join(f"{n}={prompt_for(get_task(n)).version}" for n in names)
+_CHAIN = (EXTRACT, "extract_rule_escalated", INTERPRET, "check_xref")
+
+
+def _digest(parts: Any) -> str:
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+
+
+async def _xref_context(scope: Scope, bundle: Bundle) -> list[Any]:
+    """The cross-reference check reads clauses outside the bundle (the cited targets) and the
+    ingest flags on each reference; both must be unchanged for an answer to stand."""
+    out: list[Any] = []
+    for item in bundle.clauses:
+        clause = (
+            await scope.session.execute(
+                select(Clause).where(
+                    Clause.document_version_id == item.document_version_id,
+                    Clause.clause_no == item.clause_no,
+                )
+            )
+        ).scalar_one_or_none()
+        if clause is None:
+            continue
+        rows = await scope.session.execute(
+            select(ClauseRef, Clause.text_hash)
+            .outerjoin(Clause, Clause.id == ClauseRef.to_clause_id)
+            .where(ClauseRef.from_clause_id == clause.id)
+            .order_by(ClauseRef.to_clause_no, ClauseRef.kind)
+        )
+        out.append(
+            [
+                item.text_hash,
+                [
+                    [r.to_clause_no, r.kind, r.broken, r.mismatch, r.suggested_target, target]
+                    for r, target in rows.all()
+                ],
+            ]
+        )
+    return sorted(out, key=str)
+
+
+async def _extraction_key(scope: Scope, slot: SlotSpec, bundle: Bundle) -> str:
+    """One hash over everything that can change what the extraction chain returns: the slot,
+    the project settings the payload and the validation read, the evidence and its glossary, the
+    prompts, the models with their escalation, and the clauses the reference check reads."""
+    cfg = scope.config
+    tasks = [get_task(n) for n in _CHAIN]
+    return _digest(
+        {
+            "slot": asdict(slot),
+            "metrics": [m.model_dump(mode="json") for m in cfg.metrics],
+            "formulas": cfg.formulas,
+            "slots": [s.model_dump(mode="json") for s in cfg.slots],
+            "bundle": sorted({c.text_hash for c in bundle.clauses}),
+            "defined_terms": bundle.defined_terms,
+            "prompts": {t.name: prompt_for(t).version for t in tasks},
+            "tasks": [[t.name, t.model, t.effort, t.max_tokens, t.escalates_to] for t in tasks],
+            "xref": await _xref_context(scope, bundle),
+        }
+    )
 
 
 async def _copy_unchanged_extraction(
@@ -300,24 +359,23 @@ async def _copy_unchanged_extraction(
 ) -> SlotOutcome | None:
     """An earlier run read the same clause bodies with the same prompts and its rule still waits
     for a person: copy it, with its status and its review request, instead of asking the models
-    again. The copy points at its source (`supersedes_id`, and the audit event)."""
-    hashes = {c.text_hash for c in bundle.clauses}
-    prompt_key = _prompt_key()
+    again. The source is named only in the audit event: `supersedes_id` stays empty so a version
+    number does not climb with every run."""
+    key = await _extraction_key(scope, slot, bundle)
     source = await rules_memory.find_unchanged_extraction(
-        scope.session,
-        scope.project_id,
-        slot.slot_key,
-        bundle_hashes=hashes,
-        prompt_key=prompt_key,
+        scope.session, scope.project_id, slot.slot_key, extraction_key=key
     )
     if source is None:
         return None
     copy = await _reuse(
-        scope, slot, source, status=source.status, interpretations=source.interpretations
+        scope,
+        slot,
+        source,
+        status=source.status,
+        interpretations=source.interpretations,
+        link_source=False,
     )
-    rules_memory.record_extraction(
-        scope.session, copy, bundle_hashes=hashes, prompt_key=prompt_key, copied_from=source.id
-    )
+    rules_memory.record_extraction(scope.session, copy, extraction_key=key, copied_from=source.id)
     moved = dict(zip(source.evidence_ids, copy.evidence_ids, strict=True))
     for request in await scope.session.scalars(
         select(ReviewRequest).where(
@@ -385,10 +443,7 @@ async def _extract_and_save(scope: Scope, slot: SlotSpec, bundle: Bundle) -> Slo
     scope.session.add(rule)
     await scope.session.flush()
     rules_memory.record_extraction(
-        scope.session,
-        rule,
-        bundle_hashes={c.text_hash for c in bundle.clauses},
-        prompt_key=_prompt_key(),
+        scope.session, rule, extraction_key=await _extraction_key(scope, slot, bundle)
     )
     if not result.clean:
         scope.session.add(_request_for(scope, slot, rule, result.draft, result))
