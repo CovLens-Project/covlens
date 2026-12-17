@@ -26,7 +26,11 @@ services:
 
   api:
     build: ./backend
-    env_file: [.env.example]
+    # Example values first, then the developer's own .env on top when it exists (real keys stay out of git).
+    env_file:
+      - path: .env.example
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://covlens:covlens@postgres:5432/covlens
       S3_ENDPOINT_URL: http://minio:9000
@@ -37,7 +41,11 @@ services:
   worker:
     build: ./backend
     command: ["python", "-m", "covlens.worker"]
-    env_file: [.env.example]
+    # Example values first, then the developer's own .env on top when it exists (real keys stay out of git).
+    env_file:
+      - path: .env.example
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://covlens:covlens@postgres:5432/covlens
       S3_ENDPOINT_URL: http://minio:9000
