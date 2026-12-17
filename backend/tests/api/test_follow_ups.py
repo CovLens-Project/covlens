@@ -122,7 +122,7 @@ def test_list_filters_overdue_boundary_and_total(
     assert [i["overdue"] for i in body["items"]] == [True, False, False, False]
     first = body["items"][0]
     assert first["project"]["code"] == "VL" and first["run_no"] == "VL-R1"
-    assert first["report_version"] == 1 and first["period_label"] == ""
+    assert first["report_version"] == 1 and first["period_label"] == "2025-04-01/2026-03-31"
 
     late = client.get("/v1/follow-ups?overdue=true", headers=auth).json()
     assert [i["title"] for i in late["items"]] == ["a-yesterday"] and late["total"] == 1

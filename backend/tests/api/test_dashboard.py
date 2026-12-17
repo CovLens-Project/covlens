@@ -628,7 +628,7 @@ def test_reports_carry_asset_reason_publisher_and_superseded(
     assert (one["reason"], one["published_by_name"]) == ("quarter_close", "Op")
     assert items[str(rerun.id)]["reason"] == "correction"
     assert items[str(rerun.id)]["published_by_name"] is None  # auto
-    assert one["period_label"] is None
+    assert one["period_label"] == "2026 Q1"
 
 
 def test_a_run_waiting_to_publish_is_a_draft_line_even_without_a_draft(
@@ -683,14 +683,20 @@ def test_publication_detail_reads_the_stored_forms(
     assert body["published_by"] == str(op.id) and body["published_by_name"] == "Op"
     assert (body["previous_publication_id"], body["previous_version"]) == (str(v1.id), 1)
     assert body["project"]["code"] == "AA" and body["run_no"] == run.run_no
-    assert body["reference_date"] == Q1[1].isoformat() and body["period_label"] is None
+    assert body["reference_date"] == Q1[1].isoformat() and body["period_label"] == "2026 Q1"
     assert body["cause_report"][0]["key"] == "p0"
     assert body["cause_report"][0]["sentences"][0]["text"] == "Because."
     assert {r["item_key"]: r["verdict"] for r in body["verdict_table"]} == {
         "availability": "suspected_breach", "other": "normal",
     }  # fmt: skip
     assert body["watchlist"] == [
-        {"finding_id": str(breach.id), "reason": "watch", "recheck_date": "2026-09-01"}
+        {
+            "finding_id": str(breach.id),
+            "reason": "watch",
+            "recheck_date": "2026-09-01",
+            "title": "availability",
+            "verdict": "suspected_breach",
+        }
     ]
     assert body["questionnaire"] == ["Why?"]
 

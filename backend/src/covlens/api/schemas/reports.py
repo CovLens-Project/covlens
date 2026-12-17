@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel, Evidence, ProjectRef
-from covlens.domain.types import CheckReason, RunStatus
+from covlens.domain.types import CheckReason, RunStatus, Verdict
 
 
 class ReportSentence(ApiModel):
@@ -38,6 +38,8 @@ class ReportDraft(ApiModel):
     sections: list[ReportSection]
     validation: ReportValidation
     edited_by: UUID | None = None
+    # Proposals the draft step stored for the reviewer to see before publishing (D-42).
+    watchlist: list["WatchlistProposal"] = Field(default_factory=list)
 
 
 class ReportSentenceIn(ApiModel):
@@ -96,6 +98,8 @@ class ReportListItem(ApiModel):
     # Wireframe v3 report table: asset, period, kind, publisher, replaced by a later version.
     project: ProjectRef | None = None
     period_label: str | None = None
+    period_start: date | None = None
+    period_end: date | None = None
     reason: CheckReason | None = None
     published_by_name: str | None = None
     superseded: bool = False
@@ -105,6 +109,9 @@ class WatchlistProposal(ApiModel):
     finding_id: UUID
     reason: str
     recheck_date: str | None = None
+    # Display title and verdict of the finding it watches, read from the finding row.
+    title: str | None = None
+    verdict: Verdict | None = None
 
 
 class PublicationMarket(ApiModel):
@@ -132,6 +139,8 @@ class Publication(ApiModel):
     project: ProjectRef | None = None
     run_no: str | None = None
     period_label: str | None = None
+    period_start: date | None = None
+    period_end: date | None = None
     reference_date: date | None = None
     published_by_name: str | None = None
     previous_publication_id: UUID | None = None

@@ -928,6 +928,21 @@ export interface components {
          * @enum {string}
          */
         AssetType: "subsea_interconnector" | "solar";
+        /**
+         * AttentionFinding
+         * @description A stored finding that is not normal, for the "먼저 처리할 일 / 점검 결과" list.
+         *
+         *     Ordered by verdict only (suspected breach, caution, undeterminable); there is no
+         *     separate priority score, so the screen shows the verdict as it is (D-59).
+         */
+        AttentionFinding: {
+            finding: components["schemas"]["FindingRow"];
+            /** Period Label */
+            period_label: string;
+            project: components["schemas"]["ProjectRef"];
+            /** Run No */
+            run_no: string;
+        };
         /** AuditEvent */
         AuditEvent: {
             /** Actor */
@@ -1270,6 +1285,8 @@ export interface components {
         };
         /** DashboardResponse */
         DashboardResponse: {
+            /** Attention Findings */
+            attention_findings?: components["schemas"]["AttentionFinding"][];
             kpis: components["schemas"]["DashboardKpis"];
             /** Period */
             period?: string | null;
@@ -1720,6 +1737,8 @@ export interface components {
         };
         /** FollowUpFinding */
         FollowUpFinding: {
+            /** Display Title */
+            display_title?: string | null;
             /** Note */
             note?: string | null;
             /** Title */
@@ -1916,6 +1935,8 @@ export interface components {
         /** LatestRunBrief */
         LatestRunBrief: {
             counts?: components["schemas"]["RunCounts"] | null;
+            /** Created At */
+            created_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -1933,6 +1954,7 @@ export interface components {
              * Format: date
              */
             period_start: string;
+            review_tally?: components["schemas"]["ReviewTally"] | null;
             /** Run No */
             run_no: string;
             status: components["schemas"]["RunStatus"];
@@ -2060,6 +2082,9 @@ export interface components {
             approvals?: components["schemas"]["ApprovalRecord"][];
             /** Cell */
             cell: string;
+            consistency?: components["schemas"]["Consistency"] | null;
+            /** Consistency Run Id */
+            consistency_run_id?: string | null;
             /** Definition Note */
             definition_note?: string | null;
             /**
@@ -2101,6 +2126,9 @@ export interface components {
         MappingOut: {
             /** Cell */
             cell: string;
+            consistency?: components["schemas"]["Consistency"] | null;
+            /** Consistency Run Id */
+            consistency_run_id?: string | null;
             /** Definition Note */
             definition_note?: string | null;
             /**
@@ -2120,6 +2148,10 @@ export interface components {
             /** Sheet */
             sheet: string;
             status: components["schemas"]["MappingStatus"];
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value?: string | null;
         };
         /**
          * MappingRuleUse
@@ -2420,8 +2452,12 @@ export interface components {
             id: string;
             /** Market */
             market?: components["schemas"]["PublicationMarket"][] | null;
+            /** Period End */
+            period_end?: string | null;
             /** Period Label */
             period_label?: string | null;
+            /** Period Start */
+            period_start?: string | null;
             /** Previous Publication Id */
             previous_publication_id?: string | null;
             /** Previous Version */
@@ -2545,6 +2581,8 @@ export interface components {
             validation: components["schemas"]["ReportValidation"];
             /** Version */
             version: number;
+            /** Watchlist */
+            watchlist?: components["schemas"]["WatchlistProposal"][];
         };
         /** ReportDraftPutRequest */
         ReportDraftPutRequest: {
@@ -2553,8 +2591,12 @@ export interface components {
         };
         /** ReportListItem */
         ReportListItem: {
+            /** Period End */
+            period_end?: string | null;
             /** Period Label */
             period_label?: string | null;
+            /** Period Start */
+            period_start?: string | null;
             project?: components["schemas"]["ProjectRef"] | null;
             /**
              * Project Id
@@ -2687,6 +2729,30 @@ export interface components {
             locked: boolean;
             /** Requests */
             requests: components["schemas"]["ReviewRequestOut"][];
+        };
+        /**
+         * ReviewTally
+         * @description Items of the run's current round that wait for a person (banner "결정할 항목 N건").
+         *
+         *     `decisions` are review requests still open (a person must decide); `checklist` are the
+         *     verdict rows to read and sign off. Both are counted from stored rows.
+         */
+        ReviewTally: {
+            /**
+             * Checklist
+             * @default 0
+             */
+            checklist: number;
+            /**
+             * Checklist Unchecked
+             * @default 0
+             */
+            checklist_unchecked: number;
+            /**
+             * Decisions
+             * @default 0
+             */
+            decisions: number;
         };
         /**
          * Role
@@ -2915,6 +2981,7 @@ export interface components {
              * Format: date
              */
             reference_date: string;
+            review_tally?: components["schemas"]["ReviewTally"] | null;
             /** Revision */
             revision?: number | null;
             /** Rules Label */
@@ -3049,6 +3116,7 @@ export interface components {
              * Format: date
              */
             reference_date: string;
+            review_tally?: components["schemas"]["ReviewTally"] | null;
             /** Revision */
             revision?: number | null;
             /** Rules Label */
@@ -3262,6 +3330,9 @@ export interface components {
             reason: string;
             /** Recheck Date */
             recheck_date?: string | null;
+            /** Title */
+            title?: string | null;
+            verdict?: components["schemas"]["Verdict"] | null;
         };
     };
     responses: never;

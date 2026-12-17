@@ -432,6 +432,34 @@
         "title": "AssetType",
         "type": "string"
       },
+      "AttentionFinding": {
+        "additionalProperties": false,
+        "description": "A stored finding that is not normal, for the \"먼저 처리할 일 / 점검 결과\" list.\n\nOrdered by verdict only (suspected breach, caution, undeterminable); there is no\nseparate priority score, so the screen shows the verdict as it is (D-59).",
+        "properties": {
+          "finding": {
+            "$ref": "#/components/schemas/FindingRow"
+          },
+          "period_label": {
+            "title": "Period Label",
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "run_no": {
+            "title": "Run No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding",
+          "project",
+          "run_no",
+          "period_label"
+        ],
+        "title": "AttentionFinding",
+        "type": "object"
+      },
       "AuditEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1479,6 +1507,13 @@
       "DashboardResponse": {
         "additionalProperties": false,
         "properties": {
+          "attention_findings": {
+            "items": {
+              "$ref": "#/components/schemas/AttentionFinding"
+            },
+            "title": "Attention Findings",
+            "type": "array"
+          },
           "kpis": {
             "$ref": "#/components/schemas/DashboardKpis"
           },
@@ -2838,6 +2873,17 @@
       "FollowUpFinding": {
         "additionalProperties": false,
         "properties": {
+          "display_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Title"
+          },
           "note": {
             "anyOf": [
               {
@@ -3423,6 +3469,18 @@
               }
             ]
           },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3448,6 +3506,16 @@
             "format": "date",
             "title": "Period Start",
             "type": "string"
+          },
+          "review_tally": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewTally"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "run_no": {
             "title": "Run No",
@@ -3827,6 +3895,28 @@
             "title": "Cell",
             "type": "string"
           },
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Consistency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consistency_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consistency Run Id"
+          },
           "definition_note": {
             "anyOf": [
               {
@@ -3947,6 +4037,28 @@
             "title": "Cell",
             "type": "string"
           },
+          "consistency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Consistency"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consistency_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consistency Run Id"
+          },
           "definition_note": {
             "anyOf": [
               {
@@ -3982,6 +4094,28 @@
           },
           "status": {
             "$ref": "#/components/schemas/MappingStatus"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "required": [
@@ -4901,6 +5035,18 @@
             ],
             "title": "Market"
           },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
           "period_label": {
             "anyOf": [
               {
@@ -4911,6 +5057,18 @@
               }
             ],
             "title": "Period Label"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
           },
           "previous_publication_id": {
             "anyOf": [
@@ -5252,6 +5410,13 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "watchlist": {
+            "items": {
+              "$ref": "#/components/schemas/WatchlistProposal"
+            },
+            "title": "Watchlist",
+            "type": "array"
           }
         },
         "required": [
@@ -5284,6 +5449,18 @@
       "ReportListItem": {
         "additionalProperties": false,
         "properties": {
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
           "period_label": {
             "anyOf": [
               {
@@ -5294,6 +5471,18 @@
               }
             ],
             "title": "Period Label"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
           },
           "project": {
             "anyOf": [
@@ -5722,6 +5911,29 @@
           "requests"
         ],
         "title": "ReviewResponse",
+        "type": "object"
+      },
+      "ReviewTally": {
+        "additionalProperties": false,
+        "description": "Items of the run's current round that wait for a person (banner \"결정할 항목 N건\").\n\n`decisions` are review requests still open (a person must decide); `checklist` are the\nverdict rows to read and sign off. Both are counted from stored rows.",
+        "properties": {
+          "checklist": {
+            "default": 0,
+            "title": "Checklist",
+            "type": "integer"
+          },
+          "checklist_unchecked": {
+            "default": 0,
+            "title": "Checklist Unchecked",
+            "type": "integer"
+          },
+          "decisions": {
+            "default": 0,
+            "title": "Decisions",
+            "type": "integer"
+          }
+        },
+        "title": "ReviewTally",
         "type": "object"
       },
       "Role": {
@@ -6322,6 +6534,16 @@
             "title": "Reference Date",
             "type": "string"
           },
+          "review_tally": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewTally"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "revision": {
             "anyOf": [
               {
@@ -6717,6 +6939,16 @@
             "format": "date",
             "title": "Reference Date",
             "type": "string"
+          },
+          "review_tally": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewTally"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision": {
             "anyOf": [
@@ -7258,6 +7490,27 @@
               }
             ],
             "title": "Recheck Date"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
