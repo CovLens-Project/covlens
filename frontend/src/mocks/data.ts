@@ -239,7 +239,7 @@ function rule(n: number, over: Partial<RuleVersionDetail>): RuleVersionDetail {
     is_mock: true,
     period: "2분기",
     consequence: "내부 검토 요청",
-    formula_id: "availability_v1",
+    formula_id: "vl.margin_to_min",
     quote: null,
     deductions: [],
     approvals: [],

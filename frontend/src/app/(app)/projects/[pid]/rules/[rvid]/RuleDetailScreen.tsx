@@ -4,11 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill } from "../../../../../../lib/format";
+import { fill, nameOr } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -64,7 +64,7 @@ function SummaryEvidence({ ev }: { ev: Exclude<Evidence, ClauseEvidence> }) {
       text = fill(r("evidence_actual_row"), { doc: ev.document_title, row: ev.row });
       break;
     case "calc":
-      text = fill(r("evidence_calc"), { formula: ev.formula_id, result: ev.result });
+      text = fill(r("evidence_calc"), { formula: nameOr(LABELS_KO.formula_name, ev.formula_id), result: ev.result });
       break;
   }
   return (
@@ -111,7 +111,7 @@ function Condition({ rule }: { rule: RuleVersionDetail }) {
     [r("threshold"), formatThreshold(rule.threshold)],
     [r("period"), rule.period ?? "-"],
     [r("consequence"), rule.consequence ?? "-"],
-    [r("formula"), rule.formula_id ?? r("no_formula")],
+    [r("formula"), rule.formula_id ? nameOr(LABELS_KO.formula_name, rule.formula_id) : r("no_formula")],
   ];
   const deductions = rule.deductions ?? [];
   return (

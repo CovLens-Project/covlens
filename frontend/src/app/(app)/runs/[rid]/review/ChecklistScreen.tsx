@@ -4,13 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import type { Verdict, components } from "@covlens/contracts";
+import { LABELS_KO, type Verdict, type components } from "@covlens/contracts";
 import { Badge, Button, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
-import { fill } from "../../../../../lib/format";
+import { fill, nameOr } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
@@ -90,8 +90,8 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       body: (
         <pre className={styles.calc} data-calc={calc.formula_id}>
           {[
-            `${calc.formula_id}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
-            ...calc.inputs.map((i) => `${i.name} = ${show(i.value)}${i.unit ? ` ${i.unit}` : ""}`),
+            `${nameOr(LABELS_KO.formula_name, calc.formula_id)}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
+            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${i.unit ? ` ${i.unit}` : ""}`),
             `→ ${show(calc.result)}`,
           ].join("\n")}
         </pre>
