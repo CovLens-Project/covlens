@@ -79,7 +79,7 @@
   },
   "translation_status": {
     "pending": "번역 대기",
-    "done": "기계 번역",
+    "done": "AI 번역",
     "check_failed": "번역 검사 실패 · 원문을 확인하세요",
     "failed": "번역 실패 · 원문을 확인하세요"
   },
@@ -444,7 +444,7 @@
     "view_both": "원문/국문",
     "source_column": "원문",
     "ko_column": "국문",
-    "machine_translation": "기계 번역",
+    "machine_translation": "AI 번역",
     "no_translation": "번역 없음 · 원문을 표시합니다",
     "check_notes": "검사 메모",
     "search_label": "조항 검색",

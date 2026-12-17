@@ -320,3 +320,50 @@ def test_follow_up_detail_gives_a_readable_title_for_the_snapshot_item_key(
     assert shown["availability_pct:slot"] not in (None, "availability_pct:slot")
     assert shown["no_such_item"] is None
     assert body["period_label"] == "2026 Q3"
+
+
+def test_finding_evidence_shows_the_clause_translation_as_it_is_now(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    from covlens.db.models.documents import Clause, ClauseTranslation
+    from covlens.ingest.translate import current_prompt_version
+
+    project = _project(db)
+    run = _run(db, project, users[Role.OPERATOR])
+    doc = Document(project_id=project.id, role="license", folder="f", title="Licence")
+    db.add(doc)
+    db.flush()
+    version = DocumentVersion(
+        document_id=doc.id, version_label="v1", language="en", s3_key="k2", sha256="b" * 64,
+        size=1, mime="application/pdf", is_mock=False,
+    )  # fmt: skip
+    db.add(version)
+    db.flush()
+    for no, digest, status, text in (
+        ("SC4.32", "h432", "check_failed", None),
+        ("SC4.18", "h418", "done", "국문 18"),
+    ):
+        db.add(Clause(document_version_id=version.id, clause_no=no, text="t", text_hash=digest,
+                      language="en"))  # fmt: skip
+        db.add(ClauseTranslation(text_hash=digest, target_lang="ko", text=text, status=status,
+                                 prompt_version=current_prompt_version()))  # fmt: skip
+    snapshot = [
+        {"kind": "clause", "evidence_id": f"clause:{version.id}:{no}", "document_title": "Licence",
+         "version_label": "v1", "clause_no": no, "excerpt": "t", "translation_ko": None,
+         "translation_status": "pending"}
+        for no in ("SC4.32", "SC4.18", "SC9.9")
+    ]  # fmt: skip
+    finding = _finding(db, run, "availability", "caution")
+    finding.evidence = snapshot
+    db.commit()
+
+    body = _get(client, auth, f"/v1/findings/{finding.id}")
+
+    got = {e["clause_no"]: (e["translation_status"], e["translation_ko"]) for e in body["evidence"]}
+    # A translation that failed its check after the run no longer reads as waiting, one done
+    # since shows its text, and a clause with no translation row keeps the stored value.
+    assert got == {
+        "SC4.32": ("check_failed", None),
+        "SC4.18": ("done", "국문 18"),
+        "SC9.9": ("pending", None),
+    }
