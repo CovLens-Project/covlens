@@ -14,11 +14,26 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
-from covlens.db.models import CalcRecord, CoverageReport, Finding, RuleVersion
+from covlens.db.models import (
+    CalcRecord,
+    ChecklistItem,
+    CoverageReport,
+    Explanation,
+    Finding,
+    FollowUp,
+    Hypothesis,
+    Publication,
+    Question,
+    ReportDraft,
+    RuleVersion,
+    WatchlistProposal,
+)
 from covlens.domain.types import Flag, Verdict
 from covlens.graph.deps import DEPS_KEY, SESSION_FACTORY_KEY, NodeDeps
 from covlens.graph.nodes import compare
+from covlens.graph.nodes.compare import PublishedFindingError
 from covlens.graph.review_apply import sync_outcomes
+from covlens.graph.review_store import ensure_checklist
 from covlens.graph.state import RunState
 from covlens.ingest.actuals import (
     OutageDocLink,
@@ -492,3 +507,107 @@ async def test_rejecting_the_mapping_makes_its_items_undeterminable_on_recalcula
     main = (await findings(sessions, vl))[ITEM]
     assert (main.verdict, main.reason_codes) == (Verdict.UNDETERMINABLE, ["MISSING_INPUT"])
     assert Flag.PENDING_APPROVAL.value not in main.flags
+
+
+# --- findings dropped on recalculation (I-48) -------------------------------------------------
+
+SUB_ITEM = f"{ITEM}/OUT-2025-03"
+
+
+async def _count(sessions: Sessions, model: Any, column: Any, ids: list[uuid.UUID]) -> int:
+    async with sessions() as s:
+        return int(
+            await s.scalar(select(func.count()).select_from(model).where(column.in_(ids))) or 0
+        )
+
+
+async def _first_round_with_dependents(vl: World, sessions: Sessions) -> tuple[Finding, Finding]:
+    """Round 1 (actuals present): the notice-only outage is its own item. Give both it and the
+    main item what later nodes write: checklist, explanation with children, watchlist."""
+    vl.vl_inputs()
+    vl.vl_rules()
+    await run_node(vl.state(), sessions)
+    rows = await findings(sessions, vl)
+    main, sub = rows[ITEM], rows[SUB_ITEM]
+    async with sessions() as s, s.begin():
+        await ensure_checklist(s, run_id=vl.run_id, input_set_id=vl.input_set)
+        for finding in (main, sub):
+            explanation = Explanation(
+                finding_id=finding.id, factors=[], residual_ratio=None, unexplained=False
+            )
+            s.add(explanation)
+            await s.flush()
+            s.add(
+                Hypothesis(explanation_id=explanation.id, text="h", check={}, outcome="no_evidence")
+            )
+            s.add(Question(explanation_id=explanation.id, to_role="operator", text="q", reason="r"))
+            s.add(WatchlistProposal(run_id=vl.run_id, finding_id=finding.id, reason="r"))
+    return main, sub
+
+
+async def test_dropped_finding_takes_its_dependent_rows_with_it(
+    vl: World, sessions: Sessions
+) -> None:
+    main, sub = await _first_round_with_dependents(vl, sessions)
+    # Round 2: actuals failed, so the outage sub-item no longer exists (key vanishes).
+    await run_node(vl.state(prep={"actuals": failed()}), sessions)
+    rows = await findings(sessions, vl)
+    assert SUB_ITEM not in rows
+    assert rows[ITEM].id == main.id
+    for model, column in (
+        (ChecklistItem, ChecklistItem.finding_id),
+        (WatchlistProposal, WatchlistProposal.finding_id),
+        (Explanation, Explanation.finding_id),
+        (CalcRecord, CalcRecord.finding_id),
+    ):
+        assert await _count(sessions, model, column, [sub.id]) == 0, model.__name__
+    async with sessions() as s:
+        assert await s.scalar(select(func.count()).select_from(Hypothesis)) is not None
+        orphans = await s.scalar(
+            select(func.count())
+            .select_from(Question)
+            .where(~Question.explanation_id.in_(select(Explanation.id)))
+        )
+    assert orphans == 0
+    # The surviving finding keeps its own rows.
+    assert await _count(sessions, ChecklistItem, ChecklistItem.finding_id, [main.id]) == 1
+    assert await _count(sessions, Explanation, Explanation.finding_id, [main.id]) == 1
+
+
+async def test_surviving_finding_checklist_is_not_duplicated(vl: World, sessions: Sessions) -> None:
+    main, _ = await _first_round_with_dependents(vl, sessions)
+    await run_node(vl.state(prep={"actuals": failed()}), sessions)
+    async with sessions() as s, s.begin():
+        await ensure_checklist(s, run_id=vl.run_id, input_set_id=vl.input_set)
+    assert await _count(sessions, ChecklistItem, ChecklistItem.finding_id, [main.id]) == 1
+    async with sessions() as s:
+        total = await s.scalar(
+            select(func.count()).select_from(ChecklistItem).where(ChecklistItem.run_id == vl.run_id)
+        )
+    assert total == len(await findings(sessions, vl))
+
+
+async def test_follow_up_on_a_dropped_finding_blocks_the_recalculation(
+    vl: World, sessions: Sessions, migrated_engine: Engine
+) -> None:
+    _, sub = await _first_round_with_dependents(vl, sessions)
+    with Session(migrated_engine) as s, s.begin():
+        draft = ReportDraft(run_id=vl.run_id, input_set_id=vl.input_set, version=1, sections={})
+        s.add(draft)
+        s.flush()
+        pub = Publication(
+            run_id=vl.run_id, version=1, report_draft_id=draft.id, published_by="user:1",
+            s3_key="k", published_at=dt.datetime.now(dt.UTC),
+        )  # fmt: skip
+        s.add(pub)
+        s.flush()
+        s.add(
+            FollowUp(
+                run_id=vl.run_id, publication_id=pub.id, finding_id=sub.id, title="t",
+                status="open", source="manual", linked=True,
+            )
+        )  # fmt: skip
+    with pytest.raises(PublishedFindingError):
+        await run_node(vl.state(prep={"actuals": failed()}), sessions)
+    assert SUB_ITEM in await findings(sessions, vl)
+    assert await _count(sessions, ChecklistItem, ChecklistItem.finding_id, [sub.id]) == 1

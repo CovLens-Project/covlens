@@ -17,15 +17,23 @@ from sqlalchemy.orm import Session
 
 from covlens.db.models import (
     CalcRecord,
+    ChecklistItem,
     Clause,
     ClauseTranslation,
     CoverageReport,
     Document,
     DocumentVersion,
+    Explanation,
     Finding,
+    FollowUp,
+    Hypothesis,
     InterpretationResult,
     Project,
+    Publication,
+    Question,
+    ReportDraft,
     RuleVersion,
+    WatchlistProposal,
 )
 from covlens.domain.config import ProjectConfig, load_project
 from covlens.domain.formulas import CalcResult
@@ -315,6 +323,49 @@ def calc_row(finding_id: uuid.UUID, record: CalcResult) -> CalcRecord:
     )
 
 
+class PublishedFindingError(RuntimeError):
+    """Recompute would delete findings that a publication or a follow-up already rests on."""
+
+
+async def _drop_findings(
+    session: AsyncSession, run_id: uuid.UUID, input_set: uuid.UUID, stale: list[Finding]
+) -> None:
+    """Delete findings of an earlier round together with the rows that point at them.
+
+    Children go first (FKs). What explain, review and draft wrote for the dropped item belongs
+    to the round being replaced and is rebuilt for the new items. A published round is frozen:
+    no graph edge re-enters compare after publish, so reaching it here is a bug to surface, not
+    to paper over (03 §4.6).
+    """
+    ids = [f.id for f in stale]
+    published = await session.scalar(
+        select(Publication.id)
+        .join(ReportDraft, ReportDraft.id == Publication.report_draft_id)
+        .where(Publication.run_id == run_id, ReportDraft.input_set_id == input_set)
+        .limit(1)
+    )
+    followed = await session.scalar(
+        select(FollowUp.id).where(FollowUp.finding_id.in_(ids)).limit(1)
+    )
+    if published is not None or followed is not None:
+        raise PublishedFindingError(
+            f"run {run_id} input set {input_set}: refusing to drop {len(ids)} findings "
+            "that belong to a published round"
+        )
+    explanation_ids = select(Explanation.id).where(Explanation.finding_id.in_(ids))
+    await session.execute(delete(Hypothesis).where(Hypothesis.explanation_id.in_(explanation_ids)))
+    await session.execute(delete(Question).where(Question.explanation_id.in_(explanation_ids)))
+    await session.execute(delete(Explanation).where(Explanation.finding_id.in_(ids)))
+    await session.execute(delete(ChecklistItem).where(ChecklistItem.finding_id.in_(ids)))
+    await session.execute(delete(WatchlistProposal).where(WatchlistProposal.finding_id.in_(ids)))
+    await session.execute(
+        delete(InterpretationResult).where(InterpretationResult.finding_id.in_(ids))
+    )
+    await session.execute(delete(CalcRecord).where(CalcRecord.finding_id.in_(ids)))
+    for old in stale:
+        await session.delete(old)
+
+
 async def _store(
     session: AsyncSession,
     run_id: uuid.UUID,
@@ -361,12 +412,8 @@ async def _store(
         for record in a.calcs.values():
             session.add(calc_row(finding.id, record))
         ids.append(finding.id)
-    for old in existing.values():  # items that no longer exist in this round
-        await session.execute(
-            delete(InterpretationResult).where(InterpretationResult.finding_id == old.id)
-        )
-        await session.execute(delete(CalcRecord).where(CalcRecord.finding_id == old.id))
-        await session.delete(old)
+    if existing:  # items that no longer exist in this round
+        await _drop_findings(session, run_id, input_set, list(existing.values()))
     await session.flush()
     return ids
 
