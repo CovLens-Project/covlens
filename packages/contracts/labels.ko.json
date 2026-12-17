@@ -1847,15 +1847,31 @@
   "market_provider": {
     "elexon": "Elexon Insights"
   },
-  "calc_input_unit": {
+  "calc_value_unit": {
     "rated_capacity_mw": "MW",
     "hours_in_relevant_year": "시간",
+    "outage_mwh": "MWh",
     "actual_availability_mwh": "MWh",
+    "availability_ratio": "비율",
+    "availability_pct": "%",
     "max_possible_availability_mwh": "MWh",
-    "target_mwh": "MWh",
-    "model_mwh": "MWh",
+    "sum_io_mwh": "MWh",
+    "deducted_outage_mwh": "MWh",
     "minimum_ratio": "비율",
+    "minimum_mwh": "MWh",
+    "minimum_availability_mwh": "MWh",
+    "margin_mwh": "MWh",
+    "full_outage_hours": "시간",
+    "target_ratio": "비율",
+    "target_mwh": "MWh",
+    "gap_mwh": "MWh",
     "model_ratio": "비율",
+    "model_mwh": "MWh",
+    "deviation_mwh": "MWh",
+    "factors_sum_mwh": "MWh",
+    "residual_mwh": "MWh",
+    "residual_ratio": "비율",
+    "delay_days": "일",
     "months_after_cod": "개월",
     "max_years": "년"
   }

@@ -63,3 +63,14 @@ describe("calcInputUnit", () => {
     expect(calcInputUnit("unknown_input", null)).toBe("");
   });
 });
+
+describe("withCalcUnit", () => {
+  it("puts the value's unit after it, unless its name already carries it", async () => {
+    const { withCalcUnit } = await import("./format");
+    expect(withCalcUnit("margin_mwh", "최소 가용량 대비 여유", "117,880")).toBe("117,880 MWh");
+    expect(withCalcUnit("availability_pct", "가용률(%)", "80.96")).toBe("80.96%");
+    expect(withCalcUnit("availability_ratio", "가용률(비율)", "0.809605")).toBe("0.809605");
+    expect(withCalcUnit("delay_days", "지연 일수", "152")).toBe("152일");
+    expect(withCalcUnit("full_outage_hours", "여유를 전면 정전 시간으로 환산한 값", "84.2")).toBe("84.2 시간");
+  });
+});

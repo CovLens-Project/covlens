@@ -15,6 +15,7 @@ import {
   fill,
   calcInputUnit,
   formatNumber,
+  withCalcUnit,
   nameOr,
 } from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
@@ -70,6 +71,8 @@ function CalcRecordView({
   const hasText = outputs.some(([, v]) => typeof v === "string");
   // Calc records keep no source per input yet; a column of dashes says nothing, so it shows only when one has.
   const withSource = calc.inputs.some((i) => i.evidence_id);
+  // The record's one number is one of its outputs; that output's name gives the unit.
+  const primary = outputs.find(([, v]) => v === calc.result)?.[0];
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -112,7 +115,7 @@ function CalcRecordView({
                     ? t("yes")
                     : t("no")
                   : typeof value === "number"
-                    ? formatNumber(value)
+                    ? withCalcUnit(name, nameOr(CALC_VALUES, name), formatNumber(value))
                     : (value ?? t("no_value"))}
               </strong>
             </li>
@@ -122,7 +125,7 @@ function CalcRecordView({
       {/* A date formula's number is only a stand-in for the contract (flags as 1/0); its outputs above are the result. */}
       {hasText ? null : (
         <p>
-          {t("calc_result")}: <strong>{show(calc.result)}</strong>
+          {t("calc_result")}: <strong>{primary ? withCalcUnit(primary, nameOr(CALC_VALUES, primary), show(calc.result)) : show(calc.result)}</strong>
         </p>
       )}
     </div>

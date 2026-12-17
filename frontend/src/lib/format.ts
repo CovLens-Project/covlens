@@ -49,11 +49,19 @@ export function unitName(unit: string): string {
   return nameOr(LABELS_KO.unit, unit);
 }
 
-// Unit of a calc input: the record's own, else the unit the formula's input always has (calc records
+const CALC_UNITS: Record<string, string | undefined> = LABELS_KO.calc_value_unit;
+
+// Unit of a calc value: the record's own, else the unit the formula's value always has (calc records
 // store names and values only, so "rated_capacity_mw" is in MW by definition). Empty when unknown.
-export function calcInputUnit(name: string, unit: string | null | undefined): string {
-  if (unit) return unitName(unit);
-  return nameOr(LABELS_KO.calc_input_unit, name) === name ? "" : nameOr(LABELS_KO.calc_input_unit, name);
+export function calcInputUnit(name: string, unit?: string | null): string {
+  return unit ? unitName(unit) : (CALC_UNITS[name] ?? "");
+}
+
+// "80.96%", "152일", "117,880 MWh"; no word unit when the name already says it ("가용률(비율)"); % always sits on the number.
+export function withCalcUnit(name: string, label: string, value: string): string {
+  const unit = calcInputUnit(name);
+  if (!unit || (unit !== "%" && label.includes(`(${unit})`))) return value;
+  return /^(%|일|개월|년)$/.test(unit) ? `${value}${unit}` : `${value} ${unit}`;
 }
 
 export function nameOr(table: Record<string, string>, code: string): string {
