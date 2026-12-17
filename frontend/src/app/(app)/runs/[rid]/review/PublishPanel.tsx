@@ -9,6 +9,7 @@ import { Badge, Button, Dialog } from "../../../../../components/ui";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { t } from "./format";
@@ -37,7 +38,7 @@ function ReportDialog({ run, draft, onClose }: { run: RunDetail; draft: ReportDr
       <div className={styles.paper}>
         {draft.sections.map((s) => (
           <section key={s.key} data-section={s.key}>
-            <h3>{s.title}</h3>
+            <h3>{rowTitle(s.key, s.title)}</h3>
             {s.sentences.map((x, i) => (
               <p key={`${s.key}-${i}`}>{x.text}</p>
             ))}

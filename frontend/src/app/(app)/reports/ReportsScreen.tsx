@@ -8,6 +8,7 @@ import { Icon, Table, type Column } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
 import { fill, formatDateTime } from "../../../lib/format";
+import { rowTitle } from "../../../lib/rowTitle";
 import { AssetThumb } from "../projects/AssetThumb";
 import { PublicationDoc, PublicationExtras, ReportDoc } from "./PublicationBody";
 import { ChipRow, FilterBar, type Chip } from "./FilterBar";
@@ -32,7 +33,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function download(p: Publication) {
   const name = p.project?.name ?? "";
   const period = p.period_label ?? "";
-  const body = p.cause_report.map((s) => `<h2>${esc(s.title)}</h2><ul>${s.sentences.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>`).join("");
+  const body = p.cause_report.map((s) => `<h2>${esc(rowTitle(s.key, s.title))}</h2><ul>${s.sentences.map((x) => `<li>${esc(x.text)}</li>`).join("")}</ul>`).join("");
   const html = `<!doctype html><meta charset="utf-8"><title>${esc(t("file_title"))} v${p.version}</title><h1>${esc(name)}</h1><p>${esc(period)} · v${p.version} · ${esc(formatDateTime(p.published_at))}</p>${body}`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   const a = document.createElement("a");
