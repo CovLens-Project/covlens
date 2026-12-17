@@ -49,6 +49,13 @@ export function unitName(unit: string): string {
   return nameOr(LABELS_KO.unit, unit);
 }
 
+// Unit of a calc input: the record's own, else the unit the formula's input always has (calc records
+// store names and values only, so "rated_capacity_mw" is in MW by definition). Empty when unknown.
+export function calcInputUnit(name: string, unit: string | null | undefined): string {
+  if (unit) return unitName(unit);
+  return nameOr(LABELS_KO.calc_input_unit, name) === name ? "" : nameOr(LABELS_KO.calc_input_unit, name);
+}
+
 export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }

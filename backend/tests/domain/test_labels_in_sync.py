@@ -15,6 +15,7 @@ LABELS = json.loads(
 # UI-only sections: not backed by an enum, so they are excluded from the sync checks.
 NON_ENUM_SECTIONS = {
     "metric",
+    "calc_input_unit",
     "nav",
     "history",
     "inbox",

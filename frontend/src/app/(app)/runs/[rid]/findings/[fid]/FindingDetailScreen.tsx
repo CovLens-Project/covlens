@@ -13,9 +13,9 @@ import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import {
   fill,
+  calcInputUnit,
   formatNumber,
   nameOr,
-  unitName,
 } from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import {
@@ -68,6 +68,8 @@ function CalcRecordView({
   };
   const outputs = Object.entries(calc.outputs ?? {});
   const hasText = outputs.some(([, v]) => typeof v === "string");
+  // Calc records keep no source per input yet; a column of dashes says nothing, so it shows only when one has.
+  const withSource = calc.inputs.some((i) => i.evidence_id);
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -84,7 +86,7 @@ function CalcRecordView({
             <th>{t("input_name")}</th>
             <th>{t("input_value")}</th>
             <th>{t("input_unit")}</th>
-            <th>{t("input_source")}</th>
+            {withSource ? <th>{t("input_source")}</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -92,8 +94,8 @@ function CalcRecordView({
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
               <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
-              <td>{i.unit ? unitName(i.unit) : show(i.unit)}</td>
-              <td>{source(i.evidence_id)}</td>
+              <td>{calcInputUnit(i.name, i.unit) || show(null)}</td>
+              {withSource ? <td>{source(i.evidence_id)}</td> : null}
             </tr>
           ))}
         </tbody>

@@ -1846,5 +1846,17 @@
   },
   "market_provider": {
     "elexon": "Elexon Insights"
+  },
+  "calc_input_unit": {
+    "rated_capacity_mw": "MW",
+    "hours_in_relevant_year": "시간",
+    "actual_availability_mwh": "MWh",
+    "max_possible_availability_mwh": "MWh",
+    "target_mwh": "MWh",
+    "model_mwh": "MWh",
+    "minimum_ratio": "비율",
+    "model_ratio": "비율",
+    "months_after_cod": "개월",
+    "max_years": "년"
   }
 }
