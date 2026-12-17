@@ -278,6 +278,7 @@ def test_draft_shows_the_stored_watchlist_before_publishing(
             "recheck_date": "2026-12-31",
             "title": "availability",
             "verdict": "suspected_breach",
+            "item_key": "availability",
         }
     ]
 

@@ -3326,6 +3326,8 @@ export interface components {
              * Format: uuid
              */
             finding_id: string;
+            /** Item Key */
+            item_key?: string | null;
             /** Reason */
             reason: string;
             /** Recheck Date */

@@ -112,6 +112,8 @@ class WatchlistProposal(ApiModel):
     # Display title and verdict of the finding it watches, read from the finding row.
     title: str | None = None
     verdict: Verdict | None = None
+    # The finding's row key: the screen names xref and sub-rows as the verdict table does (D-56).
+    item_key: str | None = None
 
 
 class PublicationMarket(ApiModel):
