@@ -177,6 +177,45 @@ def source_mentions(source: str, entry: GlossaryEntry) -> bool:
     return re.search(pattern, source, flags) is not None
 
 
+_REF_PARTS = re.compile(r"\(([A-Za-z0-9]{1,4})\)")
+# Korean renders "23(b)" as 제23조(b)항, 23항 (b)호 or 23(b)항: the unit words 조·항·호·절·목
+# and the prefix 제 may sit between the number and each lettered part, and the parentheses
+# may be full-width. The number and every part must still be there in order.
+_KO_UNIT = "[조항호절목]?제?"
+
+
+def _ref_pattern(ref: str) -> str:
+    """Regex for `ref` in a whitespace-free, lower-cased translation."""
+    ref = ref.lower()
+    head_end = ref.find("(")
+    head = ref if head_end < 0 else ref[:head_end]
+    parts = _REF_PARTS.findall(ref)
+    pattern = rf"(?<!\d)(?<!\d\.){re.escape(head)}"
+    if not parts:
+        return pattern + r"(?!\d)"
+    pattern += r"(?!\d)"
+    for part in parts:
+        p = re.escape(part)
+        pattern += rf"{_KO_UNIT}(?:[(（]{p}[)）]|{p}(?=[항호목]))"
+    return pattern
+
+
+_QUOTES = "'\"‘’“”「」『』"
+
+
+def _annotated(translated: str, entry: GlossaryEntry) -> bool:
+    """The rendering carries the source term in parentheses, in either order.
+
+    가용률(Availability), ‘가용률’(Availability), 가용률 [Availability] and
+    Availability(가용률) all show the reader the original wording, which is what the prompt
+    asks for (D-22); only the order and the quoting differ.
+    """
+    ko, term = re.escape(entry.ko), re.escape(entry.term)
+    ko_first = rf"{ko}[\s{_QUOTES}]*[(（\[][^)）\]]*{term}"
+    term_first = rf"{term}[\s{_QUOTES}]*[(（\[][^)）\]]*{ko}"
+    return re.search(f"{ko_first}|{term_first}", translated, re.IGNORECASE) is not None
+
+
 def check_original_term_annotation(
     pairs: Sequence[tuple[str, str | None]], glossary: Iterable[GlossaryEntry]
 ) -> list[list[TranslationIssue]]:
@@ -194,12 +233,7 @@ def check_original_term_annotation(
         for i, (source, translated) in enumerate(pairs):
             if translated is None or not source_mentions(source, entry):
                 continue
-            annotated = re.search(
-                rf"{re.escape(entry.ko)}\s*[(（][^)）]*{re.escape(entry.term)}",
-                translated,
-                re.IGNORECASE,
-            )
-            if not annotated:
+            if not _annotated(translated, entry):
                 issues[i].append(
                     TranslationIssue(
                         kind="original_term_missing",
@@ -265,8 +299,7 @@ def check_translation(
     rest = blank(rest, spans)
     squashed = _squash(translated)
     for ref in dict.fromkeys(refs):
-        pattern = rf"(?<!\d)(?<!\d\.){re.escape(ref.lower())}(?!\d)"
-        if not re.search(pattern, squashed):
+        if not re.search(_ref_pattern(ref), squashed):
             issues.append(TranslationIssue(kind="clause_ref_missing", source_text=ref))
 
     # Count loose numbers after both sides lose their dates, amounts, percentages and clause
