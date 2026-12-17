@@ -10,7 +10,7 @@ import { findingDetail, listFindings } from "./findings";
 import { auditOf } from "./audit";
 import { allChecked, checklistOf, putChecklist, putDraft, recordClose, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
-import { alertPolicyFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
+import { alertPolicyFor, actualsBucketsFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
 import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, VID_MODEL, clausesOf, latestMappings, latestRules, mappingUsedBy } from "./data";
 
 type UserOut = components["schemas"]["UserOut"];
@@ -218,7 +218,12 @@ export const handlers = [
   http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ params, request }) => {
     const items = actualsFor(String(params.pid));
     const q = new URL(request.url).searchParams;
-    const extra = actualsSeriesFor(String(params.pid), { metric: q.get("metric"), from: q.get("from"), to: q.get("to") });
+    const window = { metric: q.get("metric"), from: q.get("from"), to: q.get("to") };
+    if (q.get("bucket") === "month") {
+      const { outages } = actualsSeriesFor(String(params.pid), window);
+      return HttpResponse.json({ items, total: items.length, series: [], buckets: actualsBucketsFor(String(params.pid), window), outages });
+    }
+    const extra = actualsSeriesFor(String(params.pid), window);
     return HttpResponse.json({ items, total: items.length, ...extra });
   }),
   http.get(`${MOCK_API_BASE}/v1/checks/due`, ({ request }) => {

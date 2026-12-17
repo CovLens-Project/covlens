@@ -63,8 +63,8 @@ describe("version compare", () => {
     expect(new URLSearchParams(q).get("from")).toBe(VID_CONTRACT_V1);
     expect(new URLSearchParams(q).get("to")).toBe(VID_CONTRACT);
     const changed = dialog.querySelector('[data-diff="changed"] [data-clause="A"]') as HTMLElement;
-    expect(within(changed).getByText(/is 85%/)).toBeTruthy();
-    expect(within(changed).getByText(/is 87%/)).toBeTruthy();
+    expect(within(changed).getByText(/be 85%/)).toBeTruthy();
+    expect(within(changed).getByText(/be 87%/)).toBeTruthy();
     expect(dialog.querySelector('[data-diff="removed"] [data-clause="E"]')).toBeTruthy();
     expect(dialog.querySelector('[data-diff="added"] [data-clause="C"]')).toBeTruthy();
     expect(document.body.textContent).not.toContain("모의");
@@ -214,7 +214,7 @@ describe("translation request", () => {
   it("accepts a request for a failed clause and shows it as translating", async () => {
     const seen = record();
     open(DID_CONTRACT, "?view=ko");
-    await screen.findByText(/Mock clause D/);
+    await screen.findByText(/Clause 8.1/);
     fireEvent.click(within(clauseD()).getByRole("button", { name: L.clause_view.retry_translation }));
     expect(await within(clauseD()).findByText(L.clause_view.translating)).toBeTruthy();
     expect(within(clauseD()).queryByRole("button", { name: L.clause_view.retry_translation })).toBeNull();
@@ -228,12 +228,12 @@ describe("translation request", () => {
 
   it("maps TRANSLATION_ALREADY_QUEUED when asked again after a reload", async () => {
     open(DID_CONTRACT, "?view=ko");
-    await screen.findByText(/Mock clause D/);
+    await screen.findByText(/Clause 8.1/);
     fireEvent.click(within(clauseD()).getByRole("button", { name: L.clause_view.retry_translation }));
     await within(clauseD()).findByText(L.clause_view.translating);
     cleanup();
     open(DID_CONTRACT, "?view=ko");
-    await screen.findByText(/Mock clause D/);
+    await screen.findByText(/Clause 8.1/);
     fireEvent.click(within(clauseD()).getByRole("button", { name: L.clause_view.retry_translation }));
     expect(await within(clauseD()).findByText(L.api_error.TRANSLATION_ALREADY_QUEUED)).toBeTruthy();
   });
@@ -241,7 +241,7 @@ describe("translation request", () => {
   it("maps TRANSLATION_NOT_RETRYABLE", async () => {
     server.use(http.post(`${MOCK_API_BASE}/v1/clauses/:cid/translation`, () => HttpResponse.json(errorBody("TRANSLATION_NOT_RETRYABLE", "x"), { status: 409 })));
     open(DID_CONTRACT, "?view=ko");
-    await screen.findByText(/Mock clause D/);
+    await screen.findByText(/Clause 8.1/);
     fireEvent.click(within(clauseD()).getByRole("button", { name: L.clause_view.retry_translation }));
     expect(await within(clauseD()).findByText(L.api_error.TRANSLATION_NOT_RETRYABLE)).toBeTruthy();
   });

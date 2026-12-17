@@ -83,7 +83,7 @@ const FORBIDDEN = ["위법", "계약 위반이다"];
 // The mock's stand-in for 03 §4.8: empty paragraph, no evidence, an unknown evidence id, a forbidden phrase, a number the run does not have.
 function validate(sections: ReportDraftPut["sections"], known: ReadonlySet<string>): ValidationIssue[] {
   const out: ValidationIssue[] = [];
-  const add = (section_key: string, sentence_index: number | null, code: string, detail = "") => out.push({ section_key, sentence_index, code, message: `mock ${code}`, detail });
+  const add = (section_key: string, sentence_index: number | null, code: string, detail = "") => out.push({ section_key, sentence_index, code, message: `validation ${code}`, detail });
   for (const s of sections) {
     if (s.sentences.length === 0) {
       add(s.key, null, "paragraph_empty");

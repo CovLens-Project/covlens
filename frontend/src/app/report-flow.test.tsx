@@ -101,7 +101,7 @@ describe("draft edit (screen 36)", () => {
     expect(within(first).getByText("99.9")).toBeTruthy();
     const second = (await screen.findAllByRole("list", { name: `요약 ${L.report_edit.sentence.replace("{n}", "2")}` }))[0]!;
     expect(within(second).getByText(L.draft_issue.missing_evidence)).toBeTruthy();
-    expect(screen.queryByText(/mock missing_evidence/)).toBeNull();
+    expect(screen.queryByText(/validation missing_evidence/)).toBeNull();
     expect(screen.getByText(L.report_edit.has_issues.replace("{count}", "3"))).toBeTruthy();
   });
 

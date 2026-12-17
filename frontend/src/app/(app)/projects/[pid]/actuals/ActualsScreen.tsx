@@ -9,7 +9,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { ProjectFrame } from "../ProjectHeader";
-import { OutagesPanel, SeriesPanel } from "./Series";
+import { OutagesPanel, SeriesPanel, TABLE_ROW_LIMIT } from "./Series";
 import styles from "../assetTabs.module.css";
 
 type ActualSnapshot = components["schemas"]["ActualSnapshot"];
@@ -40,6 +40,15 @@ export function ActualsScreen({ pid }: { pid: string }) {
     queryFn: () => api.get("/v1/projects/{pid}/actuals", { params: { pid }, query: { metric: metric || undefined, from: from || undefined, to: to || undefined } }),
   });
   const view = filtered ? detail : list;
+  // Too many points for a table: ask the server for the same window grouped by month (own cache key, D-58).
+  const perMetric = new Map<string, number>();
+  for (const p of view.data?.series ?? []) perMetric.set(p.metric, (perMetric.get(p.metric) ?? 0) + 1);
+  const longest = Math.max(0, ...perMetric.values());
+  const monthly = useQuery({
+    queryKey: ["actuals", pid, "month", metric, from, to],
+    enabled: longest > TABLE_ROW_LIMIT,
+    queryFn: () => api.get("/v1/projects/{pid}/actuals", { params: { pid }, query: { metric: metric || undefined, from: from || undefined, to: to || undefined, bucket: "month" } }),
+  });
   const metrics = [...new Set((list.data?.series ?? []).map((p) => p.metric))];
   const columns: readonly Column<ActualSnapshot>[] = [
     { key: "title", header: t("col_source"), render: (a) => <span className={styles.strong}>{a.title}</span> },
@@ -99,7 +108,11 @@ export function ActualsScreen({ pid }: { pid: string }) {
       {view.isError ? <p role="alert">{errorText(view.error, t("load_error"))}</p> : null}
       {view.data ? (
         <>
-          <SeriesPanel series={view.data.series ?? []} />
+          <SeriesPanel
+            series={view.data.series ?? []}
+            buckets={monthly.data?.buckets ?? []}
+            monthly={{ loading: monthly.isLoading, error: monthly.isError ? errorText(monthly.error, t("load_error")) : null }}
+          />
           <OutagesPanel outages={view.data.outages ?? []} />
         </>
       ) : null}

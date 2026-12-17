@@ -138,8 +138,9 @@ describe("actuals series and outages", () => {
     expect(await screen.findAllByTestId("series-chart")).toHaveLength(2);
     expect(screen.getByText("OUT-001")).toBeTruthy();
     expect(screen.getByText("OUT-002")).toBeTruthy();
-    // 180 daily points: the table shows the newest rows only and says so.
-    expect(screen.getByText(`표에는 최근 ${TABLE_ROW_LIMIT}개만 보입니다. 기간을 좁혀 보세요.`)).toBeTruthy();
+    // 180 daily points: the point table gives way to the server's monthly table.
+    expect(await screen.findByText(L.projects.series_monthly_note)).toBeTruthy();
+    expect(screen.queryByText(L.projects.col_ts)).toBeTruthy(); // the 6-point outage_hours metric keeps its point table
     fireEvent.change(screen.getByLabelText(L.projects.f_metric), { target: { value: "outage_hours" } });
     fireEvent.change(screen.getByLabelText(L.projects.f_from), { target: { value: "2030-04-02" } });
     fireEvent.change(screen.getByLabelText(L.projects.f_to), { target: { value: "2030-04-04" } });
@@ -148,6 +149,98 @@ describe("actuals series and outages", () => {
     await waitFor(() => expect(screen.getAllByTestId("series-chart")).toHaveLength(1));
     expect(screen.getByText(L.projects.outages_empty)).toBeTruthy();
     server.events.removeAllListeners();
+  });
+});
+
+function pointsOf(metric: string, unit: string, n: number, value: (i: number) => string) {
+  return Array.from({ length: n }, (_, i) => ({ document_version_id: "x", metric, ts: new Date(Date.UTC(2030, 0, 1 + i)).toISOString(), value: value(i), unit, flags: null }));
+}
+
+function serveActuals(series: ReturnType<typeof pointsOf>, buckets: Record<string, unknown>[]) {
+  const seen: (string | null)[] = [];
+  server.use(
+    http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ request }) => {
+      const bucket = new URL(request.url).searchParams.get("bucket");
+      seen.push(bucket);
+      return HttpResponse.json({ items: [], total: 0, outages: [], series: bucket === "month" ? [] : series, buckets: bucket === "month" ? buckets : [] });
+    }),
+  );
+  return seen;
+}
+
+describe("actuals monthly table", () => {
+  it("keeps the point table and asks no monthly query at 24 points or fewer", async () => {
+    const seen = serveActuals(pointsOf("availability", "%", TABLE_ROW_LIMIT, () => "90"), []);
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    expect(await screen.findAllByText("90 %")).toHaveLength(TABLE_ROW_LIMIT);
+    expect(screen.getByText(L.projects.col_ts)).toBeTruthy();
+    expect(screen.queryByText(L.projects.col_month)).toBeNull();
+    expect(seen).not.toContain("month");
+  });
+
+  it("shows the monthly table above 24 points, summing energy with grouped digits and server strings untouched", async () => {
+    const seen = serveActuals(pointsOf("generation", "MWh", TABLE_ROW_LIMIT + 1, () => "1000"), [
+      { metric: "generation", month: "2030-01", unit: "MWh", count: 25, sum: "1234567.50", mean: "49382.7000", min: "1000", max: "1000" },
+    ]);
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    expect(await screen.findByText("1,234,567.50 MWh")).toBeTruthy();
+    expect(screen.getByText("2030-01")).toBeTruthy();
+    expect(screen.getByText(L.projects.col_value_sum)).toBeTruthy();
+    expect(screen.queryByText(L.projects.col_value_mean)).toBeNull();
+    expect(screen.queryByText(L.projects.col_ts)).toBeNull();
+    expect(screen.getByTestId("series-chart")).toBeTruthy();
+    expect(seen).toContain("month");
+  });
+
+  it("shows the mean for a percent unit", async () => {
+    serveActuals(pointsOf("availability", "%", TABLE_ROW_LIMIT + 1, () => "88"), [
+      { metric: "availability", month: "2030-01", unit: "%", count: 31, sum: "2728", mean: "88.0000", min: "88", max: "88" },
+    ]);
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    expect(await screen.findByText("88.0000 %")).toBeTruthy();
+    expect(screen.getByText(L.projects.col_value_mean)).toBeTruthy();
+    expect(screen.queryByText("2,728 %")).toBeNull();
+  });
+
+  it("says it is loading, not that there are no values, while the month query is out", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const series = pointsOf("generation", "MWh", TABLE_ROW_LIMIT + 1, () => "1000");
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, async ({ request }) => {
+        if (new URL(request.url).searchParams.get("bucket") !== "month") return HttpResponse.json({ items: [], total: 0, outages: [], series, buckets: [] });
+        await gate;
+        return HttpResponse.json({ items: [], total: 0, outages: [], series: [], buckets: [{ metric: "generation", month: "2030-01", unit: "MWh", count: 25, sum: "25000", mean: "1000", min: "1000", max: "1000" }] });
+      }),
+    );
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    const panel = await screen.findByRole("region", { name: L.projects.series_title });
+    expect(await within(panel).findByRole("status")).toBeTruthy();
+    expect(within(panel).queryByText(L.projects.series_empty)).toBeNull();
+    release();
+    expect(await screen.findByText("25,000 MWh")).toBeTruthy();
+    expect(within(panel).queryByRole("status")).toBeNull();
+  });
+
+  it("shows an alert when the month query fails", async () => {
+    const series = pointsOf("generation", "MWh", TABLE_ROW_LIMIT + 1, () => "1000");
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/actuals`, ({ request }) =>
+        new URL(request.url).searchParams.get("bucket") === "month"
+          ? HttpResponse.json(errorBody("INTERNAL", "boom"), { status: 500 })
+          : HttpResponse.json({ items: [], total: 0, outages: [], series, buckets: [] }),
+      ),
+    );
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    const panel = await screen.findByRole("region", { name: L.projects.series_title });
+    expect(await within(panel).findByRole("alert")).toBeTruthy();
+    expect(within(panel).queryByText(L.projects.series_empty)).toBeNull();
+  });
+
+  it("answers bucket=month from the mock server with months for the long metric only", async () => {
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    expect(await screen.findByText("2030-04")).toBeTruthy();
+    expect(screen.getByText(L.projects.col_value_mean)).toBeTruthy();
   });
 });
 
