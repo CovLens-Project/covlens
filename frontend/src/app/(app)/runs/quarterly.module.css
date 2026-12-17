@@ -7,12 +7,19 @@
 .primary:hover { background: var(--bar2); }
 .panel { padding: var(--panel-padding); margin-bottom: 18px; border: 1.25px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
 .panel h2 { display: flex; align-items: baseline; gap: 9px; margin: 0 0 var(--s3); font-size: var(--fs-panel-title); font-weight: var(--fw-title); letter-spacing: -0.4px; }
-.panel h2 small { font-size: 14px; font-weight: 700; color: var(--muted); }
-.filter { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: flex-end; }
-.filter label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 13px; }
-.filter select { appearance: none; height: 34px; min-height: 0; padding: 0 30px 0 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b6b67' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center / 11px 8px; color: var(--ink); font: inherit; font-size: 13px; }
-.asset { display: inline-flex; align-items: center; gap: var(--s2); }
-.tag { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sub); color: var(--ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
+.panel h2 small { font-size: 17px; font-weight: 800; color: var(--muted); }
+.filter { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.filter label { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 17px; }
+.filter select { appearance: none; height: 44px; min-height: 0; padding: 0 30px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b6b67' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center / 11px 8px; color: var(--ink); font: inherit; font-size: 17px; }
+.asset { display: inline-flex; align-items: center; gap: 10px; }
+/* round asset mark with a hairline ring (prototype .thumb.xs) */
+.thumb { display: inline-grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line2); color: var(--ink); }
+/* state in a table: dot plus name (prototype table .tag) */
+.state { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 650; white-space: nowrap; }
+.state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .muted { color: var(--muted); }
-.btnSmall { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px; border: 1.25px solid var(--line2); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font-weight: 700; text-decoration: none; white-space: nowrap; }
-.btnSmall:hover { border-color: var(--ink); }
+.rowAction { color: var(--muted); font-weight: 650; text-decoration: none; white-space: nowrap; }
+.rowAction:hover { color: var(--ink); }
+.empty { padding: 14px 18px; border: 1px dashed var(--line2); border-radius: 12px; background: var(--sub); }
+.empty h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.empty p { margin: 2px 0 0; color: var(--muted); }

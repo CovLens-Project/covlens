@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { RunStatus, components } from "@covlens/contracts";
 import { Stepper, useCrumbs, type Step } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
@@ -22,13 +22,9 @@ const STILL_RUNNING: readonly RunStatus[] = ["queued", "running"];
 
 const p = (key: string) => labelFor("run_progress", key);
 
-// "VL-R4 · 2024/25 연간 · 기준일 2025-03-31 · 분기 마감 · rev 1 · 다음 테스트 2025-03-31" (wireframe v3 .qrun).
+// "2025/26 3분기 · 가용률 · 기준일 2025-12-31" (prototype .qrun); the run number sits in the breadcrumb and the first step.
 export function runMeta(run: RunDetail): string {
-  const parts = [run.run_no, run.period_label ?? `${run.period.start} ~ ${run.period.end}`, `${p("reference_date")} ${run.reference_date}`];
-  if (run.reason) parts.push(labelFor("check_reason", run.reason));
-  if (run.revision != null) parts.push(fill(p("revision"), { n: run.revision }));
-  parts.push(`${p("next_test")} ${run.next_test_date ?? "-"}`);
-  return parts.join(" · ");
+  return [run.period_label ?? `${run.period.start} ~ ${run.period.end}`, `${p("reference_date")} ${run.reference_date}`].join(" · ");
 }
 
 function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistResponse"] | undefined) {
@@ -56,6 +52,7 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
 export function RunFrame({ run, current, children }: { run: RunDetail; current: RunStepKey; children: ReactNode }) {
   useCrumbs([{ label: labelFor("nav", "quarterly_run"), href: "/runs" }, { label: `${run.project.name} · ${run.run_no}` }]);
   const router = useRouter();
+  const [inputsOpen, setInputsOpen] = useState(false);
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("/v1/projects", { query: { limit: 500 } }) });
   const checklist = useQuery({
     queryKey: ["checklist", run.id],
@@ -90,7 +87,7 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
     <div className={styles.page}>
       <section className={styles.frame}>
         <div className={styles.frameHead}>
-          <AssetThumb type={self?.profile?.asset_type} size="md" />
+          <AssetThumb type={self?.profile?.asset_type} size="sm" />
           <div className={styles.frameRun}>
             <select className={styles.assetPick} aria-label={p("pick_asset")} value={run.project.id} onChange={(e) => pick(e.target.value)}>
               {self ? null : <option value={run.project.id}>{run.project.name}</option>}
@@ -106,18 +103,27 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
             {p("list_button")}
           </Link>
         </div>
-        <p className={styles.pinned}>
-          <strong className={styles.pinnedTitle}>{p("pinned_title")}</strong>
+        <details className={styles.qfix} open={inputsOpen} onToggle={(e) => setInputsOpen(e.currentTarget.open)}>
+          <summary>
+            <strong>{p("inputs_used")}</strong>
+            <span className={styles.qfixCount}>{fill(p("inputs_count"), { count: run.inputs.length })}</span>
+            <span className={styles.qfixToggle}>{inputsOpen ? p("inputs_close") : p("inputs_open")}</span>
+          </summary>
           {run.inputs.length === 0 ? (
-            <span className={styles.muted}>{p("pinned_none")}</span>
+            <p className={styles.muted}>{p("pinned_none")}</p>
           ) : (
-            run.inputs.map((i) => (
-              <span key={`${i.role}-${i.sha256}`} className={styles.chip}>
-                {labelFor("document_role", i.role)} · {i.title} · {i.version_label}
-              </span>
-            ))
+            <ul className={styles.qfixList}>
+              {run.inputs.map((i) => (
+                <li key={`${i.role}-${i.sha256}`}>
+                  <small>{labelFor("document_role", i.role)}</small>
+                  <span>
+                    {i.title} · {i.version_label}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
-        </p>
+        </details>
         <div className={styles.frameSteps}>
           <Stepper steps={steps} current={current} label={p("steps_title")} title={p("soon")} />
         </div>
