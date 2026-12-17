@@ -945,6 +945,13 @@
     "publish_confirm_body": "보고서 v{n}을 승인하고 내부 발행합니다. 발행 뒤에는 이 판을 고칠 수 없습니다.",
     "publish_confirm_gap": "담당자 · 기한이 빈 후속 조치가 {count}건 있습니다.",
     "publish_error": "발행하지 못했습니다.",
+    "reject_open": "발행 없이 종료",
+    "reject_title": "발행 없이 종료",
+    "reject_warn": "이 실행을 발행하지 않고 종료합니다. 종료한 실행은 되돌릴 수 없습니다.",
+    "reject_reason": "종료 사유",
+    "reject_reason_ph": "발행하지 않는 이유를 적어 주세요.",
+    "reject_submit": "종료",
+    "reject_error": "실행을 종료하지 못했습니다.",
     "publish_blocked": "발행하려면: {issues}",
     "report_title": "보고서 초안 · {name} · {run_no}",
     "close": "닫기",
@@ -1486,7 +1493,9 @@
     "related_run": "관련 실행 보기",
     "audit_link": "감사 기록 보기",
     "back_list": "‹ 보고서 목록",
-    "open_page": "발행본 화면으로"
+    "open_page": "발행본 화면으로",
+    "market_title": "시장 지표(참고)",
+    "market_note": "참고 지표이며 판정이 아닙니다. 판정에는 쓰지 않습니다."
   },
   "audit": {
     "title": "감사 기록 · {run_no}",

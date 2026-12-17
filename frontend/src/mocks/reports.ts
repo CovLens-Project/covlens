@@ -7,6 +7,19 @@ type ReportListItem = components["schemas"]["ReportListItem"];
 type Publication = components["schemas"]["Publication"];
 type ProjectRef = components["schemas"]["ProjectRef"];
 type ReportSection = components["schemas"]["ReportSection"];
+type PublicationMarket = components["schemas"]["PublicationMarket"];
+
+// The market summary kept in the bundle (D-45): reference context, never a verdict input.
+const MARKET_EXAMPLE: PublicationMarket[] = [
+  {
+    provider: "elexon",
+    indicator: "MID",
+    period_start: "2030-04-01T00:00:00Z",
+    period_end: "2030-07-01T00:00:00Z",
+    summary: { indicator: "MID", days_expected: 91, days_covered: 90, days_missing: 1, series: { APXMIDP: { count: 4320, min: "38.10", max: "92.75", mean: "61.40" }, N2EXMIDP: { count: 4320, min: "1038.10", max: "1092.75", mean: "1061.40" } } },
+    attribution: "Contains BMRS data © Elexon Limited copyright and database right 2030.",
+  },
+];
 
 export const PUB_VL1 = "70000000-0000-4000-8000-000000000001";
 export const PUB_AT1 = "70000000-0000-4000-8000-000000000002";
@@ -24,7 +37,7 @@ const section = (key: string, title: string, lines: string[]): ReportSection => 
 
 type Entry = { item: ReportListItem; pub: Publication };
 
-function entry(o: { id: string; pid: string; rid: string; run_no: string; version: number; period: string; ref_date: string; at: string; reason: ReportListItem["reason"]; prev?: { id: string; version: number }; superseded?: boolean; body: ReportSection[] }): Entry {
+function entry(o: { market?: PublicationMarket[] | null; id: string; pid: string; rid: string; run_no: string; version: number; period: string; ref_date: string; at: string; reason: ReportListItem["reason"]; prev?: { id: string; version: number }; superseded?: boolean; body: ReportSection[] }): Entry {
   const project = ref(o.pid);
   return {
     item: { publication_id: o.id, project_id: o.pid, run_id: o.rid, run_no: o.run_no, version: o.version, published: true, published_at: o.at, updated_at: o.at, project, period_label: o.period, reason: o.reason, published_by_name: "박검토", superseded: o.superseded ?? false },
@@ -52,6 +65,7 @@ function entry(o: { id: string; pid: string; rid: string; run_no: string; versio
       published_by_name: "박검토",
       previous_publication_id: o.prev?.id ?? null,
       previous_version: o.prev?.version ?? null,
+      market: o.market === undefined ? [] : o.market,
     },
   };
 }
@@ -59,14 +73,14 @@ function entry(o: { id: string; pid: string; rid: string; run_no: string; versio
 function seed(): Entry[] {
   return [
     entry({
-      id: PUB_VL1, pid: PID_VL, rid: RID_R1, run_no: "VL-001-R1", version: 1, period: "2030/31 1분기", ref_date: "2030-06-30", at: "2030-07-14T07:40:00Z", reason: "quarter_close",
+      id: PUB_VL1, pid: PID_VL, rid: RID_R1, run_no: "VL-001-R1", version: 1, period: "2030/31 1분기", ref_date: "2030-06-30", at: "2030-07-14T07:40:00Z", reason: "quarter_close", market: MARKET_EXAMPLE,
       body: [
         section("result", "약정 점검 결과", ["가용률 88% - 위반 의심 (기준 89% 미달, 여유 -1%p)", "누적 정전 84,000 MWh - 정상 (연말까지 남은 정전 2,370,480 MWh)"]),
         section("next", "다음 테스트", ["2030/31 2분기 마감 · 최소 가용률 · 수입 상한 2030-09-30"]),
       ],
     }),
     entry({
-      id: PUB_AT2, pid: PID_AT, rid: RID_AT2, run_no: "AT-001-R2", version: 2, period: "2017 금융종결", ref_date: "2017-11-30", at: "2017-12-11T06:00:00Z", reason: "correction", prev: { id: PUB_AT1, version: 1 },
+      id: PUB_AT2, pid: PID_AT, rid: RID_AT2, run_no: "AT-001-R2", version: 2, period: "2017 금융종결", ref_date: "2017-11-30", at: "2017-12-11T06:00:00Z", reason: "correction", market: null, prev: { id: PUB_AT1, version: 1 },
       body: [section("result", "약정 점검 결과", ["준공 확인 - 정상 (확인서 사본 접수)", "부채상환비율 1.32 - 정상 (기준 1.20)"])],
     }),
     entry({

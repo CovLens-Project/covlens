@@ -3,6 +3,7 @@ import { Badge } from "../../../components/ui";
 import { fill } from "../../../lib/format";
 import { rowTitle } from "../../../lib/rowTitle";
 import { watchlistReason } from "../../../lib/watchlist";
+import { MarketItems } from "../runs/MarketItems";
 import styles from "./reports.module.css";
 
 type ReportSection = components["schemas"]["ReportSection"];
@@ -111,6 +112,13 @@ export function PublicationExtras({ pub }: { pub: Publication }) {
             </ul>
           )}
         </li>
+        {pub.market && pub.market.length > 0 ? (
+          <li data-part="market">
+            <h4>{p("market_title")}</h4>
+            <p className={styles.muted}>{p("market_note")}</p>
+            <MarketItems items={pub.market} keyOf={(i) => `${i.provider}:${i.indicator}:${i.period_start}`} mutedClass={styles.muted} />
+          </li>
+        ) : null}
         <li data-part="questionnaire">
           <h4>{p("questionnaire")}</h4>
           {pub.questionnaire.length === 0 ? (

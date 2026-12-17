@@ -94,6 +94,8 @@
 .atable tr[data-gap="true"] td { background: var(--caution-bg); }
 .qpub { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s4) 0 var(--s2); }
 .qpub button { min-height: 48px; min-width: 200px; }
+/* quieter than 발행: a small secondary button on its own row, away from the primary action */
+.rejectRow { display: flex; justify-content: flex-end; margin: var(--s2) 0; }
 .paper { max-height: 60vh; overflow: auto; padding: var(--s4) var(--s5); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); line-height: 1.7; }
 .paper h3 { margin: var(--s4) 0 var(--s2); font-size: 17px; }
 .pubLine { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: 18px 22px; border-radius: 16px; background: var(--sub); }

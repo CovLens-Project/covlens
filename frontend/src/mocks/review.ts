@@ -13,16 +13,27 @@ type RunDetail = components["schemas"]["RunDetail"];
 const checklists = new Map<string, ChecklistItem[]>();
 const decided = new Map<string, DecisionIn[]>();
 const published = new Map<string, PublishRequest>();
+const closed = new Map<string, string>();
 
 export function resetReview(): void {
   checklists.clear();
   decided.clear();
   published.clear();
+  closed.clear();
   drafts.clear();
 }
 
 export function recordPublish(rid: string, body: PublishRequest): void {
   published.set(rid, body);
+}
+
+// D-57: the reason a reviewer gave for ending a run without publishing.
+export function recordClose(rid: string, reason: string): void {
+  closed.set(rid, reason);
+}
+
+export function closeReasonOf(rid: string): string | undefined {
+  return closed.get(rid);
 }
 
 export function publishOf(rid: string): PublishRequest | undefined {
