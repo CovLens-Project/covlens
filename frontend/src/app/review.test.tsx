@@ -70,7 +70,7 @@ describe("checklist", () => {
     expect(value(L.review.base_value)).toBe("2019-06-30");
     expect(value(L.review.actual_value)).toBe("2019-11-29");
     expect(value(L.review.deviation)).toBe("152일");
-    expect(card.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b/);
+    expect(card.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b|-152|152 일/);
   });
 
   it("links to the whole findings table", async () => {

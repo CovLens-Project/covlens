@@ -14,7 +14,7 @@ import { CoveragePanel, MarketPanel } from "../../RunCoverage";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
-import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, codFacts, flagsOf, marginHours, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
+import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, codFacts, complianceGap, flagsOf, marginHours, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -216,7 +216,10 @@ export function FindingsScreen({ rid }: { rid: string }) {
       render: (r) => (
         <>
           <Badge verdict={r.verdict} />
-          {direction(r, false, (d) => (d.compliance?.margin ? <span className={styles.sub}>{[showQuantity(d.compliance.margin), marginHours(d)].filter(Boolean).join(" ")}</span> : null))}
+          {direction(r, false, (d) => {
+            const gap = complianceGap(d);
+            return gap ? <span className={styles.sub}>{[gap, marginHours(d)].filter(Boolean).join(" ")}</span> : null;
+          })}
         </>
       ),
     },

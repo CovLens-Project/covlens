@@ -39,8 +39,11 @@ export function show(value: number | string | null | undefined): string {
   return typeof value === "number" ? formatNumber(value) : String(value);
 }
 
+// A unit the dictionary reads in Korean sticks to its number ("152일"); a symbol keeps its space ("823,480 MWh").
 export function showQuantity(q: { value: number; unit: string } | null | undefined): string {
-  return q ? `${formatNumber(q.value)} ${unitName(q.unit)}` : t("no_value");
+  if (!q) return t("no_value");
+  const name = unitName(q.unit);
+  return `${formatNumber(q.value)}${/[가-힣]/.test(name) ? "" : " "}${name}`;
 }
 
 export function consistencyLabel(result: string): string {
@@ -112,6 +115,17 @@ export function codFacts(d: Pick<FindingDetail, "calcs">): CodFacts | null {
 
 export function delayText(days: number | undefined): string | undefined {
   return days === undefined ? undefined : fill(t("cod_delay_days"), { days: formatNumber(days) });
+}
+
+// A COD item has no margin to spare: its compliance line is the delay the calc stored ("지연 일수 152일"),
+// the same figure on the findings table, the detail and the checklist (I-49).
+export function complianceGap(d: Pick<FindingDetail, "calcs" | "compliance">): string | null {
+  const cod = codFacts(d);
+  if (cod) {
+    const delay = delayText(cod.delayDays);
+    return delay ? `${t("cod_delay")} ${delay}` : null;
+  }
+  return d.compliance?.margin ? showQuantity(d.compliance.margin) : null;
 }
 
 // "(약 588시간)": the hours a full outage would take to use up the margin, as the margin calc stored it.

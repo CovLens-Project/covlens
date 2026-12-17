@@ -71,6 +71,9 @@ describe("findings table", () => {
     const cod = await rowFor("상업운전개시일");
     await waitFor(() => expect(within(cod).getByText("2019-11-29")).toBeTruthy());
     expect(within(cod).getByText("2019-06-30")).toBeTruthy();
+    // The delay, not a signed margin with a spaced unit ("-152 일"), the same as the detail (I-49).
+    expect(cod.textContent).toContain(`${L.findings.cod_delay} 152일`);
+    expect(cod.textContent).not.toMatch(/-152|152 일/);
     const av = await rowFor("가용률");
     await waitFor(() => expect(av.textContent).toContain("823,480 MWh (약 588.2시간)"));
   });
@@ -245,7 +248,8 @@ describe("finding detail", () => {
     const card = within(head).getByRole("region", { name: L.findings.compliance_title });
     expect(card.textContent).toContain(`${L.findings.threshold}: 2019-06-30`);
     expect(card.textContent).toContain("2019-11-29");
-    expect(card.textContent).toContain(`${L.findings.margin}: 152일`);
+    expect(card.textContent).toContain(`${L.findings.cod_delay}: 152일`);
+    expect(card.textContent).not.toContain(L.findings.margin);
     expect(head.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b|-152/);
   });
 
