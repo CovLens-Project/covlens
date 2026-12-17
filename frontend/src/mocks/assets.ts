@@ -12,7 +12,7 @@ export function runSummary(rid: string): RunSummary {
   const run = readRun(rid);
   if (!run) throw new Error(`unknown mock run ${rid}`);
   const { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at, reason, revision, rules_label, previous_run_no } = run;
-  return { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at, reason, revision, rules_label, previous_run_no, period_label: PERIOD_LABEL[rid] ?? null };
+  return { id, run_no, project, period, reference_date, status, current_node, counts, created_at, updated_at, reason, revision, rules_label, previous_run_no, period_label: PERIOD_LABEL[rid] ?? null, review_tally: { decisions: 2, checklist: 4, checklist_unchecked: 3 } };
 }
 
 // Newest first, as the asset history tab lists them.

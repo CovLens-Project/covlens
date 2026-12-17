@@ -52,6 +52,25 @@ describe("dashboard", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("lists the stored non-normal findings first as numbered rows with the verdict badge and a link to the detail", async () => {
+    render(wrap(<Dashboard />));
+    expect(await screen.findByText(L.dashboard.attention_title)).toBeTruthy();
+    const rows = Array.from(document.querySelectorAll("[data-attention]")) as HTMLElement[];
+    const expected = dashboard("2030q2").attention_findings ?? [];
+    expect(rows).toHaveLength(expected.length);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[data-group="attention"] > li')).toHaveLength(expected.length);
+    expect(rows.every((r) => r.getAttribute("data-attention") !== "normal")).toBe(true);
+    const first = expected[0]!;
+    expect(within(rows[0]!).getByText(L.verdict[first.finding.verdict])).toBeTruthy();
+    expect(rows[0]!.textContent).toContain(first.period_label);
+    expect(rows[0]!.textContent).toContain(first.project.name);
+    expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe(`/runs/${first.finding.run_id}/findings/${first.finding.id}`);
+    expect(within(rows[0]!).getByRole("link").textContent).toContain(L.dashboard.attention_open);
+    // The count in the heading adds the findings to the to-dos.
+    expect(screen.getByText(`${expected.length + 6}건`)).toBeTruthy();
+  });
+
   it("falls back to start ~ end for a null period label, shows - for null counts, and reads an ISO range as a range", async () => {
     const base = dashboard("2030q2");
     const run = { ...base.risky_assets[0]!.latest_run!, period_label: null, counts: null, period_start: "2030-04-01", period_end: "2030-06-30" };

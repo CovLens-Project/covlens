@@ -33,6 +33,8 @@
 .statusLine { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; color: var(--muted); }
 .statusLine b { color: var(--ink); }
 
+.group { margin: var(--s4) 0 var(--s2); font-size: 17px; font-weight: 700; }
+.group small { color: var(--muted); font-weight: 700; }
 .plist { margin: 0; padding: 0; list-style: none; }
 .todo { display: grid; grid-template-columns: 30px 84px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: 10px 0; border-bottom: var(--hairline) solid var(--line); }
 .todo:last-child { border-bottom: 0; }

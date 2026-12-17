@@ -1,6 +1,6 @@
 import type { components } from "@covlens/contracts";
 import { PID_AT, PID_VL, PROJECTS } from "./data";
-import { RID_R1, RID_R2 } from "./findings";
+import { RID_R1, RID_R2, listFindings } from "./findings";
 import { runSummary as summary } from "./assets";
 
 type DashboardResponse = components["schemas"]["DashboardResponse"];
@@ -32,6 +32,9 @@ export function dashboard(period: string | null): DashboardResponse {
       { kind: "prep", task: "mapping_approval", project: ref(PID_VL), count: 1, overdue: false },
       { kind: "prep", task: "rule_approval", project: ref(PID_VL), count: 2, overdue: false },
     ],
+    attention_findings: listFindings(RID_R2, { input_set_id: null, type: null, state: null })
+      .filter((f) => f.verdict !== "normal")
+      .map((finding) => ({ finding, project: ref(PID_VL), run_no: r2.run_no, period_label: "2030/31 1분기" })),
     risky_assets: [...PROJECTS],
     recent_runs: [
       { run: r2, period_label: "2030/31 1분기", reason: "quarter_close", report_version: null },

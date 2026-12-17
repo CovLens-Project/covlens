@@ -7,7 +7,9 @@ import type { components } from "@covlens/contracts";
 import { Icon, Table, type Column, type IconName } from "../../../components/ui";
 import { labelFor } from "../../../components/ui/labels";
 import { api } from "../../../lib/api";
-import { fill, formatDateTime, periodText } from "../../../lib/format";
+import { fill, formatDateTime, joinMeta, periodText } from "../../../lib/format";
+import { rowTitle } from "../../../lib/rowTitle";
+import { Badge } from "../../../components/ui";
 import { AssetCell, VerdictSummary } from "../projects/AssetCell";
 import { AssetThumb } from "../projects/AssetThumb";
 import styles from "./dashboard.module.css";
@@ -15,6 +17,7 @@ import styles from "./dashboard.module.css";
 type ProjectSummary = components["schemas"]["ProjectSummary"];
 type TodoItem = components["schemas"]["TodoItem"];
 type RecentRun = components["schemas"]["RecentRun"];
+type AttentionFinding = components["schemas"]["AttentionFinding"];
 type DashboardKpis = components["schemas"]["DashboardKpis"];
 
 const t = (key: string) => labelFor("dashboard", key);
@@ -53,6 +56,29 @@ function TodoRow({ item, n }: { item: TodoItem; n: number }) {
       </span>
       <Link className={styles.btn} href={todoHref(item)}>
         {t("todo_open")} <span aria-hidden="true">→</span>
+      </Link>
+    </li>
+  );
+}
+
+// Same shape as a to-do row: "period · item: flag" over "asset · reason". The verdict badge replaces a priority
+// label because the server ranks by verdict only (D-59).
+function AttentionRow({ item, n }: { item: AttentionFinding; n: number }) {
+  const f = item.finding;
+  const flags = [...new Set(f.flags)].map((flag) => labelFor("flag", flag)).join(" · ");
+  const name = rowTitle(f.item_key, f.title);
+  const title = `${item.period_label} · ${name}${flags === "" ? "" : `: ${flags}`}`;
+  const reasons = f.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ");
+  return (
+    <li className={styles.todo} data-attention={f.verdict}>
+      <span className={styles.pno}>{n}</span>
+      <Badge verdict={f.verdict} />
+      <span className={styles.pmain}>
+        <b>{title}</b>
+        <small>{joinMeta([item.project.name, reasons || (f.rule_titles ?? []).join(" · ")])}</small>
+      </span>
+      <Link className={styles.btn} href={`/runs/${f.run_id}/findings/${f.id}`}>
+        {t("attention_open")} <span aria-hidden="true">→</span>
       </Link>
     </li>
   );
@@ -121,6 +147,7 @@ export function Dashboard() {
   const d = query.data;
   const done = d ? (d.status_counts.published ?? 0) : 0;
   const total = d ? d.kpis.checks_total : 0;
+  const attention = d?.attention_findings ?? [];
   return (
     <div className={styles.page}>
       <div className={styles.hero}>
@@ -186,18 +213,32 @@ export function Dashboard() {
           <section className={styles.panel} aria-labelledby="dash-todos">
             <div className={styles.panelHead}>
               <h2 id="dash-todos">
-                {t("todos_title")} <small>{fill(t("todos_count"), { count: d.todos.length })}</small>
+                {t("todos_title")} <small>{fill(t("todos_count"), { count: d.todos.length + attention.length })}</small>
               </h2>
             </div>
-            {d.todos.length === 0 ? (
-              <p className={styles.muted}>{t("no_todos")}</p>
-            ) : (
-              <ol className={styles.plist}>
-                {d.todos.map((item, i) => (
-                  <TodoRow key={`${item.task}-${item.project.id}-${i}`} item={item} n={i + 1} />
-                ))}
-              </ol>
-            )}
+            {d.todos.length + attention.length === 0 ? <p className={styles.muted}>{t("no_todos")}</p> : null}
+            {attention.length > 0 ? (
+              <>
+                <h3 className={styles.group}>
+                  {t("attention_title")} <small>{attention.length}</small>
+                </h3>
+                <ol className={styles.plist} data-group="attention">
+                  {attention.map((item, i) => (
+                    <AttentionRow key={item.finding.id} item={item} n={i + 1} />
+                  ))}
+                </ol>
+              </>
+            ) : null}
+            {d.todos.length > 0 ? (
+              <>
+                {attention.length > 0 ? <h3 className={styles.group}>{t("tasks_title")}</h3> : null}
+                <ol className={styles.plist} data-group="todos">
+                  {d.todos.map((item, i) => (
+                    <TodoRow key={`${item.task}-${item.project.id}-${i}`} item={item} n={i + 1} />
+                  ))}
+                </ol>
+              </>
+            ) : null}
           </section>
           <section className={styles.panel} aria-labelledby="dash-risky">
             <h2 id="dash-risky">

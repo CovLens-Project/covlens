@@ -25,6 +25,8 @@ const RUN = {
   updated_at: "2030-10-01T09:00:00Z",
   period_label: "2030/31 1분기",
   counts: { normal: 1, caution: 1, suspected_breach: 1, undeterminable: 1, human_check: 1, pending_approval: 2, excluded: 2, unevaluated: 1 },
+  created_at: "2030-10-01T00:30:00Z",
+  review_tally: { decisions: 2, checklist: 4, checklist_unchecked: 3 },
 } as const satisfies NonNullable<ProjectSummary["latest_run"]>;
 
 export const PROJECTS = [
@@ -349,8 +351,8 @@ export function latestRules(pid: string): RuleVersionDetail[] {
 const OLD_MAPPING: MappingOut = { id: "b0000000-0000-4000-8000-000000000009", project_id: PID_VL, metric: "가용률", sheet: "VL_모델 Inputs", cell: "B1", status: "approved", definition_note: "이전 위치", is_mock: true };
 export const MAPPINGS_ALL: MappingOut[] = [OLD_MAPPING];
 export const MAPPINGS: MappingOut[] = [
-  { id: "b0000000-0000-4000-8000-000000000001", project_id: PID_VL, metric: "가용률", sheet: "VL_모델 Inputs", cell: "B2", status: "proposed", definition_note: "모델 가정 위치입니다.", is_mock: true },
-  { id: "b0000000-0000-4000-8000-000000000002", project_id: PID_VL, metric: "보고 기한", sheet: "VL_모델 Inputs", cell: "B5", status: "approved", definition_note: null, is_mock: true },
+  { id: "b0000000-0000-4000-8000-000000000001", project_id: PID_VL, metric: "가용률", sheet: "VL_모델 Inputs", cell: "B2", status: "proposed", definition_note: "모델 가정 위치입니다.", is_mock: true, value: "89", unit: "%", consistency: { result: "mismatch", model_value: 89, contract_value: 87 }, consistency_run_id: RUN.id },
+  { id: "b0000000-0000-4000-8000-000000000002", project_id: PID_VL, metric: "보고 기한", sheet: "VL_모델 Inputs", cell: "B5", status: "approved", definition_note: null, is_mock: true, value: "10", unit: "일", consistency: { result: "match", model_value: 10, contract_value: 10 }, consistency_run_id: RUN.id },
   { id: "b0000000-0000-4000-8000-000000000003", project_id: PID_VL, metric: "정전 시간", sheet: "VL_모델 Outages", cell: "C9", status: "run_approved", definition_note: "이 실행에만 쓰는 위치", is_mock: true },
 ];
 MAPPINGS_ALL.push(...MAPPINGS);
