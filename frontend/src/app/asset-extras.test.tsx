@@ -154,7 +154,30 @@ describe("coverage and market indicators", () => {
     expect(await screen.findByRole("region", { name: L.run_progress.coverage_title })).toBeTruthy();
     expect(screen.getByText("조항 종류 4개 · 규칙이 빠진 종류 1개")).toBeTruthy();
     expect(await screen.findByText("Contains BMRS data © Elexon Limited copyright and database right 2030.")).toBeTruthy();
-    expect(screen.getByText(/APXMIDP · 평균 61\.40/)).toBeTruthy();
+    expect(screen.getByText(/APX 시장 지수 · 평균 61\.40/)).toBeTruthy();
+    // Source and indicator show as names, not codes.
+    expect(screen.getByText("출처 Elexon Insights · 지표 시장 지수 가격(MID)")).toBeTruthy();
+    expect(screen.queryByText("elexon")).toBeNull();
+  });
+
+  it("shows clause types and slot states in Korean", async () => {
+    const { container } = render(wrap(<CoveragePanel rid={RID_R2} />));
+    await screen.findByRole("region", { name: L.run_progress.coverage_title });
+    const text = container.textContent ?? "";
+    expect(text).toContain(L.clause_type.interconnector_availability);
+    expect(text).toContain(L.clause_type.change_in_law);
+    expect(text).toContain(`ST-01 ${L.slot_status.missing} (${L.slot_reason.no_evidence})`);
+    expect(text).toContain(`AV-01 ${L.slot_status.needs_human}`);
+    for (const code of ["change_in_law", "needs_human", "reference_only", "no_evidence", "interconnector_availability"]) expect(text).not.toContain(code);
+  });
+
+  it("says so when the run could not fetch market prices, and stays quiet otherwise", async () => {
+    const warned = render(wrap(<MarketPanel rid={RID_R1} unavailable />));
+    expect(await screen.findByText(L.run_progress.market_unavailable)).toBeTruthy();
+    warned.unmount();
+    const quiet = render(wrap(<MarketPanel rid={RID_R1} />));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(quiet.container.querySelector("section")).toBeNull();
   });
 
   it("hides both blocks on COVERAGE_NOT_FOUND and on an empty snapshot list", async () => {

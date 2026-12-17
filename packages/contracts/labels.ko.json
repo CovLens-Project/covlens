@@ -661,7 +661,9 @@
     "market_title": "시장 지표",
     "market_period": "{start} ~ {end}",
     "market_days": "자료 있는 날 {covered}/{expected}일",
-    "market_stats": "{name} · 평균 {mean} · 최소 {min} · 최대 {max} · {count}건"
+    "market_stats": "{name} · 평균 {mean} · 최소 {min} · 최대 {max} · {count}건",
+    "market_source": "출처 {provider} · 지표 {indicator}",
+    "market_unavailable": "시장 지표를 가져오지 못했습니다. 판정에는 쓰지 않는 참고 자료입니다."
   },
   "run_node": {
     "intake": "접수",
@@ -1525,5 +1527,102 @@
     "llm_failed": "AI가 조건을 뽑지 못해 사람 확인이 필요합니다.",
     "needs_human": "해석이 둘 이상이거나 검증을 통과하지 못해 사람 확인이 필요합니다.",
     "validation_failed": "AI가 뽑은 조건이 원문 검증을 통과하지 못했습니다."
+  },
+  "clause_type": {
+    "completion_obligation": "준공 의무",
+    "dividend_condition": "배당 조건",
+    "grid_constraint": "송전망 제약",
+    "interconnector_availability": "송전선 가용률",
+    "production_shortfall": "생산 부족",
+    "contract_price": "계약 가격",
+    "termination_event": "해지 사유",
+    "event_of_default": "기한이익상실 사유",
+    "reporting_obligation": "보고 의무·기한",
+    "change_in_law": "법 변경 조항",
+    "cure_period": "치유 기간",
+    "not_applicable": "해당 없음"
+  },
+  "slot_status": {
+    "reused": "재사용",
+    "pending_approval": "승인 대기",
+    "needs_human": "사람 확인",
+    "run_approved": "이번 실행만 승인",
+    "human_revised": "검토자 수정",
+    "rejected": "반려",
+    "human": "사람이 확정",
+    "existing": "기존 규칙",
+    "missing": "빠짐",
+    "failed": "추출 실패"
+  },
+  "slot_reason": {
+    "no_evidence": "근거 조항 없음",
+    "prep_clauses_failed": "조항 준비 실패",
+    "llm_failed": "추출 실패",
+    "cross_reference_mismatch": "교차참조 불일치",
+    "reference_only": "참고용(판정에 쓰지 않음)"
+  },
+  "formula_name": {
+    "vl.availability": "가용률 계산",
+    "vl.margin_to_min": "최소 가용량 여유 계산",
+    "vl.minimum_ratio_from_mwh": "최소 가용률 환산",
+    "vl.target_gap": "목표 대비 차이 계산",
+    "vl.model_deviation": "모델 대비 괴리 계산",
+    "vl.deviation_factors": "괴리 요인 분해",
+    "at.cod_delay_days": "COD 지연 일수 계산",
+    "at.termination_right_date": "해지 요청 가능 시점 계산",
+    "at.cod_change_limit": "COD 변경 한도 계산"
+  },
+  "calc_value": {
+    "rated_capacity_mw": "정격 용량",
+    "hours_in_relevant_year": "해당 연도 시간 수",
+    "outages": "정전 목록",
+    "outage_id": "정전 ID",
+    "outage_mwh": "정전 에너지",
+    "deducted": "공제 여부",
+    "actual_availability_mwh": "실제 가용량",
+    "availability_ratio": "가용률(비율)",
+    "availability_pct": "가용률(%)",
+    "max_possible_availability_mwh": "최대 가능 가용량",
+    "sum_io_mwh": "공제되지 않은 정전 에너지 합계",
+    "deducted_outage_mwh": "공제된 정전 에너지 합계",
+    "minimum_ratio": "최소 가용률(비율)",
+    "minimum_mwh": "최소 가용량",
+    "minimum_availability_mwh": "최소 요구 가용량",
+    "margin_mwh": "최소 가용량 대비 여유",
+    "full_outage_hours": "여유를 전면 정전 시간으로 환산한 값",
+    "target_ratio": "목표 가용률(비율)",
+    "target_mwh": "목표 가용량",
+    "gap_mwh": "목표 대비 차이",
+    "below_target": "목표 미달 여부",
+    "model_ratio": "모델 가정 가용률(비율)",
+    "model_mwh": "모델 가정 가용량",
+    "deviation_mwh": "모델 대비 괴리",
+    "factors_sum_mwh": "요인으로 설명된 괴리 합계",
+    "residual_mwh": "설명되지 않은 괴리",
+    "residual_ratio": "설명되지 않은 비율",
+    "contract_cod": "계약 COD",
+    "actual_cod": "실제 COD",
+    "delay_days": "지연 일수",
+    "late": "지연 여부",
+    "months_after_cod": "해지 요청까지 개월 수",
+    "as_of": "기준일",
+    "termination_request_from": "해지 요청 가능 시점",
+    "reached": "도래 여부",
+    "max_years": "변경 허용 최대 연수",
+    "latest_changed_cod": "COD 변경 한도(이 날짜까지 변경 가능)",
+    "within_limit": "한도 안 여부"
+  },
+  "market_indicator": {
+    "MID": "시장 지수 가격(MID)",
+    "SYSTEM_PRICE": "시스템 가격(System Prices)"
+  },
+  "market_series": {
+    "APXMIDP": "APX 시장 지수",
+    "N2EXMIDP": "N2EX 시장 지수",
+    "system_sell": "시스템 매도가",
+    "system_buy": "시스템 매수가"
+  },
+  "market_provider": {
+    "elexon": "Elexon Insights"
   }
 }

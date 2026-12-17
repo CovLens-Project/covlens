@@ -3,11 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatNumber } from "../../../../../../lib/format";
+import { fill, formatNumber, nameOr } from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
 import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
@@ -20,6 +20,8 @@ type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
 type CalcRecord = components["schemas"]["CalcRecord"];
 
+const CALC_VALUES: Record<string, string> = LABELS_KO.calc_value;
+
 function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readonly Evidence[] }) {
   const source = (id: string | null | undefined) => {
     if (!id) return t("no_value");
@@ -31,7 +33,7 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
   return (
     <div data-calc={calc.formula_id}>
       <p>
-        {t("formula")}: <code>{calc.formula_id}</code>
+        {t("formula")}: <strong>{nameOr(LABELS_KO.formula_name, calc.formula_id)}</strong>
         {calc.formula_version ? ` · ${t("formula_version")} ${calc.formula_version}` : ""}
       </p>
       <table className={styles.calc} aria-label={t("calc_inputs")}>
@@ -46,7 +48,7 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
         <tbody>
           {calc.inputs.map((i) => (
             <tr key={`${i.name}-${i.evidence_id ?? ""}`}>
-              <td>{i.name}</td>
+              <td>{nameOr(CALC_VALUES, i.name)}</td>
               <td>{show(i.value)}</td>
               <td>{show(i.unit)}</td>
               <td>{source(i.evidence_id)}</td>
@@ -58,7 +60,7 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
         <ul className={runStyles.list} aria-label={t("calc_output")}>
           {outputs.map(([name, value]) => (
             <li key={name}>
-              {name}: <strong>{typeof value === "boolean" ? (value ? t("yes") : t("no")) : typeof value === "number" ? formatNumber(value) : (value ?? t("no_value"))}</strong>
+              {nameOr(CALC_VALUES, name)}: <strong>{typeof value === "boolean" ? (value ? t("yes") : t("no")) : typeof value === "number" ? formatNumber(value) : (value ?? t("no_value"))}</strong>
             </li>
           ))}
         </ul>
@@ -176,7 +178,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           {f.overridden_by_review ? <span className={runStyles.muted}>{t("overridden")}</span> : null}
         </div>
         <h1 className={runStyles.title}>
-          {rowTitle(f.item_key, f.title)} <span className={styles.sub}>{f.item_key}</span>
+          {rowTitle(f.item_key, f.title)}
         </h1>
         {f.next_test_date ? <p className={runStyles.muted}>{t("next_test_date")} {f.next_test_date}</p> : null}
         {f.verdict === "undeterminable" ? (

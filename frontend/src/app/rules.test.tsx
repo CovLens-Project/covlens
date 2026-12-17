@@ -98,6 +98,8 @@ describe("rule detail", () => {
     expect(within(approvals).getByText(new RegExp(L.approval_scope.long_term))).toBeTruthy();
     expect(screen.getByText(/Minimum availability/, { selector: "blockquote" })).toBeTruthy();
     expect(screen.getByText(L.rules.approve_elsewhere)).toBeTruthy();
+    expect(screen.getByText(L.formula_name["vl.margin_to_min"])).toBeTruthy();
+    expect(screen.queryByText("vl.margin_to_min")).toBeNull();
   });
 
   it("pending_approval: pending badge and a link to the previous version", async () => {
