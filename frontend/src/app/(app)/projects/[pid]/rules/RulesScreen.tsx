@@ -7,6 +7,7 @@ import type { components } from "@covlens/contracts";
 import { MappingStatusBadge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
+import { fill, groupDecimal, unitName } from "../../../../../lib/format";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { AlertPolicy } from "./AlertPolicy";
@@ -38,6 +39,49 @@ function ErrorLine({ error }: { error: Error }) {
   );
 }
 
+const withUnit = (v: string | number | null | undefined, unit: string | null | undefined) => {
+  if (v === null || v === undefined) return m("value_missing");
+  const text = groupDecimal(v);
+  if (!unit) return text;
+  const name = unitName(unit);
+  return `${text}${/[가-힣]/.test(name) ? "" : " "}${name}`;
+};
+
+// "Does the company's Excel use the same number as the contract?" Counts are a display tally of the stored
+// consistency results, not a verdict (D-60).
+function ConsistencyTable({ items }: { items: readonly MappingOut[] }) {
+  const rows = items.filter((x) => x.consistency);
+  if (rows.length === 0) return null;
+  const mismatched = rows.filter((x) => x.consistency?.result === "mismatch").length;
+  return (
+    <section aria-label={m("consistency_title")} data-testid="mapping-consistency">
+      <p className={styles.consHead}>
+        <b>{m("consistency_title")}</b> - {fill(m("consistency_count"), { total: rows.length, differ: mismatched })}
+        {mismatched > 0 ? <span className={styles.consPill} data-result="mismatch">{labelFor("finding_consistency", "mismatch")}</span> : null}
+      </p>
+      <Table
+        columns={[
+          { key: "metric", header: m("col_item"), render: (x: MappingOut) => <strong>{x.metric}</strong> },
+          { key: "model", header: m("col_excel_value"), render: (x: MappingOut) => withUnit(x.consistency?.model_value ?? x.value, x.unit) },
+          { key: "contract", header: m("col_contract_value"), render: (x: MappingOut) => withUnit(x.consistency?.contract_value, x.unit) },
+          {
+            key: "result",
+            header: "",
+            render: (x: MappingOut) => (
+              <span className={styles.consPill} data-result={x.consistency?.result}>
+                {labelFor("finding_consistency", x.consistency?.result === "match" ? "match" : "mismatch")}
+              </span>
+            ),
+          },
+        ]}
+        rows={rows}
+        rowKey={(x) => x.id}
+        emptyText={m("empty")}
+      />
+    </section>
+  );
+}
+
 function MappingsTable({ pid }: { pid: string }) {
   const list = useQuery({ queryKey: ["mappings", pid], queryFn: () => api.get("/v1/projects/{pid}/mappings", { params: { pid } }) });
   const columns: readonly Column<MappingOut>[] = [
@@ -47,6 +91,7 @@ function MappingsTable({ pid }: { pid: string }) {
         </Link>
       ),
     },
+    { key: "value", header: m("col_value"), render: (x) => withUnit(x.value, x.unit) },
     { key: "cell", header: m("col_cell"), render: (x) => `${x.sheet}!${x.cell}` },
     {
       key: "status",
@@ -72,6 +117,7 @@ function MappingsTable({ pid }: { pid: string }) {
       </div>
       {list.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
       {list.isError ? <ErrorLine error={list.error} /> : null}
+      {list.data ? <ConsistencyTable items={list.data.items} /> : null}
       {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(x) => x.id} emptyText={m("empty")} /> : null}
     </>
   );

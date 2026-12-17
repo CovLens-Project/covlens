@@ -82,6 +82,22 @@ describe("rules list", () => {
     expect(document.querySelector('[data-flag="mock"]')).toBeNull();
   });
 
+  it("heads the mapping list with the consistency check: the excel value next to the contract value and a chip per row", async () => {
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    fireEvent.click(screen.getByRole("button", { name: L.rules.subtab_mappings }));
+    const box = await screen.findByTestId("mapping-consistency");
+    expect(within(box).getByText(L.mappings.consistency_title)).toBeTruthy();
+    expect(box.textContent).toContain("2칸 중 1칸 다름");
+    const rows = within(box).getAllByRole("row");
+    // Header plus the two mappings that carry a stored consistency result.
+    expect(rows).toHaveLength(3);
+    expect(rows[1]!.textContent).toContain("가용률");
+    expect(rows[1]!.textContent).toContain("89 %");
+    expect(rows[1]!.textContent).toContain("87 %");
+    expect(within(rows[1]!).getByText(L.finding_consistency.mismatch)).toBeTruthy();
+    expect(within(rows[2]!).getByText(L.finding_consistency.match)).toBeTruthy();
+  });
+
 });
 
 describe("rule detail", () => {
