@@ -69,6 +69,19 @@ describe("asset tabs", () => {
     expect(screen.getAllByText(L.flag.human_check).length).toBeGreaterThan(0);
   });
 
+  it("uses the verdict table columns of the run screen with the per-direction values", async () => {
+    render(wrap(<ResultsScreen pid={PID_VL} />));
+    await screen.findAllByRole("row");
+    const heads = (await screen.findAllByRole("columnheader")).map((h) => h.textContent ?? "");
+    const f = L.findings;
+    const wanted = [f.col_item, f.col_actual, f.col_contract, f.col_model, f.col_consistency, f.col_compliance, f.col_deviation, f.col_next_test];
+    wanted.forEach((w, i) => expect(heads[i]).toContain(w));
+    const detailLinks = await screen.findAllByRole("link", { name: new RegExp(`^${f.detail}`) });
+    expect(detailLinks[0]!.getAttribute("href")).toMatch(/^\/runs\/90000000-0000-4000-8000-0000000000f2\/findings\//);
+    // A row's consistency chip comes from the finding detail request.
+    expect(await screen.findAllByText(L.finding_consistency.mismatch)).not.toHaveLength(0);
+  });
+
   it("shows the review strip under the tabs with a link to the first review item", async () => {
     render(wrap(<ResultsScreen pid={PID_VL} />));
     const band = (await screen.findByText(L.projects.review_band_title)).closest("div") as HTMLElement;

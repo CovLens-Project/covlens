@@ -2,29 +2,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import type { components } from "@covlens/contracts";
-import { Badge, FlagBadges, Table, type Column } from "../../../../../components/ui";
+import { Table } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { fill, periodText } from "../../../../../lib/format";
-import { rowTitle } from "../../../../../lib/rowTitle";
+import { findingColumns, useFindingDetails } from "../../../runs/[rid]/findings/FindingsTable";
 import { ProjectFrame, useProject } from "../ProjectHeader";
 import styles from "../assetTabs.module.css";
 
-type FindingRow = components["schemas"]["FindingRow"];
 
 const COUNT_ORDER = ["normal", "caution", "suspected_breach", "undeterminable"] as const;
 const t = (key: string) => labelFor("projects", key);
-
-const COLUMNS: readonly Column<FindingRow>[] = [
-  { key: "item", header: labelFor("findings", "col_item"), render: (f) => <span className={styles.strong}>{rowTitle(f.item_key, f.title)}</span> },
-  { key: "verdict", header: t("col_verdict"), render: (f) => (
-      <>
-        <Badge verdict={f.verdict} inTable /> <FlagBadges flags={[...new Set(f.flags)]} />
-      </>
-    ),
-  },
-];
 
 export function ResultsScreen({ pid }: { pid: string }) {
   const project = useProject(pid);
@@ -34,6 +22,16 @@ export function ResultsScreen({ pid }: { pid: string }) {
     enabled: run !== null,
     queryFn: () => api.get("/v1/runs/{rid}/findings", { params: { rid: run?.id ?? "" } }),
   });
+  // The same columns and per-row detail as the run's verdict table, so both screens read alike.
+  const checklist = useQuery({
+    queryKey: ["checklist", run?.id],
+    enabled: run !== null,
+    queryFn: () => api.get("/v1/runs/{rid}/checklist", { params: { rid: run?.id ?? "" } }),
+  });
+  const items = findings.data?.items ?? [];
+  const detailOf = useFindingDetails(items);
+  const checkOf = new Map((checklist.data?.items ?? []).map((c) => [c.finding_id, c.status]));
+  const columns = findingColumns({ rid: run?.id ?? "", detailOf, checkOf });
   return (
     <ProjectFrame pid={pid} active="results">
       {run ? (
@@ -77,7 +75,7 @@ export function ResultsScreen({ pid }: { pid: string }) {
               <b>{t("no_results")}</b>
             </div>
           ) : (
-            <Table columns={COLUMNS} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} />
+            <Table columns={columns} rows={findings.data.items} rowKey={(f) => f.id} emptyText={t("no_results")} />
           )
         ) : null}
       </section>
