@@ -75,6 +75,15 @@ class PublishResponse(ApiModel):
     status: RunStatus
 
 
+class RejectRunRequest(ApiModel):
+    # Blank is checked in the route so that empty and whitespace-only share one code (D-57).
+    reason: str
+
+
+class RejectRunResponse(ApiModel):
+    status: RunStatus
+
+
 class ReportListItem(ApiModel):
     run_id: UUID
     run_no: str
