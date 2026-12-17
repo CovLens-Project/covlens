@@ -5,6 +5,7 @@ except where a test counts calls.
 """
 
 import datetime as dt
+import json
 from decimal import Decimal
 from typing import Any
 
@@ -32,14 +33,13 @@ from covlens.graph.nodes import explain
 from covlens.graph.state import RunState
 from covlens.llm.calllog import InMemoryCallLog
 from covlens.llm.fake import FakeBackend, FakeReply
-from covlens.llm.schemas import (
-    Hypothesis as LlmHypothesis,
-)
+from covlens.llm.schemas import Hypothesis as LlmHypothesis
 from covlens.llm.schemas import (
     HypothesisSet,
     Interpretation,
     QueryActualsArgs,
     QueryActualsCheck,
+    QuestionSet,
     Threshold,
 )
 from covlens.search.embedder import FakeEmbedder
@@ -229,6 +229,39 @@ async def test_residual_over_ten_percent_is_unexplained_and_asks(
     assert exp.unexplained is True
     assert len(await rows(sessions, Question, explanation_id=exp.id)) >= 1
     assert [r.task for r in deps.call_log.records if r.task == "questions"] == ["questions"]  # type: ignore[union-attr]
+
+
+async def test_unexplained_finding_with_no_open_hypothesis_still_gets_a_question(
+    vl: World,
+    sessions: Sessions,
+    backend: FakeBackend,
+    deps: NodeDeps,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # I-48 P9: an unexplained finding whose hypotheses were all settled has no open hypothesis
+    # to ask about; 03 §4.7 still wants the questions to grow, so the model is told to ask
+    # what is unexplained, and an empty answer is reported instead of passing silently.
+    make_world(vl)
+    state = await explain_state(vl, sessions)
+    real = explain.factor_inputs
+
+    def drop_notice_only(records: Any) -> Any:
+        inputs = real(records)
+        inputs["outages"] = [o for o in inputs["outages"] if o["outage_id"] != "OUT-2025-03"]
+        return inputs
+
+    monkeypatch.setattr(explain, "factor_inputs", drop_notice_only)
+    script(backend, actuals_check("total_outage_mwh"))  # supported: nothing is left open
+    backend.queue("questions", FakeReply(output=QuestionSet(questions=[])))
+    update = await run_explain(state, sessions, deps)
+    exp = await explanation_of(sessions, vl)
+    assert exp.unexplained is True
+    assert await rows(sessions, Question, explanation_id=exp.id) == []
+    assert [w["code"] for w in update["warnings"]] == ["no_questions"]
+    (asked,) = [r for r in backend.requests if r.spec.name == "questions"]
+    body = json.loads(asked.payload.input)
+    assert body["open_hypotheses"] == [] and body["finding"]["unexplained"] is True
+    assert "unexplained" in asked.system_prompt and "최소 하나" in asked.system_prompt
 
 
 async def test_no_supported_hypothesis_is_unexplained(

@@ -41,19 +41,27 @@ NODE = "draft"
 ACTOR = "system:draft"
 # One regeneration with the problems as feedback, then a person decides (03 §4.8).
 MAX_REGENERATIONS = 1
+# An answer cut at max_tokens would be cut again if sent unchanged, so it is asked again once,
+# shorter (I-48 P6). With the regeneration this caps the calls of one finding.
+MAX_TRUNCATION_RETRIES = 1
+MAX_CALLS_PER_ITEM = 1 + MAX_REGENERATIONS + MAX_TRUNCATION_RETRIES
+TRUNCATION_FEEDBACK = (
+    "the previous answer was cut off: write one paragraph of at most 6 short sentences"
+)
 
 
 def _paragraphs(item_key: str, answer: DraftParagraphs) -> list[DraftParagraphOut]:
-    return [
-        DraftParagraphOut(
-            item_key=item_key,
-            sentences=[
-                DraftSentenceOut(sentence=s.sentence, evidence_ids=list(s.evidence_ids))
-                for s in paragraph
-            ],
-        )
+    """One section per finding: the code names the sections, the model only fills them (I-48 P8).
+
+    The model may write several paragraphs for the finding; they become one section, in order,
+    so a key never appears twice in the draft.
+    """
+    sentences = [
+        DraftSentenceOut(sentence=s.sentence, evidence_ids=list(s.evidence_ids))
         for paragraph in answer.paragraphs
+        for s in paragraph
     ]
+    return [DraftParagraphOut(item_key=item_key, sentences=sentences)]
 
 
 async def _generate(
@@ -70,7 +78,10 @@ async def _generate(
     feedback: list[str] = []
     paragraphs: list[DraftParagraphOut] = []
     regenerations = 0
-    for attempt in range(MAX_REGENERATIONS + 1):
+    truncations = 0
+    calls = 0
+    while calls < MAX_CALLS_PER_ITEM:
+        calls += 1
         payload = build_draft_payload(
             item.summary, item.hypotheses, item.refs, item.decisions, prior_feedback=feedback
         )
@@ -79,6 +90,10 @@ async def _generate(
             if not isinstance(answer, DraftParagraphs):
                 raise TypeError("draft_paragraphs answer has the wrong type")
         except LlmError as exc:
+            if getattr(exc, "outcome", "") == "max_tokens" and truncations < MAX_TRUNCATION_RETRIES:
+                truncations += 1
+                feedback = [TRUNCATION_FEEDBACK]
+                continue
             warnings.append(
                 {
                     "source": NODE,
@@ -92,7 +107,7 @@ async def _generate(
             return paragraphs or [DraftParagraphOut(item_key=item_key, sentences=[])], regenerations
         paragraphs = _paragraphs(item_key, answer)
         issues = issues_of(DraftSections(basis_hash="", paragraphs=paragraphs), basis)
-        if not issues or attempt == MAX_REGENERATIONS:
+        if not issues or regenerations == MAX_REGENERATIONS:
             break
         feedback = feedback_lines(issues)
         regenerations += 1

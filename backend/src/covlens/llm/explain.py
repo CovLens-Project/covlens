@@ -332,13 +332,19 @@ def load_forbidden_phrases() -> list[str]:
 _KO_REF = re.compile(r"제\s*\d+(?:\.\d+)*\s*(?:조|항|호)(?:\s*제?\s*\d+\s*(?:항|호))*")
 # Calendar labels name a period; they are not computed values. Full dates are still checked.
 _CALENDAR_LABEL = re.compile(r"(?<!\d)\d{1,4}\s*(?:년|월|분기)|\bQ[1-4]\b")
+# Item and outage ids ("OUT-2025-02", "completion_obligation"): their digits name a thing, they
+# are not values the code computed (I-48 P7). Runs of ASCII only, so Korean particles end them.
+# Not when a digit group follows ("MWh-9,817,920" is a unit and a number, not an ID).
+_ID_TOKEN = re.compile(r"(?<![A-Za-z\d_])[A-Za-z][A-Za-z\d_]*(?:-[A-Za-z\d_]+)++(?![,.]\d)")
 _NUMBER = re.compile(rf"(?<![A-Za-z\d.,])({NUM})(\s*(?:%|퍼센트))?")
 
 
 def extract_numbers(sentence: str) -> tuple[list[date], list[tuple[str, bool]]]:
     """Dates, then (number text, is_percent) pairs. Dates and references are not loose numbers."""
-    dates_found = dates_with_spans(sentence)
-    rest = blank(sentence, [span for _, span, _ in dates_found])
+    # Ids go first: "OUT-2025-03" would otherwise read as a year-month date.
+    rest = blank(sentence, [m.span() for m in _ID_TOKEN.finditer(sentence)])
+    dates_found = dates_with_spans(rest)
+    rest = blank(rest, [span for _, span, _ in dates_found])
     for pattern in (REF_KEYWORD, REF_BARE, _KO_REF, _CALENDAR_LABEL):
         rest = blank(rest, [m.span() for m in pattern.finditer(rest)])
     numbers = [(m[1], m[2] is not None) for m in _NUMBER.finditer(rest)]
