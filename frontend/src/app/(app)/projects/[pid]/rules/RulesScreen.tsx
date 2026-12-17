@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { MappingStatusBadge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill, groupDecimal, unitName } from "../../../../../lib/format";
+import { fill, groupDecimal, metricName, unitName } from "../../../../../lib/format";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { AlertPolicy } from "./AlertPolicy";
@@ -62,7 +62,7 @@ function ConsistencyTable({ items }: { items: readonly MappingOut[] }) {
       </p>
       <Table
         columns={[
-          { key: "metric", header: m("col_item"), render: (x: MappingOut) => <strong>{x.metric}</strong> },
+          { key: "metric", header: m("col_item"), render: (x: MappingOut) => <strong>{metricName(x.metric)}</strong> },
           { key: "model", header: m("col_excel_value"), render: (x: MappingOut) => withUnit(x.consistency?.model_value ?? x.value, x.unit) },
           { key: "contract", header: m("col_contract_value"), render: (x: MappingOut) => withUnit(x.consistency?.contract_value, x.unit) },
           {
@@ -88,7 +88,7 @@ function MappingsTable({ pid }: { pid: string }) {
   const columns: readonly Column<MappingOut>[] = [
     { key: "metric", header: m("col_metric"), render: (x) => (
         <Link className={styles.link} href={`/projects/${pid}/rules/mappings/${x.id}`}>
-          {x.metric}
+          {metricName(x.metric)}
         </Link>
       ),
     },

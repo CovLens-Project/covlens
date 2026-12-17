@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, periodText } from "./format";
+import { formatNumber, groupDecimal, formatShortDateTime, joinMeta, metricName, periodText } from "./format";
 
 describe("formatNumber", () => {
   it("groups thousands and keeps the sign and the server's decimals", () => {
@@ -43,5 +43,13 @@ describe("formatShortDateTime", () => {
   it("reads a UTC instant in Korea time (UTC+9), across midnight too", () => {
     expect(formatShortDateTime("2026-12-17T02:31:00Z")).toBe("12-17 11:31");
     expect(formatShortDateTime("2026-12-17T16:05:00Z")).toBe("12-18 01:05");
+  });
+});
+
+describe("metricName", () => {
+  it("reads a known metric key in Korean and leaves an unknown one as it is", () => {
+    expect(metricName("availability_pct")).toBe("가용률");
+    expect(metricName("outage_hours")).toBe("정전 시간");
+    expect(metricName("never_seen_metric")).toBe("never_seen_metric");
   });
 });

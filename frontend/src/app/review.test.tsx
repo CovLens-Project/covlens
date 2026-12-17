@@ -98,6 +98,12 @@ describe("checklist", () => {
     expect(card.textContent).not.toMatch(/\bdays\b|\bhours\b|\bmonths\b|-152|152 일/);
   });
 
+  it("writes the residual share as a percentage in the hypotheses basis", async () => {
+    render(wrap(<ChecklistScreen rid={RID_R2} />));
+    const card = await openCard("원인 분석: 원인 미확정");
+    await waitFor(() => expect(card.textContent).toContain(L.review.b_residual.replace("{value}", "40%")));
+  });
+
   it("links to the whole findings table", async () => {
     render(wrap(<ChecklistScreen rid={RID_R2} />));
     await screen.findByRole("article", { name: "가용률" });

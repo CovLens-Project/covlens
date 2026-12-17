@@ -5,6 +5,7 @@ import { Table } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
+import { metricName } from "../../../../../lib/format";
 import styles from "../../projects.module.css";
 
 const r = (key: string) => labelFor("rules", key);
@@ -41,7 +42,7 @@ export function AlertPolicy({ pid }: { pid: string }) {
       <h3>{r("policy_factor_tree")}</h3>
       <Table
         columns={[
-          { key: "metric", header: r("col_metric"), render: (x) => x.metric },
+          { key: "metric", header: r("col_metric"), render: (x) => metricName(x.metric) },
           { key: "by", header: r("col_decompose"), render: (x) => x.decompose_by },
           { key: "res", header: r("col_residual"), render: (x) => x.residual_threshold_ratio },
         ]}

@@ -16,7 +16,7 @@ import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
-import { codFacts, complianceGap, consistencyLabel, delayText, describeEvidence, show, showQuantity } from "../findings/format";
+import { codFacts, complianceGap, consistencyLabel, delayText, describeEvidence, ratioAsPercent, show, showQuantity, valueShower } from "../findings/format";
 import styles from "./review.module.css";
 import { t } from "./format";
 
@@ -63,7 +63,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       title: t("b_model"),
       body: (
         <p className={styles.qv}>
-          {show(f.consistency?.model_value)}
+          {valueShower(f)(f.consistency?.model_value)}
           {cells.map((e) => (
             <span key={e.evidence_id} className={styles.cell}>
               {describeEvidence(e)}
@@ -78,7 +78,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       title: t("b_actual"),
       body: (
         <p className={styles.qv}>
-          <strong>{show(codFacts(f)?.actualCod ?? f.compliance.value)}</strong>
+          <strong>{valueShower(f)(codFacts(f)?.actualCod ?? f.compliance.value)}</strong>
           {rows.length > 0 ? <span className={runStyles.muted}> · {rows.map((e) => describeEvidence(e)).join(" · ")}</span> : null}
         </p>
       ),
@@ -110,7 +110,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
               {h.text} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
             </li>
           ))}
-          {ex?.residual_ratio != null ? <li className={runStyles.muted}>{fill(t("b_residual"), { value: ex.residual_ratio })}</li> : null}
+          {ex?.residual_ratio != null ? <li className={runStyles.muted}>{fill(t("b_residual"), { value: ratioAsPercent(ex.residual_ratio) })}</li> : null}
         </ul>
       ),
     });
@@ -183,15 +183,15 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
               <dl>
                 <div>
                   <dt>{t("base_value")}</dt>
-                  <dd>{cod ? show(cod.contractCod) : show(f.compliance?.threshold ?? f.consistency?.contract_value)}</dd>
+                  <dd>{cod ? show(cod.contractCod) : valueShower(f)(f.compliance?.threshold ?? f.consistency?.contract_value)}</dd>
                 </div>
                 <div>
                   <dt>{t("model_assume")}</dt>
-                  <dd>{show(modelValue)}</dd>
+                  <dd>{valueShower(f)(modelValue)}</dd>
                 </div>
                 <div>
                   <dt>{t("actual_value")}</dt>
-                  <dd className={styles.big}>{cod ? show(cod.actualCod) : f.compliance?.value != null ? show(f.compliance.value) : <span className={runStyles.muted}>{t("na")}</span>}</dd>
+                  <dd className={styles.big}>{cod ? show(cod.actualCod) : f.compliance?.value != null ? valueShower(f)(f.compliance.value) : <span className={runStyles.muted}>{t("na")}</span>}</dd>
                 </div>
                 <div>
                   <dt>{t("deviation")}</dt>

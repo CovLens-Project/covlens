@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatThreshold } from "./format";
+import { formatCondition, formatThreshold } from "./format";
 
 describe("formatThreshold", () => {
   it("shows value and unit, then the other keys, and leaves out null or missing ones", () => {
@@ -7,5 +7,26 @@ describe("formatThreshold", () => {
     expect(formatThreshold({ value: 90, upper: null, lower: undefined })).toBe("90");
     expect(formatThreshold({ upper: null })).toBe("");
     expect(formatThreshold({ value: null, lower: 1 })).toBe("lower=1");
+  });
+});
+
+describe("formatThreshold units", () => {
+  it("sticks % and Korean units to the number and keeps a space before a symbol unit", () => {
+    expect(formatThreshold({ value: 87, unit: "%" })).toBe("87%");
+    expect(formatThreshold({ value: 87, unit: "pct" })).toBe("87%");
+    expect(formatThreshold({ value: 10, unit: "일" })).toBe("10일");
+    expect(formatThreshold({ value: 10, unit: "days" })).toBe("10일");
+    expect(formatThreshold({ value: 5, unit: "MWh" })).toBe("5 MWh");
+  });
+});
+
+describe("formatCondition", () => {
+  it("reads the comparator as words, and leaves only the value for ==", () => {
+    expect(formatCondition(">=", "87%")).toBe("87% 이상");
+    expect(formatCondition("<=", "10일")).toBe("10일 이하");
+    expect(formatCondition(">", "5")).toBe("5 초과");
+    expect(formatCondition("<", "5")).toBe("5 미만");
+    expect(formatCondition("==", "2030-05-16")).toBe("2030-05-16");
+    expect(formatCondition("~", "5")).toBe("~ 5");
   });
 });

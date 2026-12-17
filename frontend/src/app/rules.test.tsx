@@ -38,7 +38,7 @@ describe("rules list", () => {
     expect(link.getAttribute("href")).toBe(`/projects/${PID_VL}/rules/${RID_REUSED}`);
     const card = link.closest("[data-rule]") as HTMLElement;
     expect(within(card).getByText("AV-01")).toBeTruthy();
-    expect(within(card).getByText(">= 87 %")).toBeTruthy();
+    expect(within(card).getByText("87% 이상")).toBeTruthy();
     expect(card.querySelector('[data-flag="mock"]')).toBeNull();
     expect(screen.getByText(L.rules.group_first)).toBeTruthy();
     expect(screen.getByText(L.rules.group_done)).toBeTruthy();

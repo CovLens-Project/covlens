@@ -46,6 +46,27 @@ export function showQuantity(q: { value: number; unit: string } | null | undefin
   return `${formatNumber(q.value)}${/[가-힣]/.test(name) ? "" : " "}${name}`;
 }
 
+// The detail carries no unit for Compliance/Consistency, but a calc output named *_pct (availability_pct) that equals the
+// compliance value says the value is a percentage; the threshold and the model/contract values of that item share its unit
+// (the compare step builds them as percentages too). Without that record nothing is guessed: no unit is added.
+const PCT_OUTPUT = /(^|_)(pct|percent)$/;
+
+export function isPercentItem(d: Pick<FindingDetail, "calcs" | "compliance">): boolean {
+  const value = d.compliance?.value;
+  if (value === null || value === undefined) return false;
+  return [d.compliance?.calc, ...(d.calcs ?? [])].some((c) => Object.entries(c?.outputs ?? {}).some(([name, out]) => PCT_OUTPUT.test(name) && out === value));
+}
+
+// "86.71%": a percentage sticks to its number; the value itself is the server's, never rounded here.
+export function showPercent(value: number | string | null | undefined): string {
+  return typeof value === "number" ? `${formatNumber(value)}%` : show(value);
+}
+
+// The formatter for the direction values of one finding: with a percent unit when the item's records say so.
+export function valueShower(d: Pick<FindingDetail, "calcs" | "compliance">): (value: number | string | null | undefined) => string {
+  return isPercentItem(d) ? showPercent : show;
+}
+
 export function consistencyLabel(result: string): string {
   const table = new Map<string, string>(Object.entries({ match: labelFor("finding_consistency", "match"), mismatch: labelFor("finding_consistency", "mismatch") }));
   return table.get(result) ?? result;
@@ -140,4 +161,27 @@ export function otherCalcs(d: Pick<FindingDetail, "calcs" | "compliance" | "inte
   if (d.compliance?.calc) shown.add(JSON.stringify(d.compliance.calc));
   for (const r of d.interpretation_results ?? []) if (r.calc) shown.add(JSON.stringify(r.calc));
   return (d.calcs ?? []).filter((c) => !shown.has(JSON.stringify(c)));
+}
+
+// --- cause analysis (explanation) ---
+
+// A ratio the server sends as 0.4 reads as "40%". Only the notation changes; the value is not rounded beyond formatNumber's decimals.
+export function ratioAsPercent(ratio: number): string {
+  return `${formatNumber(ratio * 100)}%`;
+}
+
+export type FactorRow = { key: string; kind: string; name: string; value: number; unit: string };
+
+// The factor rows of an explanation (explain.py `_factor_rows`): largest first, the residual always last.
+// Their shares are not worked out here; the screen shows the values the server stored.
+export function factorRows(factors: readonly Record<string, unknown>[] | null | undefined): FactorRow[] {
+  const rows = (factors ?? []).flatMap((f): FactorRow[] => {
+    const { key, kind, value, unit } = f;
+    if (typeof key !== "string" || typeof kind !== "string" || typeof value !== "number" || typeof unit !== "string") return [];
+    const name =
+      kind === "model_assumption" ? t("factor_model_assumption") : kind === "outage_event" ? fill(t("factor_outage_event"), { key }) : kind === "residual" ? t("factor_residual") : key;
+    return [{ key, kind, name, value, unit }];
+  });
+  const rank = (r: FactorRow) => (r.kind === "residual" ? 1 : 0);
+  return rows.sort((a, b) => rank(a) - rank(b) || b.value - a.value);
 }

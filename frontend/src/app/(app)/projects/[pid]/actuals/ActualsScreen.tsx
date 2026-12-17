@@ -8,6 +8,7 @@ import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
+import { metricName } from "../../../../../lib/format";
 import { ProjectFrame } from "../ProjectHeader";
 import { ReferenceMarket } from "./ReferenceMarket";
 import { OutagesPanel, SeriesPanel, TABLE_ROW_LIMIT } from "./Series";
@@ -92,7 +93,7 @@ export function ActualsScreen({ pid }: { pid: string }) {
               <option value="">{t("f_all_metrics")}</option>
               {metrics.map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  {metricName(m)}
                 </option>
               ))}
             </select>

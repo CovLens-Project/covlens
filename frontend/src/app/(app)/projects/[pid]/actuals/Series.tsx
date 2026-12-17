@@ -4,7 +4,7 @@ import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { bucketAggregateFor } from "../../../../../lib/actualUnits";
-import { fill, formatDateTime, groupDecimal } from "../../../../../lib/format";
+import { fill, formatDateTime, groupDecimal, metricName } from "../../../../../lib/format";
 import styles from "../assetTabs.module.css";
 
 type ActualPoint = components["schemas"]["ActualPoint"];
@@ -34,7 +34,7 @@ function Line({ metric, points }: { metric: string; points: readonly ActualPoint
     .filter((v): v is string => v !== null)
     .join(" ");
   return (
-    <svg role="img" aria-label={fill(t("chart_label"), { metric })} viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" data-testid="series-chart">
+    <svg role="img" aria-label={fill(t("chart_label"), { metric: metricName(metric) })} viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" data-testid="series-chart">
       <polyline points={path} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -104,7 +104,7 @@ export function SeriesPanel({
       {[...byMetric].map(([metric, points]) => (
         <div key={metric} data-metric={metric}>
           <h3>
-            {metric} <small>{fill(t("series_count"), { count: points.length })}</small>
+            {metricName(metric)} <small>{fill(t("series_count"), { count: points.length })}</small>
           </h3>
           <Line metric={metric} points={points} />
           {points.length > TABLE_ROW_LIMIT ? <MonthlyTable buckets={(buckets ?? []).filter((b) => b.metric === metric)} state={monthly} /> : <PointsTable points={points} />}
