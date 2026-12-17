@@ -96,6 +96,7 @@ class JobKind(StrEnum):
     RUN_START = "run.start"
     RUN_RESUME = "run.resume"
     DOCUMENT_INGEST = "document.ingest"
+    CLAUSE_TRANSLATE = "clause.translate"
 
 
 class Role(StrEnum):

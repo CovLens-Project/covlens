@@ -1227,7 +1227,19 @@
     "FORBIDDEN": "이 작업을 할 권한이 없습니다.",
     "RUN_NOT_FAILED": "실패한 실행만 다시 시도할 수 있습니다.",
     "COVERAGE_NOT_FOUND": "이 실행의 커버리지 보고서가 아직 없습니다.",
-    "MAPPING_NOT_FOUND": "모델 매핑을 찾을 수 없습니다."
+    "MAPPING_NOT_FOUND": "모델 매핑을 찾을 수 없습니다.",
+    "CLAUSE_NOT_FOUND": "조항을 찾을 수 없습니다.",
+    "TRANSLATION_NOT_RETRYABLE": "번역이 실패한 조항만 다시 요청할 수 있습니다.",
+    "TRANSLATION_ALREADY_QUEUED": "이 조항의 번역 요청이 이미 접수되어 있습니다.",
+    "VERSION_NOT_IN_DOCUMENT": "비교할 두 판은 모두 이 문서의 판이어야 합니다.",
+    "VERSION_PINNED": "실행에 사용된 판은 삭제할 수 없습니다.",
+    "VERSION_IN_USE": "셀 매핑이 이 판을 가리키고 있어 삭제할 수 없습니다.",
+    "VERSION_INGESTING": "파일을 처리하는 중이라 지금은 삭제할 수 없습니다.",
+    "INGEST_NOT_FAILED": "처리에 실패한 판만 다시 처리할 수 있습니다.",
+    "FIELD_NOT_NULLABLE": "이 항목은 비울 수 없습니다.",
+    "INVALID_VALIDITY_PERIOD": "유효 시작일이 종료일보다 늦을 수 없습니다.",
+    "DOCUMENT_NOT_FOUND": "문서를 찾을 수 없습니다.",
+    "VERSION_NOT_FOUND": "문서 판을 찾을 수 없습니다."
   },
   "invalid_decision_reason": {
     "reason_blank": "사유가 비어 있습니다.",

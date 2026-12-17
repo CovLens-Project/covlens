@@ -441,3 +441,38 @@ async def test_invented_clause_id_invalidates_the_answer_and_ends_check_failed(
     )
     assert summary == TranslationSummary(work=0, reuse=0, failed=0, check_failed=1)
     assert len(backend.requests) == 2
+
+
+async def test_single_clause_retry_sends_only_that_clause_and_retries_check_failed(
+    factory: async_sessionmaker[AsyncSession], version_id: uuid.UUID
+) -> None:
+    other = "MOCK. El plazo de entrega es de 30 días."
+    await seed(factory, version_id, [draft("AT-1", ES_TEXT, "es"), draft("AT-2", other, "es")])
+
+    def drops_numbers(_n: int, body: dict[str, Any]) -> dict[str, Any]:
+        return answer({c["clause_id"]: "숫자 없는 번역" for c in body["clauses"]})
+
+    first, _, _ = await run(factory, version_id, drops_numbers)
+    assert first.check_failed == 2
+
+    async with factory() as session:
+        from covlens.db.models.documents import Clause
+
+        target = (
+            await session.execute(select(Clause).where(Clause.clause_no == "AT-1"))
+        ).scalar_one()
+    backend = Scripted(lambda _n, body: answer({c["clause_id"]: GOOD_ES for c in body["clauses"]}))
+    ctx = LlmContext(log=InMemoryCallLog(), backend=backend, node="clause.translate")
+    async with factory() as session:
+        again = await translate_document_clauses(
+            session, version_id, ctx=ctx, only_clause_id=target.id
+        )
+        await session.commit()
+
+    assert again == TranslationSummary(work=1)
+    assert len(backend.requests) == 1
+    assert json.loads(backend.requests[0].payload.input)["clauses"][0]["clause_id"] == "AT-1"
+    assert len(json.loads(backend.requests[0].payload.input)["clauses"]) == 1
+    stored = await rows(factory)
+    assert stored[hash_clause_text(ES_TEXT)].status == "done"
+    assert stored[hash_clause_text(other)].status == "check_failed"  # untouched

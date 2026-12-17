@@ -176,5 +176,7 @@ async def test_registry_has_all_three_job_kinds() -> None:
     handlers: Any = build_handlers(object(), object(), NodeDeps())  # type: ignore[arg-type]
     assert {JobKind.RUN_START, JobKind.RUN_RESUME, JobKind.DOCUMENT_INGEST} <= set(handlers)
     assert set(make_ingest_handlers(object(), NodeDeps(), max_attempts=1)) == {  # type: ignore[arg-type]
-        JobKind.DOCUMENT_INGEST
+        JobKind.DOCUMENT_INGEST,
+        JobKind.CLAUSE_TRANSLATE,
     }
+    assert set(handlers) == set(JobKind)  # an enqueued kind without a handler would fail (I-47)
