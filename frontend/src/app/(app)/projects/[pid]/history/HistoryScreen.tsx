@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
@@ -11,6 +12,8 @@ import { AssetThumb } from "../../AssetThumb";
 import { ProjectFrame, useProject } from "../ProjectHeader";
 import { useAssetRuns } from "../useAssetRuns";
 import styles from "../assetTabs.module.css";
+import runStyles from "../../../history/history.module.css";
+import { RunDetailPanel, stageOf } from "../../../history/HistoryScreen";
 
 type RunSummary = components["schemas"]["RunSummary"];
 type ReportListItem = components["schemas"]["ReportListItem"];
@@ -18,7 +21,12 @@ type AssetType = components["schemas"]["AssetType"];
 
 const t = (key: string) => labelFor("projects", key);
 
+const hist = (key: string) => labelFor("history", key);
+
 export function HistoryScreen({ pid }: { pid: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
   const project = useProject(pid);
   const runs = useAssetRuns(pid);
   const reports = useQuery({ queryKey: ["reports", { project_id: pid }], queryFn: () => api.get("/v1/reports", { query: { project_id: pid } }) });
@@ -31,18 +39,31 @@ export function HistoryScreen({ pid }: { pid: string }) {
     </span>
   );
 
+  // The selected run lives in the URL like the analysis history screen (frontend/CLAUDE.md).
+  const items = runs.data?.items ?? [];
+  const selected = items.find((r) => r.id === search.get("run")) ?? items[0];
+  const select = (id: string) => {
+    const next = new URLSearchParams(search.toString());
+    next.set("run", id);
+    router.replace(`${pathname}?${next.toString()}`);
+  };
+  const reportOf = (rid: string) => (reports.data?.items ?? []).find((x) => x.run_id === rid && x.published && !x.superseded) ?? (reports.data?.items ?? []).find((x) => x.run_id === rid);
+
   const runColumns: readonly Column<RunSummary>[] = [
     {
       key: "run",
       header: t("col_run"),
       render: (r) => (
-        <Link className={styles.strong} href={`/runs/${r.id}/progress`}>
+        <button type="button" className={runStyles.runBtn} onClick={() => select(r.id)}>
           {r.run_no}
-        </Link>
+        </button>
       ),
     },
     { key: "asset", header: t("col_asset"), render: () => asset },
     { key: "period", header: t("col_target_period"), render: (r) => periodByRun.get(r.id) },
+    { key: "reason", header: hist("col_reason"), render: (r) => (r.reason ? labelFor("check_reason", r.reason) : hist("none")) },
+    { key: "rules", header: hist("col_rules"), render: (r) => r.rules_label ?? hist("none") },
+    { key: "stage", header: hist("col_stage"), render: (r) => stageOf(r.status) },
     { key: "status", header: t("col_status"), render: (r) => <span className={styles.tag}>{labelFor("run_status", r.status)}</span> },
     { key: "at", header: t("col_run_at"), render: (r) => formatDateTime(r.created_at) },
   ];
@@ -74,10 +95,11 @@ export function HistoryScreen({ pid }: { pid: string }) {
               <b>{t("no_checks")}</b>
             </div>
           ) : (
-            <Table columns={runColumns} rows={runs.data.items} rowKey={(r) => r.id} emptyText={t("no_checks")} />
+            <Table columns={runColumns} rows={runs.data.items} rowKey={(r) => r.id} emptyText={t("no_checks")} selectedKey={selected?.id} />
           )
         ) : null}
       </section>
+      {selected ? <RunDetailPanel key={selected.id} run={selected} runs={items} report={reportOf(selected.id)} assetName={name} type={type} /> : null}
       <section className={styles.panel} aria-labelledby="hist-reports">
         <h2 id="hist-reports">{t("reports_title")}</h2>
         {reports.isError ? <p role="alert">{reports.error.message}</p> : null}

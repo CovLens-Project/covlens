@@ -11,6 +11,7 @@ import { AssetThumb } from "../projects/AssetThumb";
 import { stateOf, t, TONE, type InboxState } from "./format";
 import { EmptyBox } from "../reports/EmptyBox";
 import reportStyles from "../reports/reports.module.css";
+import { PreDecisions } from "./PreDecisions";
 import styles from "./inbox.module.css";
 
 type FollowUpRow = components["schemas"]["FollowUpRow"];
@@ -84,6 +85,7 @@ export function InboxScreen() {
         <h1>{t("title")}</h1>
         <p className={styles.sub}>{t("intro")}</p>
       </div>
+      <PreDecisions />
       <section className={styles.panel}>
         <div className={reportStyles.hfbar}>
           <label>

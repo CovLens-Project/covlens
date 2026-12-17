@@ -60,8 +60,16 @@ function MappingsTable({ pid }: { pid: string }) {
     },
     { key: "note", header: m("col_note"), render: (x) => x.definition_note ?? <span className={styles.muted}>{m("no_note")}</span> },
   ];
+  const proposed = list.data?.items.filter((x) => x.status === "proposed").length ?? 0;
   return (
     <>
+      <div className={styles.panelHeadRow}>
+        <h2>{r("subtab_mappings")}</h2>
+        <span className={styles.row}>
+          <span className={styles.reqBadge}>{r("required")}</span>
+          {proposed > 0 ? <span className={styles.reqBadge}>{labelFor("rule_status", "pending_approval")} {proposed}</span> : null}
+        </span>
+      </div>
       {list.isPending ? <p role="status">{labelFor("projects", "loading")}</p> : null}
       {list.isError ? <ErrorLine error={list.error} /> : null}
       {list.data ? <Table columns={columns} rows={list.data.items} rowKey={(x) => x.id} emptyText={m("empty")} /> : null}
@@ -97,12 +105,15 @@ export function RulesScreen({ pid }: { pid: string }) {
       </div>
       {tab === "rules" ? (
         <section className={styles.panel}>
-          <h2>{r("approve_title")}</h2>
+          <div className={styles.panelHeadRow}>
+            <h2>{r("approve_title")}</h2>
+            <span className={styles.reqBadge}>{r("required")}</span>
+          </div>
           <RuleCards pid={pid} status={status} statuses={RULE_STATUSES} onStatus={(s) => setParam("status", s)} />
         </section>
       ) : (
         <section className={styles.panel}>
-          <h2>{r(`subtab_${tab}`)}</h2>
+          {tab === "alert_policy" ? <h2>{r(`subtab_${tab}`)}</h2> : null}
           {tab === "mappings" ? <MappingsTable pid={pid} /> : null}
           {tab === "alert_policy" ? <AlertPolicy pid={pid} /> : null}
         </section>

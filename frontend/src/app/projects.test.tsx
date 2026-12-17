@@ -92,12 +92,12 @@ describe("project list and overview", () => {
 
   it("lists the asset's recent checks with a per-period verdict summary and links every tab", async () => {
     render(wrap(<ProjectOverview pid={PID_VL} />));
-    expect(await screen.findByText(L.projects.recent_checks)).toBeTruthy();
+    expect(await screen.findByText(L.projects.now_checking)).toBeTruthy();
     const r2 = (await screen.findByText("VL-001-R2")).closest("[data-run]") as HTMLElement;
     expect(within(r2).getByText(L.verdict.suspected_breach)).toBeTruthy();
     expect(screen.getByRole("link", { name: "VL-001-R2" }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/progress");
-    expect(screen.getByText(L.projects.period_summary)).toBeTruthy();
-    expect(screen.getByRole("link", { name: L.projects.to_history }).getAttribute("href")).toBe(`/projects/${PID_VL}/history`);
+    expect(screen.getByText(L.projects.other_periods)).toBeTruthy();
+    expect(screen.getByRole("link", { name: new RegExp(`^${L.projects.open_findings_short}`) }).getAttribute("href")).toBe("/runs/90000000-0000-4000-8000-0000000000f2/findings");
     for (const [label, path] of [
       [L.projects.tab_documents, "/documents"],
       [L.projects.tab_rules, "/rules"],

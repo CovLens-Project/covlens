@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { labelFor } from "../../../../components/ui/labels";
-import { fill } from "../../../../lib/format";
+import { fill, formatDateTime } from "../../../../lib/format";
 import { ProjectFrame, useProject } from "./ProjectHeader";
 import { useAssetRuns } from "./useAssetRuns";
 import styles from "./assetTabs.module.css";
@@ -75,17 +75,18 @@ function Overview({ pid }: { pid: string }) {
         <div>
           <span className={styles.ovKick}>
             <i />
-            <span id="ov-recent">{t("recent_checks")}</span>
+            <span id="ov-recent">{t("now_checking")}</span>
           </span>
           <h3>{periodOf(latest)}</h3>
           <p className={styles.ovMeta}>
-            <Link href={`/runs/${latest.id}/progress`}>{latest.run_no}</Link> · {labelFor("run_status", latest.status)}
+            <Link href={`/runs/${latest.id}/progress`}>{latest.run_no}</Link> · {labelFor("run_status", latest.status)} · {fill(t("received_at"), { time: formatDateTime(latest.created_at) })}
           </p>
         </div>
         <div>
           <div className={styles.ovNums}>
             {COUNT_ORDER.map((v) => (
-              <div key={v} className={`${styles.ovNum} ${latest.counts[v] > 0 ? STATE[v] : ""}`}>
+              <div key={v} className={`${styles.ovNum} ${latest.counts[v] > 0 ? STATE[v] : ""}`}
+                data-on={latest.counts[v] > 0}>
                 <b>{latest.counts[v]}</b>
                 <span>{labelFor("verdict", v)}</span>
               </div>
@@ -98,15 +99,15 @@ function Overview({ pid }: { pid: string }) {
           </div>
         </div>
         <div className={styles.ovAct}>
-          {nextTest ? <small>{fill(t("next_test_on"), { date: nextTest })}</small> : null}
-          <Link className={`${styles.btn} ${styles.btnSmall}`} href={`/projects/${pid}/history`}>
-            {t("to_history")} <span aria-hidden="true">→</span>
+          <Link className={`${styles.btn} ${styles.btnPrimary}`} href={`/runs/${latest.id}/findings`}>
+            {t("open_findings_short")} <span aria-hidden="true">→</span>
           </Link>
+          {nextTest ? <small>{fill(t("next_test_on"), { date: nextTest })}</small> : null}
         </div>
       </div>
       {others.length > 0 ? (
         <div className={styles.ovList}>
-          <h4>{t("period_summary")}</h4>
+          <h4>{t("other_periods")}</h4>
           <ol>
             {others.map((r) => (
               <li key={r.id} className={`${styles.ovRow} ${(worstOf(r) ? STATE[worstOf(r) as Verdict] : styles.stNone)}`} data-run={r.run_no}>

@@ -10,6 +10,8 @@ import { fill } from "../../../../lib/format";
 import { AssetForm } from "../AssetForm";
 import { AssetThumb } from "../AssetThumb";
 import styles from "../projects.module.css";
+import tabStyles from "./assetTabs.module.css";
+import Link from "next/link";
 
 const t = (key: string) => labelFor("projects", key);
 
@@ -52,6 +54,23 @@ function tailOf(key: TabKey, p: ProjectDetail | undefined): string | undefined {
   }
 }
 
+// Team screen's grey strip under the tabs: shown on every tab while a person still has review items to open.
+function ReviewBand({ project }: { project: ProjectDetail | undefined }) {
+  const pending = project?.review_pending ?? 0;
+  const run = project?.latest_run;
+  if (!project || pending <= 0 || !run) return null;
+  return (
+    <div className={tabStyles.reviewBand} role="status">
+      <p>
+        <b>{t("review_band_title")}</b> · {fill(t("review_band_text"), { count: pending })}
+      </p>
+      <Link className={`${tabStyles.btn} ${tabStyles.btnPrimary}`} href={`/runs/${run.id}/review`}>
+        {t("open_first_review")} <span aria-hidden="true">→</span>
+      </Link>
+    </div>
+  );
+}
+
 export function ProjectFrame({ pid, active, children }: { pid: string; active: TabKey; children: ReactNode }) {
   const project = useProject(pid);
   const [editing, setEditing] = useState(false);
@@ -77,6 +96,7 @@ export function ProjectFrame({ pid, active, children }: { pid: string; active: T
       </div>
       {project.isError ? <p role="alert" className={styles.error}>{project.error.message}</p> : null}
       <Tabs tabs={tabs} current={active} label={t("tabs_label")} />
+      <ReviewBand project={project.data} />
       {children}
       {editing && project.data ? <AssetForm project={project.data} onClose={() => setEditing(false)} /> : null}
     </div>
