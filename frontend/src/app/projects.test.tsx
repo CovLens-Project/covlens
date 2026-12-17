@@ -345,7 +345,7 @@ describe("document detail", () => {
   it("offers no page button for a non-redistributable version and shows the failure", async () => {
     resetNavigation(`/projects/${PID_VL}/documents/${DID_FAILED}`);
     render(wrap(<DocumentDetailScreen pid={PID_VL} did={DID_FAILED} />));
-    expect(await screen.findByText(/mock extraction failed/)).toBeTruthy();
+    expect(await screen.findByText(/text extraction failed/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /쪽 그림/ })).toBeNull();
     expect(VID_FAILED).toBeTruthy();
   });

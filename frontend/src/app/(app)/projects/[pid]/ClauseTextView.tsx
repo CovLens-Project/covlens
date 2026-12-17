@@ -1,6 +1,7 @@
 "use client";
 
 import type { components } from "@covlens/contracts";
+import type { ReactNode } from "react";
 import { labelFor } from "../../../../components/ui/labels";
 import styles from "../projects.module.css";
 
@@ -22,7 +23,10 @@ export function MachineTag() {
 
 export type ClauseTranslation = { status: TranslationStatus; text_ko?: string | null; check_notes?: readonly string[] | null };
 
-function Translation({ excerpt, translation: tr }: { excerpt: string; translation: ClauseTranslation }) {
+// `action` and `statusText` let the document screen put the "request again" button and the "translating" state next to a failed translation.
+export type TranslationExtras = { action?: ReactNode; statusText?: string };
+
+function Translation({ excerpt, translation: tr, extras }: { excerpt: string; translation: ClauseTranslation; extras?: TranslationExtras }) {
   const showStatus = tr.status !== "done";
   return (
     <div data-translation-status={tr.status}>
@@ -36,7 +40,8 @@ function Translation({ excerpt, translation: tr }: { excerpt: string; translatio
           <p className={styles.muted}>{t("no_translation")}</p>
         </>
       )}
-      {showStatus ? <p role="status">{labelFor("translation_status", tr.status)}</p> : null}
+      {showStatus ? <p role="status">{extras?.statusText ?? labelFor("translation_status", tr.status)}</p> : null}
+      {extras?.action ?? null}
       {tr.status === "check_failed" && tr.check_notes && tr.check_notes.length > 0 ? (
         <ul aria-label={t("check_notes")}>
           {tr.check_notes.map((n) => (
@@ -50,13 +55,13 @@ function Translation({ excerpt, translation: tr }: { excerpt: string; translatio
 
 // Shared by the document detail and the rule evidence panel so both show the same
 // source / Korean / side-by-side views with the machine-translation tag.
-export function ClauseText({ view, excerpt, translation }: { view: View; excerpt: string; translation: ClauseTranslation }) {
+export function ClauseText({ view, excerpt, translation, extras }: { view: View; excerpt: string; translation: ClauseTranslation; extras?: TranslationExtras }) {
   if (view === "source") return <p className={styles.clauseText}>{excerpt}</p>;
-  if (view === "ko") return <Translation excerpt={excerpt} translation={translation} />;
+  if (view === "ko") return <Translation excerpt={excerpt} translation={translation} extras={extras} />;
   return (
     <div className={styles.cols}>
       <p className={styles.clauseText}>{excerpt}</p>
-      <Translation excerpt={excerpt} translation={translation} />
+      <Translation excerpt={excerpt} translation={translation} extras={extras} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -8,10 +8,17 @@ import type { components } from "@covlens/contracts";
 import { Badge, Button } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
+import { useSession } from "../../../../../../lib/auth";
+import { errorText } from "../../../../../../lib/errors";
+import { POLL_INTERVAL_MS } from "../../../../../../lib/polling";
+import { hasRole } from "../../../../../../lib/roles";
 import { fill } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView, type View } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
+import { CompareDialog } from "./CompareDialog";
+import { DeleteVersionDialog } from "./DeleteVersionDialog";
+import { EditDialog } from "./EditDialog";
 import { NotRedistributable, PageImageDialog, SourceLink } from "./PageImageDialog";
 
 type ClauseOut = components["schemas"]["ClauseOut"];
@@ -55,8 +62,27 @@ function ClauseHead({ clause, canShowImage, onPage }: { clause: ClauseOut; canSh
   );
 }
 
-function Clauses({ version, view, q, sourceUrl }: { version: DocumentVersionOut; view: View; q: string; sourceUrl: string | null | undefined }) {
+// A failed or check-failed translation can be asked for again; once accepted the clause reads "translating" (D-47).
+function RetryTranslation({ cid, onAccepted }: { cid: string; onAccepted: () => void }) {
+  const retry = useMutation({ mutationFn: () => api.post("/v1/clauses/{cid}/translation", { params: { cid } }), onSuccess: onAccepted });
+  return (
+    <p>
+      <Button size="sm" disabled={retry.isPending} onClick={() => retry.mutate()}>
+        {t("retry_translation")}
+      </Button>
+      {retry.isError ? (
+        <span role="alert" className={styles.error}>
+          {" "}
+          {errorText(retry.error, t("retry_translation_error"))}
+        </span>
+      ) : null}
+    </p>
+  );
+}
+
+function Clauses({ version, view, q, sourceUrl, canEdit }: { version: DocumentVersionOut; view: View; q: string; sourceUrl: string | null | undefined; canEdit: boolean }) {
   const [page, setPage] = useState<number | null>(null);
+  const [requested, setRequested] = useState<ReadonlySet<string>>(new Set());
   const ready = version.ingest_status === "done";
   const query = useQuery({
     queryKey: ["clauses", version.id, q],
@@ -65,6 +91,13 @@ function Clauses({ version, view, q, sourceUrl }: { version: DocumentVersionOut;
       api.get("/v1/document-versions/{vid}/clauses", { params: { vid: version.id }, query: { q: q === "" ? undefined : q } }),
   });
   if (!ready) return <p className={styles.muted}>{t("not_ready")}</p>;
+  function translationExtras(c: ClauseOut) {
+    const failed = c.translation.status === "failed" || c.translation.status === "check_failed";
+    if (!failed) return undefined;
+    if (requested.has(c.id)) return { statusText: t("translating") };
+    if (!canEdit) return undefined;
+    return { action: <RetryTranslation cid={c.id} onAccepted={() => setRequested((prev) => new Set(prev).add(c.id))} /> };
+  }
   return (
     <>
       {!version.redistributable ? <NotRedistributable sourceUrl={sourceUrl} /> : null}
@@ -79,7 +112,7 @@ function Clauses({ version, view, q, sourceUrl }: { version: DocumentVersionOut;
       {query.data?.items.map((c) => (
         <article key={c.id} className={styles.clause} data-clause={c.clause_no}>
           <ClauseHead clause={c} canShowImage={version.redistributable} onPage={setPage} />
-          <ClauseText view={view} excerpt={c.excerpt} translation={c.translation} />
+          <ClauseText view={view} excerpt={c.excerpt} translation={c.translation} extras={translationExtras(c)} />
         </article>
       ))}
       {page !== null ? <PageImageDialog vid={version.id} page={page} sourceUrl={sourceUrl} onClose={() => setPage(null)} /> : null}
@@ -94,7 +127,22 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
   const view = parseView(search.get("view"));
   const q = search.get("q") ?? "";
   const [text, setText] = useState(q);
-  const detail = useQuery({ queryKey: ["document", did], queryFn: () => api.get("/v1/documents/{did}", { params: { did } }) });
+  const { session } = useSession();
+  const canEdit = hasRole(session?.user.role, "operator");
+  const [dialog, setDialog] = useState<"compare" | "edit" | "delete" | null>(null);
+  const client = useQueryClient();
+  const detail = useQuery({
+    queryKey: ["document", did],
+    queryFn: () => api.get("/v1/documents/{did}", { params: { did } }),
+    // Polls while a version is waiting or running, so a retried version walks through to done.
+    refetchInterval: (query) => (query.state.data?.versions.some((v) => v.ingest_status === "queued" || v.ingest_status === "running") ? POLL_INTERVAL_MS : false),
+  });
+  const retryIngest = useMutation({
+    mutationFn: (vid: string) => api.post("/v1/document-versions/{vid}/ingest:retry", { params: { vid } }),
+    onSuccess: async () => {
+      await Promise.all([client.invalidateQueries({ queryKey: ["document", did] }), client.invalidateQueries({ queryKey: ["documents", pid] })]);
+    },
+  });
 
   function setParam(key: "view" | "q" | "version", value: string) {
     const next = new URLSearchParams(search.toString());
@@ -158,7 +206,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
                
               </p>
             ) : null}
-            {failures.length > 0 ? (
+            {failures.length > 0 || version?.ingest_status === "failed" ? (
               <div role="alert" className={styles.error}>
                 <strong>{d("ingest_failures")}</strong>
                 <ul>
@@ -168,6 +216,19 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
                     </li>
                   ))}
                 </ul>
+                {canEdit && version?.ingest_status === "failed" ? (
+                  <Button kind="primary" disabled={retryIngest.isPending} onClick={() => retryIngest.mutate(version.id)}>
+                    {retryIngest.isPending ? d("retry_ingest_busy") : d("retry_ingest")}
+                  </Button>
+                ) : null}
+                {retryIngest.isError ? <p>{errorText(retryIngest.error, d("retry_ingest_error"))}</p> : null}
+              </div>
+            ) : null}
+            {canEdit || doc.versions.length > 1 ? (
+              <div className={styles.row}>
+                {doc.versions.length > 1 ? <Button onClick={() => setDialog("compare")}>{d("compare_button")}</Button> : null}
+                {canEdit ? <Button onClick={() => setDialog("edit")}>{d("edit_button")}</Button> : null}
+                {canEdit && version ? <Button onClick={() => setDialog("delete")}>{d("delete_button")}</Button> : null}
               </div>
             ) : null}
           </section>
@@ -180,8 +241,11 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
                 <Button type="submit">{d("search_button")}</Button>
               </form>
             </div>
-            {version ? <Clauses version={version} view={view} q={q} sourceUrl={doc.source_url} /> : null}
+            {version ? <Clauses version={version} view={view} q={q} sourceUrl={doc.source_url} canEdit={canEdit} /> : null}
           </section>
+          {dialog === "compare" ? <CompareDialog doc={doc} onClose={() => setDialog(null)} /> : null}
+          {dialog === "edit" ? <EditDialog pid={pid} doc={doc} version={version} onClose={() => setDialog(null)} /> : null}
+          {dialog === "delete" && version ? <DeleteVersionDialog pid={pid} doc={doc} version={version} onClose={() => setDialog(null)} /> : null}
         </>
       ) : null}
     </ProjectFrame>

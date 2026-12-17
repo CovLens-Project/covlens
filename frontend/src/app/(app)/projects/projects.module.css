@@ -70,3 +70,6 @@
 /* page head: title + muted line left, main action right */
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); margin-bottom: var(--s5); }
 .head .sub { margin-bottom: 0; }
+/* version compare (screen 10): old text struck through, new text in the ok colors */
+.diffOld { color: var(--breach-fg); text-decoration: line-through; }
+.diffNew { color: var(--ok-fg); }
