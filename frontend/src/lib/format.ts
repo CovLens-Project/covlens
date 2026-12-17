@@ -26,3 +26,8 @@ export function formatDateTime(iso: string): string {
 export function formatCapacity(q: { value: number; unit: string }): string {
   return `${q.value.toLocaleString("en-US")} ${q.unit}`;
 }
+
+// Thousands separators for every figure on screen (823,480). The value is the server's; only its grouping is added here.
+export function formatNumber(value: number): string {
+  return value.toLocaleString("ko-KR", { maximumFractionDigits: 6 });
+}

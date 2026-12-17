@@ -14,7 +14,7 @@ import { CoveragePanel, MarketPanel } from "../../RunCoverage";
 import { RunFrame, StepNext } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./findings.module.css";
-import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, flagsOf, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
+import { CMP_FILTERS, DETAIL_ROW_LIMIT, FINDING_TYPES, VERDICT_ORDER, consistencyLabel, diffAgainstPrevious, codFacts, flagsOf, marginHours, parseCmp, parseType, parseVerdict, show, showQuantity, t } from "./format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -193,8 +193,8 @@ export function FindingsScreen({ rid }: { rid: string }) {
         </>
       ),
     },
-    { key: "actual", header: head(t("col_actual"), t("col_actual_sub")), render: (r) => direction(r, true, (d) => show(d.compliance?.value)) },
-    { key: "contract", header: head(t("col_contract"), t("col_contract_sub")), render: (r) => direction(r, false, (d) => show(d.consistency?.contract_value ?? d.compliance?.threshold)) },
+    { key: "actual", header: head(t("col_actual"), t("col_actual_sub")), render: (r) => direction(r, true, (d) => show(codFacts(d)?.actualCod ?? d.compliance?.value)) },
+    { key: "contract", header: head(t("col_contract"), t("col_contract_sub")), render: (r) => direction(r, false, (d) => show(codFacts(d)?.contractCod ?? d.consistency?.contract_value ?? d.compliance?.threshold)) },
     { key: "model", header: head(t("col_model"), t("col_model_sub")), render: (r) => direction(r, false, (d) => show(d.consistency?.model_value)) },
     {
       key: "consistency",
@@ -216,7 +216,7 @@ export function FindingsScreen({ rid }: { rid: string }) {
       render: (r) => (
         <>
           <Badge verdict={r.verdict} />
-          {direction(r, false, (d) => (d.compliance?.margin ? <span className={styles.sub}>{showQuantity(d.compliance.margin)}</span> : null))}
+          {direction(r, false, (d) => (d.compliance?.margin ? <span className={styles.sub}>{[showQuantity(d.compliance.margin), marginHours(d)].filter(Boolean).join(" ")}</span> : null))}
         </>
       ),
     },

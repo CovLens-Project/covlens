@@ -543,12 +543,52 @@
             ],
             "title": "Formula Version"
           },
+          "input_values": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Input Values",
+            "type": "object"
+          },
           "inputs": {
             "items": {
               "$ref": "#/components/schemas/CalcInput"
             },
             "title": "Inputs",
             "type": "array"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Outputs",
+            "type": "object"
           },
           "result": {
             "title": "Result",
@@ -2194,6 +2234,13 @@
               }
             ],
             "title": "Alert Policy Version"
+          },
+          "calcs": {
+            "items": {
+              "$ref": "#/components/schemas/CalcRecord"
+            },
+            "title": "Calcs",
+            "type": "array"
           },
           "compliance": {
             "anyOf": [

@@ -35,11 +35,19 @@ class CalcInput(ApiModel):
     evidence_id: str | None = None
 
 
+# A named calc value: dates arrive as ISO 8601 strings, flags as booleans, counts as numbers.
+CalcScalar = bool | float | str | None
+
+
 class CalcRecord(ApiModel):
     formula_id: str
     formula_version: str | None = None
     inputs: list[CalcInput]
     result: float
+    # Every input and every named output of the formula, dates and flags included, so a screen can
+    # show them without recomputing (rule 1). `inputs`/`result` keep the numeric view.
+    input_values: dict[str, CalcScalar] = Field(default_factory=dict)
+    outputs: dict[str, CalcScalar] = Field(default_factory=dict)
 
 
 class Compliance(ApiModel):
@@ -83,4 +91,6 @@ class FindingDetail(FindingRow):
     evidence: list[Evidence]
     explanation: Explanation | None = None
     interpretation_results: list[InterpretationResult] = Field(default_factory=list)
+    # Every calc record of the finding; `compliance.calc` is the one of the item's own formula.
+    calcs: list[CalcRecord] = Field(default_factory=list)
     alert_policy_version: str | None = None

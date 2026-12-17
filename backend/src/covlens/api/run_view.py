@@ -6,8 +6,9 @@ stored source stays empty (see the notes on `period_label`, `warnings` and `excl
 """
 
 import datetime as dt
+import re
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 
@@ -467,13 +468,52 @@ def number(value: Any) -> float:
     return float(value)
 
 
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _scalar(value: Any) -> bool | float | str | None:
+    """Stored calc values are JSON: numbers were saved as decimal strings, dates as ISO strings."""
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, int | float | Decimal):
+        return float(value)
+    if isinstance(value, str) and not _ISO_DATE.fullmatch(value):
+        try:
+            return float(Decimal(value))
+        except InvalidOperation:
+            return value
+    return str(value)
+
+
+def _named(values: Any) -> dict[str, bool | float | str | None]:
+    if not isinstance(values, dict):
+        return {}
+    return {str(k): _scalar(v) for k, v in values.items() if not isinstance(v, dict | list)}
+
+
 def _calc(record: fm.CalcRecord) -> CalcRecord:
+    stored = record.intermediates if isinstance(record.intermediates, dict) else {}
+    results = record.result.get("results") if isinstance(record.result, dict) else None
     return CalcRecord(
         formula_id=record.formula_id,
         formula_version=record.formula_version,
         inputs=[CalcInput.model_validate(i) for i in record.inputs],
         result=number(record.result),
+        input_values=_named(stored.get("inputs")),
+        outputs=_named(results),
     )
+
+
+def pick_own_calc(
+    records: list[fm.CalcRecord], used: set[UUID], formula_id: str | None
+) -> fm.CalcRecord | None:
+    """The record of the item's own formula; without a formula, the first no interpretation uses.
+
+    A COD item has three records (delay, termination, change limit), so "first unused" would
+    show the wrong one (I-49).
+    """
+    unused = [r for r in records if r.id not in used]
+    return next((r for r in unused if r.formula_id == formula_id), None) or next(iter(unused), None)
 
 
 async def finding_detail(db: AsyncSession, row: FindingRow, finding: Finding) -> FindingDetail:
@@ -501,7 +541,14 @@ async def finding_detail(db: AsyncSession, row: FindingRow, finding: Finding) ->
     )
     if compliance is not None and compliance.calc is None:
         # The compliance calculation is the finding's own record, the one no interpretation uses.
-        own = next((r for r in records if r.id not in used), None)
+        formula_id = (
+            await db.scalar(
+                select(RuleVersion.formula_id).where(RuleVersion.id == finding.rule_version_id)
+            )
+            if finding.rule_version_id is not None
+            else None
+        )
+        own = pick_own_calc(records, used, formula_id)
         if own is not None:
             compliance = compliance.model_copy(update={"calc": _calc(own)})
 
@@ -525,6 +572,7 @@ async def finding_detail(db: AsyncSession, row: FindingRow, finding: Finding) ->
             )
             for i in interpretations
         ],
+        calcs=[_calc(r) for r in records],
         alert_policy_version=finding.alert_policy_version,
     )
 
