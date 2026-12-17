@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { components } from "@covlens/contracts";
-import { Button, Icon, Table, type Column } from "../../../../../components/ui";
+import { Button, Icon } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
@@ -14,6 +14,8 @@ import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { UploadDialog } from "./UploadDialog";
 import { DocumentsOverview } from "./DocumentsOverview";
+import { DocumentRow, FolderHead } from "./DocumentRows";
+import tabStyles from "../assetTabs.module.css";
 
 type DocumentOut = components["schemas"]["DocumentOut"];
 
@@ -59,51 +61,6 @@ export function DocumentsScreen({ pid }: { pid: string }) {
   for (const d of all.data?.items ?? [])
     counts.set(d.folder, (counts.get(d.folder) ?? 0) + 1);
   const folders = Array.from(counts.keys());
-
-  const columns: readonly Column<DocumentOut>[] = [
-    {
-      key: "title",
-      header: t("col_title"),
-      render: (d) => (
-        <span className={styles.row}>
-          <Link
-            className={styles.link}
-            href={`/projects/${pid}/documents/${d.id}`}
-          >
-            {d.title}
-          </Link>
-        </span>
-      ),
-    },
-    {
-      key: "role",
-      header: t("col_role"),
-      render: (d) => labelFor("document_role", d.role),
-    },
-    {
-      key: "version",
-      header: t("col_version"),
-      render: (d) =>
-        d.latest_version ? (
-          <>
-            {d.latest_version.version_label}
-            {d.latest_version.valid_from ? (
-              <div className={styles.muted}>{d.latest_version.valid_from}</div>
-            ) : null}
-          </>
-        ) : (
-          t("no_version")
-        ),
-    },
-    {
-      key: "status",
-      header: t("col_status"),
-      render: (d) =>
-        d.latest_version
-          ? labelFor("ingest_status", d.latest_version.ingest_status)
-          : "-",
-    },
-  ];
 
   function onSearch(e: FormEvent) {
     e.preventDefault();
@@ -153,44 +110,61 @@ export function DocumentsScreen({ pid }: { pid: string }) {
             ))}
           </ul>
         </aside>
-        {folder === "" && q === "" ? (
-          <DocumentsOverview
-            pid={pid}
-            docs={all.data?.items ?? []}
-            folders={folders}
-          />
-        ) : (
-          <section className={styles.panel}>
-            <form onSubmit={onSearch} className={styles.search} role="search">
-              <input
-                type="search"
-                aria-label={t("search_label")}
-                placeholder={t("search_placeholder")}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-              />
-              <Button type="submit">{t("search_button")}</Button>
-            </form>
-            {list.isPending ? (
-              <p role="status">{labelFor("projects", "loading")}</p>
-            ) : null}
-            {list.isError ? (
-              <p role="alert" className={styles.error}>
-                {list.error instanceof ApiError
-                  ? list.error.message
-                  : labelFor("projects", "load_error")}
-              </p>
-            ) : null}
-            {list.data ? (
-              <Table
-                columns={columns}
-                rows={list.data.items}
-                rowKey={(d) => d.id}
-                emptyText={t("empty")}
-              />
-            ) : null}
-          </section>
-        )}
+        <section className={`${styles.panel} ${styles.fmain}`}>
+          {folder === "" && q === "" ? (
+            <DocumentsOverview
+              pid={pid}
+              docs={all.data?.items ?? []}
+              folders={folders}
+            />
+          ) : (
+            <>
+              <div className={styles.fcrumb}>
+                <button type="button" onClick={() => setParam("folder", "")}>
+                  {t("all_folders")}
+                </button>
+                {folder !== "" ? (
+                  <>
+                    <span>›</span>
+                    <b>{folder}</b>
+                  </>
+                ) : null}
+              </div>
+              {folder !== "" ? <FolderHead folder={folder} docs={list.data?.items ?? []} /> : null}
+              <form onSubmit={onSearch} className={styles.search} role="search">
+                <input
+                  type="search"
+                  aria-label={t("search_label")}
+                  placeholder={t("search_placeholder")}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+                <Button type="submit">{t("search_button")}</Button>
+              </form>
+              {list.isPending ? (
+                <p role="status">{labelFor("projects", "loading")}</p>
+              ) : null}
+              {list.isError ? (
+                <p role="alert" className={styles.error}>
+                  {list.error instanceof ApiError
+                    ? list.error.message
+                    : labelFor("projects", "load_error")}
+                </p>
+              ) : null}
+              {list.data ? (
+                list.data.items.length === 0 ? (
+                  <p className={styles.muted}>{t("empty")}</p>
+                ) : (
+                  <div className={tabStyles.rcards}>
+                    {list.data.items.map((d) => (
+                      <DocumentRow key={d.id} pid={pid} doc={d} />
+                    ))}
+                  </div>
+                )
+              ) : null}
+            </>
+          )}
+        </section>
       </div>
       {uploading ? (
         <UploadDialog

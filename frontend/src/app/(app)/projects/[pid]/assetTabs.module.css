@@ -5,14 +5,15 @@
 .panelHead h2 { margin: 0; }
 .panel h2 small { font-size: 14px; font-weight: 700; color: var(--muted); }
 .muted { color: var(--muted); }
-.small { margin: 0 0 var(--s3); color: var(--muted); font-size: 15px; }
+.small { margin: 0 0 var(--s3); color: var(--muted); font-size: var(--fs-body); }
 .rcards { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .rcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; border-top: 1px solid var(--line); }
 .rcard:first-child { border-top: 0; }
 .rcardIcon { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
 .rmain { display: grid; gap: 4px; min-width: 0; }
-.rtitle { font-size: 16px; font-weight: 700; color: var(--ink); }
-.rmain small { color: var(--muted); font-size: 15px; }
+.rtitle { font-size: var(--fs-body); font-weight: 700; color: var(--ink); text-decoration: none; }
+a.rtitle:hover { text-decoration: underline; }
+.rmain small { color: var(--muted); font-size: var(--fs-body); }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--sub); color: var(--ink); font-size: 14px; font-weight: 650; white-space: nowrap; }
 .fico { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 4px; border: 1px solid var(--line2); border-radius: 4px; font-size: 11px; font-weight: 800; color: var(--ink); }
@@ -26,23 +27,23 @@
 .empty b { display: block; margin-bottom: var(--s2); font-size: 17px; }
 .empty p { margin: 0; color: var(--muted); }
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 10px; }
-.fcard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
-.fcard b { font-size: 15px; }
-.fcard small { color: var(--muted); }
-.ficon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--sub); }
+.fcard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 14px; border: var(--hairline) solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+.fcard b { font-size: var(--fs-body); font-weight: 900; }
+.fcard small { color: var(--muted); font-size: var(--fs-body); font-weight: 600; }
+.ficon { display: grid; place-items: center; width: 40px; height: 40px; border: var(--hairline) solid var(--line2); border-radius: 10px; background: var(--surface); }
 .sbar { display: flex; width: 100%; height: 7px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
 .sbar span { height: 100%; }
 .sOk { background: var(--ok-fg); opacity: 0.45; }
 .sBad { background: var(--breach-fg); }
 .sWait { background: var(--caution-fg); }
 .flist { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; width: 100%; }
-.flist li { display: flex; gap: 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.flist li { display: flex; gap: 6px; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .flist li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 7px; border-radius: 50%; background: var(--line2); }
 .flist li.failed::before { background: var(--breach-fg); }
 .req { padding: 2px 10px; border-radius: var(--radius-pill); background: var(--sub); font-size: 13px; font-weight: 700; }
-.extract { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); }
-.extract h2 { margin-bottom: var(--s2); }
-.extract p { margin: 0; max-width: 560px; color: var(--muted); font-size: 15px; }
+.extract { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.extract h2 { margin: 0 0 4px; }
+.extract p { margin: 0; color: var(--muted); font-size: var(--fs-body); }
 .strong { font-weight: 700; }
 /* rule cards (wireframe rcard): id chip, title, value, period/consequence pairs, status + source on the right */
 .rtop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

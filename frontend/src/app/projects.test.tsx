@@ -147,7 +147,7 @@ describe("documents tab", () => {
   it("shows role, ingest status and no mock badge per document in a folder", async () => {
     resetNavigation(`/projects/${PID_VL}/documents?folder=%EA%B8%B0%EC%88%A0%EC%8B%A4%EC%82%AC`);
     render(wrap(<DocumentsScreen pid={PID_VL} />));
-    const row = (await screen.findByText("VL_누락증빙.pdf")).closest("tr")!;
+    const row = (await screen.findByText("VL_누락증빙.pdf")).closest("[data-doc]") as HTMLElement;
     expect(row.querySelector('[data-flag="mock"]')).toBeNull();
     expect(within(row).getByText(L.ingest_status.failed)).toBeTruthy();
     expect(within(row).getByText(L.document_role.reference)).toBeTruthy();
