@@ -49,12 +49,14 @@ from covlens.graph.compare_core import (
     OutageTreatment,
     RuleGroup,
     RuleSpec,
+    SubitemFacts,
     aggregate_status,
     assess_availability,
     assess_cod,
     assess_missing_slot,
     assess_outage,
     assess_rejected,
+    assess_subitem,
     assess_unusable,
     exclusion_for,
     group_rules,
@@ -78,6 +80,7 @@ __all__ = [
     "check_context",
     "read_availability_facts",
     "read_cod_facts",
+    "read_subitem_facts",
     "rule_spec",
     "run",
     "run_outage_treatment",
@@ -90,7 +93,15 @@ class Item:
     lead: RuleSpec | None
     assessment: Assessment
     evidence: list[dict[str, Any]] = field(default_factory=list)
-    subitems: list[tuple[str, OutageTreatment]] = field(default_factory=list)
+    subitems: list[tuple[str, Assessment, list[dict[str, Any]]]] = field(default_factory=list)
+
+
+def treatment_assessment(outage_id: str, ctx: CheckContext, rules: list[RuleSpec]) -> Assessment:
+    """A notice-only outage as a sub-item: it stays in the total and a person decides."""
+    treatment = assess_outage(
+        OutageFacts(outage_id=outage_id, claims_exclusion=True, has_approval=False), ctx, rules
+    )
+    return Assessment(judge_input=treatment.judge_input, result=treatment.result)
 
 
 def run_outage_treatment(case: dict[str, Any], outage_id: str) -> OutageTreatment:
@@ -215,6 +226,40 @@ async def read_cod_facts(
         contract = _date(group.primary.threshold)
     actual = await session.run_sync(lambda s: read(s, METRIC_ACTUAL_COD))
     return CodFacts(contract_cod=contract, actual_cod=actual)
+
+
+async def read_subitem_facts(
+    session: AsyncSession,
+    *,
+    config: ProjectConfig,
+    run_id: uuid.UUID,
+    input_set: uuid.UUID,
+) -> list[tuple[SubitemFacts, list[dict[str, Any]]]]:
+    """Per configured sub-item of the check item: is a document of the role in this run's
+    inputs (D-56 (1)), with document evidence for it. Evidence is empty when none is."""
+    out: list[tuple[SubitemFacts, list[dict[str, Any]]]] = []
+    for sub in config.subitems.get(config.check_item, []):
+        versions = await run_input_versions(session, run_id, input_set, [sub.needs_role.value])
+        evidence: list[dict[str, Any]] = []
+        for _, version in versions:
+            document = await session.get(Document, version.document_id)
+            evidence.append(
+                {
+                    "kind": "document",
+                    "evidence_id": f"doc:{version.id}",
+                    "document_title": document.title if document else "",
+                    "role": sub.needs_role.value,
+                    "is_mock": bool(version.is_mock),
+                }
+            )
+        facts = SubitemFacts(
+            key=sub.key,
+            needs_role=sub.needs_role.value,
+            present=bool(versions),
+            evidence_ids=[e["evidence_id"] for e in evidence],
+        )
+        out.append((facts, evidence))
+    return out
 
 
 # --- evidence and rows -----------------------------------------------------------------------
@@ -514,17 +559,22 @@ async def run(state: RunState) -> dict[str, Any]:
                 if summary is not None and item.assessment.calcs:
                     # Outages with a notice but no approval stay in the total; a person decides.
                     item.subitems = [
-                        (oid, assess_outage(
-                            OutageFacts(outage_id=oid, claims_exclusion=True, has_approval=False),
-                            ctx, group.rules))
+                        (oid, treatment_assessment(oid, ctx, group.rules), item.evidence)
                         for oid in summary.notice_only_outage_ids
-                    ]  # fmt: skip
+                    ]
             elif group.family == "at.cod_delay_days":
                 cod = await read_cod_facts(
                     session, group=group, input_set=input_set, period=period,
                     actuals_failed=actuals_failed,
                 )  # fmt: skip
                 item.assessment = assess_cod(group, cod, ctx)
+                if item.assessment.calcs:  # a held COD item has nothing to hold a sub-item for
+                    item.subitems = [
+                        (facts.key, assess_subitem(facts, ctx, group.rules), evidence)
+                        for facts, evidence in await read_subitem_facts(
+                            session, config=config, run_id=run_id, input_set=input_set
+                        )
+                    ]
             for rule in group.rules:
                 item.evidence.extend(await _clause_evidence(session, rule.evidence_ids))
             items.append(item)
@@ -555,9 +605,8 @@ async def run(state: RunState) -> dict[str, Any]:
             if rule_id is not None and str(rule_id) not in by_spec_id:
                 rule_id = None
             stored.append((item.item_key, rule_id, item.assessment, item.evidence))
-            for outage_id, treatment in item.subitems:
-                sub = Assessment(judge_input=treatment.judge_input, result=treatment.result)
-                stored.append((f"{item.item_key}/{outage_id}", rule_id, sub, item.evidence))
+            for sub_key, sub, sub_evidence in item.subitems:
+                stored.append((f"{item.item_key}/{sub_key}", rule_id, sub, sub_evidence))
         finding_ids = await _store(session, run_id, input_set, stored)
         all_assessments = [a for _, _, a, _ in stored]
 

@@ -21,6 +21,14 @@ slots:
 required_inputs:
   cod: [contract, signed_terms, model, actuals]
 
+# D-56 (1): what code cannot decide. Each needs a document of the role; a person decides.
+subitems:
+  cod:
+    - key: delay_cause            # does the delay reason count as an exemption (Fuerza Mayor etc.)
+      needs_role: notice
+    - key: signed_original        # is the signed contract the same as the model contract
+      needs_role: signed_terms
+
 metrics:
   - key: contract_cod
     name_ko: 계약 COD

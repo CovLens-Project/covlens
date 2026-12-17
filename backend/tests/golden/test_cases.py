@@ -9,15 +9,18 @@ from decimal import Decimal
 
 import pytest
 from harness import (
+    context,
     load_case,
     load_mock_clauses,
     load_rules,
     run_availability,
     run_cod,
     run_unevaluable,
+    to_spec,
     version_candidates,
 )
 
+from covlens.domain.config import load_project
 from covlens.domain.reason_codes import ReasonCode as R
 from covlens.domain.types import Flag, Verdict
 
@@ -215,6 +218,45 @@ def test_case3_unprovable_items_are_undeterminable(missing: str) -> None:
     )
     assert out.result.verdict == Verdict.UNDETERMINABLE
     assert out.result.reason_codes == [R.MISSING_INPUT]
+
+
+def test_case3_flow_makes_the_two_undetermined_sub_items() -> None:
+    # D-56 (1): the project config's sub-items give the rows `expected.undetermined` lists. The
+    # CASE inputs hold a signed-terms summary and no delay notice or exemption evidence.
+    from covlens.graph.compare_core import SubitemFacts, assess_subitem
+
+    case = load_case(CASE3)
+    kinds = {i["kind"] for i in case["inputs"]["legal"]}
+    roles_present = {"signed_terms"} if "signed_contract_terms" in kinds else set()
+    config = load_project("at")
+    subitems = config.subitems[config.check_item]
+    assert len(subitems) == len(case["expected"]["undetermined"]) == 2
+    rules = load_rules("case3_atsolar_cod.yaml")
+    specs = [to_spec(r) for r in rules.rules if r.affects_verdict]
+    ctx = context(
+        rules,
+        as_of=date.fromisoformat(case["as_of"]),
+        period_end=date.fromisoformat(case["period_checked"]["end"]),
+    )
+    out = {
+        sub.key: assess_subitem(
+            SubitemFacts(
+                key=sub.key,
+                needs_role=sub.needs_role.value,
+                present=sub.needs_role.value in roles_present,
+                evidence_ids=["doc:mock"],
+            ),
+            ctx,
+            specs,
+        )
+        for sub in subitems
+    }
+    assert {k: a.result.verdict for k, a in out.items()} == {
+        "delay_cause": Verdict.UNDETERMINABLE,
+        "signed_original": Verdict.UNDETERMINABLE,
+    }
+    assert out["delay_cause"].result.reason_codes == [R.MISSING_INPUT]
+    assert Flag.HUMAN_CHECK in out["signed_original"].result.flags
 
 
 def test_case3_cross_reference_needs_human_check() -> None:

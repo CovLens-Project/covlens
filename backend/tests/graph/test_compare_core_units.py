@@ -4,14 +4,17 @@ import datetime as dt
 from decimal import Decimal
 
 from covlens.domain.formulas.vl import OutageInput
-from covlens.domain.types import RuleStatus, Verdict
+from covlens.domain.reason_codes import ReasonCode
+from covlens.domain.types import Flag, RuleStatus, Verdict
 from covlens.graph.compare_core import (
     AvailabilityFacts,
     CheckContext,
     CodFacts,
     RuleSpec,
+    SubitemFacts,
     assess_availability,
     assess_cod,
+    assess_subitem,
     group_rules,
 )
 
@@ -143,3 +146,43 @@ def test_deadline_that_cannot_be_read_or_has_the_wrong_unit_is_missing() -> None
         out = assess_cod(group, COD_FACTS, COD_CTX)
         assert out.result.verdict == Verdict.UNDETERMINABLE
         assert "threshold:X" in out.judge_input.missing_inputs
+
+
+# --- D-56 (1): sub-items a person decides -----------------------------------------------------
+
+
+def subitem(role: str, *, present: bool) -> SubitemFacts:
+    return SubitemFacts(
+        key="delay_cause", needs_role=role, present=present,
+        evidence_ids=[f"doc:{role}"] if present else [],
+    )  # fmt: skip
+
+
+def test_subitem_without_its_document_is_missing_input() -> None:
+    a = assess_subitem(
+        subitem("notice", present=False), CTX, [rule("R", "at.cod_delay_days", None, "")]
+    )
+    assert a.result.verdict == Verdict.UNDETERMINABLE
+    assert a.result.reason_codes == [ReasonCode.MISSING_INPUT]
+    assert a.judge_input.missing_inputs == ["notice"]
+    assert a.calcs == {}
+
+
+def test_subitem_with_its_document_is_held_for_a_person() -> None:
+    a = assess_subitem(
+        subitem("notice", present=True), CTX, [rule("R", "at.cod_delay_days", None, "")]
+    )
+    assert a.result.verdict == Verdict.UNDETERMINABLE
+    assert a.result.reason_codes == [ReasonCode.INTERPRETATION_UNRESOLVED]
+    assert Flag.HUMAN_CHECK in a.result.flags
+
+
+def test_subitem_does_not_change_the_cod_item() -> None:
+    cod_rule = rule("R", "at.cod_delay_days", "2019-06-30", "")
+    group = group_rules([cod_rule])[0]
+    cod = CodFacts(contract_cod=dt.date(2019, 6, 30), actual_cod=dt.date(2019, 11, 29))
+    before = assess_cod(group, cod, CTX)
+    assess_subitem(subitem("notice", present=True), CTX, group.rules)
+    after = assess_cod(group, cod, CTX)
+    assert before == after
+    assert before.result.verdict == Verdict.SUSPECTED_BREACH
