@@ -130,6 +130,15 @@ class GraphRunner:
 
     async def resume_run(self, run_id: uuid.UUID, payload: ResumePayload) -> None:
         paused = await self.paused_node(run_id)
+        if paused is not None and paused not in ACCEPTED_ROUTES:
+            # The graph already took this resume value and a later node failed, so the
+            # queue's retry of the same job continues from that node (I-48).
+            logger.info(
+                "resume already taken, continuing",
+                extra={"run_id": str(run_id), "route": payload.route, "paused": paused},
+            )
+            await self._drive(run_id, None)
+            return
         if paused is None or payload.route not in ACCEPTED_ROUTES.get(paused, set()):
             # Checked before touching the graph: a wrong resume must not fail the run.
             raise InvalidResume(f"run {run_id} paused at {paused!r} cannot take {payload.route!r}")
