@@ -59,6 +59,41 @@ const availabilityCalc = {
   result: 88,
 };
 
+const marginCalc = {
+  formula_id: "vl.margin_to_min",
+  formula_version: "1",
+  inputs: [{ name: "minimum_ratio", value: 0.8, unit: null, evidence_id: null }],
+  result: 823480,
+  input_values: { minimum_ratio: 0.8 },
+  outputs: { margin_mwh: 823480, full_outage_hours: 588.2 },
+};
+
+// Mock COD item in the shape of the real records: three calcs, the delay one is the item's own (I-49).
+const codDelayCalc = {
+  formula_id: "at.cod_delay_days",
+  formula_version: "1",
+  inputs: [],
+  result: 152,
+  input_values: { contract_cod: "2019-06-30", actual_cod: "2019-11-29" },
+  outputs: { delay_days: 152, late: true },
+};
+const codTerminationCalc = {
+  formula_id: "at.termination_right_date",
+  formula_version: "1",
+  inputs: [{ name: "months_after_cod", value: 12, unit: null, evidence_id: null }],
+  result: 0,
+  input_values: { contract_cod: "2019-06-30", months_after_cod: 12, as_of: "2019-12-31" },
+  outputs: { termination_request_from: "2020-06-30", reached: false },
+};
+const codChangeLimitCalc = {
+  formula_id: "at.cod_change_limit",
+  formula_version: "1",
+  inputs: [{ name: "max_years", value: 3, unit: null, evidence_id: null }],
+  result: 1,
+  input_values: { contract_cod: "2019-06-30", max_years: 3, as_of: "2019-11-29" },
+  outputs: { latest_changed_cod: "2022-06-30", within_limit: true },
+};
+
 type Tagged = { type: "consistency" | "compliance" | "deviation"; detail: FindingDetail };
 
 const RULE_TITLES: Record<string, string[]> = {
@@ -108,7 +143,8 @@ function r2(): Tagged[] {
         flags: ["pending_approval", "provisional"],
         reason_codes: [],
         consistency: { result: "mismatch", contract_value: 87, model_value: 89 },
-        compliance: { value: 88, threshold: 87, margin: { value: 1, unit: "%p" }, calc: availabilityCalc },
+        compliance: { value: 88, threshold: 87, margin: { value: 823480, unit: "MWh" }, calc: availabilityCalc },
+        calcs: [availabilityCalc, marginCalc],
         deviation: { value: -1, unit: "%p", material: false },
         next_test_date: "2030-06-30",
         evidence: [clauseEvidence, cellEvidence, rowEvidence, docEvidence, calcEvidence],
@@ -135,7 +171,8 @@ function r2(): Tagged[] {
         flags: ["pending_approval"],
         reason_codes: ["COMPLIANCE_NOT_MET", "MODEL_MISMATCH"],
         consistency: { result: "match", contract_value: 20300516, model_value: 20300516 },
-        compliance: { value: 20300518, threshold: 20300516, margin: null, calc: null },
+        compliance: { value: 152, threshold: 0, margin: { value: -152, unit: "일" }, calc: codDelayCalc },
+        calcs: [codTerminationCalc, codDelayCalc, codChangeLimitCalc],
         deviation: { value: 2, unit: "일", material: true },
         evidence: [clauseEvidence, cellEvidence],
         interpretation_results: [

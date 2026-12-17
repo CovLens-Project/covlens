@@ -7,14 +7,14 @@ import type { components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill } from "../../../../../../lib/format";
+import { fill, formatNumber } from "../../../../../../lib/format";
 import { rowTitle } from "../../../../../../lib/rowTitle";
 import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
 import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
 import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
-import { consistencyLabel, describeEvidence, flagsOf, show, showQuantity, t } from "../format";
+import { consistencyLabel, describeEvidence, flagsOf, codFacts, marginHours, otherCalcs, show, showQuantity, t, type CodFacts } from "../format";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
@@ -26,6 +26,8 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
     const e = evidence.find((x) => x.evidence_id === id);
     return e ? describeEvidence(e) : id;
   };
+  const outputs = Object.entries(calc.outputs ?? {});
+  const hasText = outputs.some(([, v]) => typeof v === "string");
   return (
     <div data-calc={calc.formula_id}>
       <p>
@@ -52,9 +54,21 @@ function CalcRecordView({ calc, evidence }: { calc: CalcRecord; evidence: readon
           ))}
         </tbody>
       </table>
-      <p>
-        {t("calc_result")}: <strong>{show(calc.result)}</strong>
-      </p>
+      {outputs.length > 0 ? (
+        <ul className={runStyles.list} aria-label={t("calc_output")}>
+          {outputs.map(([name, value]) => (
+            <li key={name}>
+              {name}: <strong>{typeof value === "boolean" ? (value ? t("yes") : t("no")) : typeof value === "number" ? formatNumber(value) : (value ?? t("no_value"))}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {/* A date formula's number is only a stand-in for the contract (flags as 1/0); its outputs above are the result. */}
+      {hasText ? null : (
+        <p>
+          {t("calc_result")}: <strong>{show(calc.result)}</strong>
+        </p>
+      )}
     </div>
   );
 }
@@ -92,10 +106,30 @@ function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
   );
 }
 
+function CodPanel({ cod }: { cod: CodFacts }) {
+  const row = (key: string, label: string, value: string | undefined) => (
+    <div key={key} data-cod={key}>
+      <dt>{label}</dt>
+      <dd>{value ?? t("no_value")}</dd>
+    </div>
+  );
+  const yesNo = (v: boolean | undefined, yes: string, no: string) => (v === undefined ? undefined : v ? yes : no);
+  return (
+    <dl className={styles.codDates} aria-label={t("cod_title")}>
+      {row("contract_cod", t("cod_contract"), cod.contractCod)}
+      {row("actual_cod", t("cod_actual"), cod.actualCod)}
+      {row("delay_days", t("cod_delay"), cod.delayDays === undefined ? undefined : fill(t("cod_delay_days"), { days: formatNumber(cod.delayDays) }))}
+      {row("termination_from", t("cod_termination"), cod.terminationFrom === undefined ? undefined : `${cod.terminationFrom} (${yesNo(cod.terminationReached, t("cod_reached"), t("cod_not_reached")) ?? t("no_value")})`)}
+      {row("change_limit", t("cod_change_limit"), cod.changeLimit === undefined ? undefined : `${cod.changeLimit} (${yesNo(cod.withinLimit, t("cod_within"), t("cod_beyond")) ?? t("no_value")})`)}
+    </dl>
+  );
+}
+
 function Directions({ f }: { f: FindingDetail }) {
   const c = f.consistency;
   const p = f.compliance;
   const d = f.deviation;
+  const hours = marginHours(f);
   return (
     <div className={styles.cards}>
       <section className={styles.card} aria-label={t("consistency_title")}>
@@ -108,7 +142,9 @@ function Directions({ f }: { f: FindingDetail }) {
         <h3>{t("compliance_title")}</h3>
         <p className={styles.big}>{show(p?.value)}</p>
         <p>{t("threshold")}: {show(p?.threshold)}</p>
-        <p>{t("margin")}: {showQuantity(p?.margin)}</p>
+        <p>
+          {t("margin")}: {showQuantity(p?.margin)} {hours}
+        </p>
       </section>
       <section className={styles.card} aria-label={t("deviation_title")}>
         <h3>{t("deviation_title")}</h3>
@@ -123,6 +159,8 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
   const [view, setView] = useState<View>("both");
   const hasClause = f.evidence.some((e) => e.kind === "clause");
   const calcs: { key: string; calc: CalcRecord }[] = f.compliance?.calc ? [{ key: "compliance", calc: f.compliance.calc }] : [];
+  const others = otherCalcs(f);
+  const cod = codFacts(f);
   const ex = f.explanation;
   return (
     <>
@@ -164,7 +202,16 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
 
       <section className={runStyles.panel} aria-label={t("calc_title")}>
         <h2>{t("calc_title")}</h2>
-        {calcs.length === 0 ? <p className={runStyles.muted}>{t("calc_none")}</p> : calcs.map((c) => <CalcRecordView key={c.key} calc={c.calc} evidence={f.evidence} />)}
+        {cod ? <CodPanel cod={cod} /> : null}
+        {calcs.length === 0 && others.length === 0 ? <p className={runStyles.muted}>{t("calc_none")}</p> : calcs.map((c) => <CalcRecordView key={c.key} calc={c.calc} evidence={f.evidence} />)}
+        {others.length > 0 ? (
+          <>
+            <h3>{t("calc_other")}</h3>
+            {others.map((c) => (
+              <CalcRecordView key={c.formula_id} calc={c} evidence={f.evidence} />
+            ))}
+          </>
+        ) : null}
       </section>
 
       <section className={runStyles.panel} aria-label={t("evidence_title")}>

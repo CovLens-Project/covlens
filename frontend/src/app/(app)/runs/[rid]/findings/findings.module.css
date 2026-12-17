@@ -58,3 +58,18 @@ h2.asub.asub { margin: var(--s5) 0 var(--s2); font-size: 15px; font-weight: 800;
 @media (max-width: 1020px) { .cards { grid-template-columns: 1fr; } }
 .summaryRow { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: flex-start; }
 .summaryRow .summary + .summary { padding-left: var(--s5); border-left: 1.25px solid var(--line); }
+
+.codDates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+.codDates dt {
+  color: var(--muted, #667);
+  font-size: 0.85em;
+}
+.codDates dd {
+  margin: 0;
+  font-weight: 600;
+}

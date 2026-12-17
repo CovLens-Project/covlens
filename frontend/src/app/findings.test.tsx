@@ -66,6 +66,15 @@ describe("findings table", () => {
     expect(cells).toContain("88");
   });
 
+  it("shows the COD dates in the actual and contract columns and thousands separators in the margin", async () => {
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const cod = await rowFor("상업운전개시일");
+    await waitFor(() => expect(within(cod).getByText("2019-11-29")).toBeTruthy());
+    expect(within(cod).getByText("2019-06-30")).toBeTruthy();
+    const av = await rowFor("가용률");
+    await waitFor(() => expect(av.textContent).toContain("823,480 MWh (약 588.2시간)"));
+  });
+
   it("puts mock on every row and keeps pending, provisional and human check as marks", async () => {
     render(wrap(<FindingsScreen rid={RID_R2} />));
     await screen.findByText("가용률");
@@ -186,7 +195,7 @@ describe("finding detail", () => {
     expect(within(calc).getByText("mock.availability.v1")).toBeTruthy();
     expect(within(calc).getByText(/버전 v1/)).toBeTruthy();
     const rows = within(calc).getAllByRole("row");
-    expect(rows.map((r) => r.textContent).join("|")).toContain("1925");
+    expect(rows.map((r) => r.textContent).join("|")).toContain("1,925");
     // Source of an input is the described evidence, not a bare id.
     expect(within(calc).getByText(/VL_운영기록\.csv · 7행/)).toBeTruthy();
     expect(within(calc).getByText("88")).toBeTruthy();
@@ -194,6 +203,31 @@ describe("finding detail", () => {
     for (const flag of ["pending_approval", "provisional"]) expect(head.querySelector(`[data-flag="${flag}"]`)).not.toBeNull();
     expect(head.querySelector('[data-flag="mock"]')).toBeNull();
     expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
+  });
+
+  it("shows the COD dates and the item's own delay calc as the main record", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
+    const calc = await screen.findByRole("region", { name: L.findings.calc_title });
+    const dates = calc.querySelector("dl") as HTMLElement;
+    const value = (key: string) => dates.querySelector(`[data-cod="${key}"] dd`)?.textContent;
+    expect(value("contract_cod")).toBe("2019-06-30");
+    expect(value("actual_cod")).toBe("2019-11-29");
+    expect(value("delay_days")).toBe("152일");
+    expect(value("termination_from")).toBe(`2020-06-30 (${L.findings.cod_not_reached})`);
+    expect(value("change_limit")).toBe(`2022-06-30 (${L.findings.cod_within})`);
+    // The first stored record was the termination one; the main record is still the delay formula.
+    const records = [...calc.querySelectorAll("[data-calc]")].map((e) => e.getAttribute("data-calc"));
+    expect(records[0]).toBe("at.cod_delay_days");
+    expect(records).toEqual(["at.cod_delay_days", "at.termination_right_date", "at.cod_change_limit"]);
+    expect(within(calc).getByText(L.findings.calc_other)).toBeTruthy();
+  });
+
+  it("groups thousands and shows the full-outage hours beside the margin", async () => {
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "availability")} />));
+    const head = await screen.findByRole("region", { name: L.findings.lead_in_detail });
+    expect(head.textContent).toContain("823,480 MWh");
+    expect(head.textContent).toContain("(약 588.2시간)");
+    expect(head.textContent).not.toContain("823480");
   });
 
   it("renders each evidence kind and a page image only when a signed URL came", async () => {
