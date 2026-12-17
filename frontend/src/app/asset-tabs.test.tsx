@@ -41,6 +41,24 @@ describe("asset tabs", () => {
     expect(await screen.findByText(L.projects.no_actuals)).toBeTruthy();
   });
 
+  it("shows the latest run's stored MID summary as a reference table that is marked as not used for verdicts", async () => {
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    const box = await screen.findByTestId("reference-market");
+    expect(within(box).getByText(L.projects.market_title)).toBeTruthy();
+    expect(within(box).getByText(L.projects.market_note)).toBeTruthy();
+    const row = within(box).getAllByRole("row")[1]!;
+    expect(row.textContent).toContain("2030-04-01 ~ 2030-07-01");
+    expect(row.textContent).toContain("61.40");
+    expect(row.textContent).toContain("38.10 ~ 92.75");
+    expect(row.textContent).toContain("4,320");
+  });
+
+  it("shows no reference table for an asset without a run", async () => {
+    render(wrap(<ActualsScreen pid={PID_AT} />));
+    await screen.findByText(L.projects.no_actuals);
+    expect(screen.queryByTestId("reference-market")).toBeNull();
+  });
+
   it("shows the latest run's verdicts and links to the full findings table", async () => {
     render(wrap(<ResultsScreen pid={PID_VL} />));
     const link = await screen.findByRole("link", { name: L.projects.open_findings });
