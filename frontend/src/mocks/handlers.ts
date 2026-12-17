@@ -127,6 +127,12 @@ const invalid = (message: string) => HttpResponse.json(errorBody("VALIDATION_ERR
 const ALLOWED: Record<string, readonly string[]> = { approve: ["rule", "mapping", "interpretation", "version_conflict", "missing_type"], revise: ["rule", "interpretation"], reject: ["rule", "mapping", "interpretation"] };
 function checkDecisions(decisions: readonly DecisionIn[], requests: readonly components["schemas"]["ReviewRequestOut"][]): { index: number; reason: string } | undefined {
   const seen = new Set<string>();
+  // F-04: a request-less approve confirms the run; it goes alone and only when nothing is pending.
+  if (decisions.some((d) => d.action === "approve" && !d.request_id)) {
+    if (decisions.some((d) => d.reason.trim() === "")) return { index: 0, reason: "reason_blank" };
+    if (decisions.length > 1) return { index: decisions.findIndex((d) => d.action === "approve" && !d.request_id), reason: "run_confirmation_not_alone" };
+    return requests.some((r) => r.status === "pending") ? { index: 0, reason: "pending_requests_remain" } : undefined;
+  }
   for (const [index, d] of decisions.entries()) {
     const bad = (reason: string) => ({ index, reason });
     if (d.reason.trim() === "") return bad("reason_blank");

@@ -15,6 +15,10 @@ const APPROVABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "int
 const REVISABLE: readonly ReviewRequestOut["kind"][] = ["rule", "interpretation"];
 const REJECTABLE: readonly ReviewRequestOut["kind"][] = ["rule", "mapping", "interpretation"];
 
+// F-04: with no request waiting, `approve` confirms the verdicts as a whole (no request_id).
+export const confirmsRun = (action: DecisionAction, requests: readonly ReviewRequestOut[]): boolean =>
+  action === "approve" && requests.every((r) => r.status !== "pending");
+
 export function targetsFor(action: DecisionAction, requests: readonly ReviewRequestOut[]): ReviewRequestOut[] {
   const kinds = action === "approve" ? APPROVABLE : action === "revise" ? REVISABLE : action === "reject" ? REJECTABLE : [];
   return requests.filter((r) => r.status === "pending" && kinds.includes(r.kind));
@@ -71,6 +75,7 @@ export function buildDecisions(form: DecisionForm, requests: readonly ReviewRequ
     if (reason === "") return { error: "reason_required" };
     return { decisions: [{ action, reason, payload: { requested_items: [...form.supplements] } }] };
   }
+  if (confirmsRun(action, requests)) return reason === "" ? { error: "reason_required" } : { decisions: [{ action, reason, payload: {} }] };
   const chosen = requests.filter((r) => form.targets.includes(r.id));
   if (chosen.length === 0) return { error: "target_required" };
   const req = chosen[0]!;

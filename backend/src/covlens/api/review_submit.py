@@ -4,7 +4,7 @@ import uuid
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from covlens.api.errors import ApiError
@@ -16,7 +16,34 @@ from covlens.graph.review_apply import ALLOWED_DECISIONS
 from covlens.graph.review_core import RuleRevision, interpretation_index
 
 INVALID_DECISION = "INVALID_DECISION"
-_NEEDS_REQUEST = (DecisionAction.APPROVE, DecisionAction.REVISE, DecisionAction.REJECT)
+_ON_REQUEST = (DecisionAction.APPROVE, DecisionAction.REVISE, DecisionAction.REJECT)
+
+
+def _is_run_confirmation(decision: DecisionIn) -> bool:
+    """`approve` without a request confirms the verdicts and moves on (05 §2.5, F-04)."""
+    return decision.action == DecisionAction.APPROVE and decision.request_id is None
+
+
+async def _check_run_confirmation(
+    db: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID | None, decisions: list[DecisionIn]
+) -> None:
+    # Alone: next to request decisions it would add nothing, and a revise sends the run back anyway.
+    if len(decisions) > 1:
+        raise _invalid(
+            next(i for i, d in enumerate(decisions) if _is_run_confirmation(d)),
+            "run_confirmation_not_alone",
+        )
+    pending = await db.scalar(
+        select(func.count())
+        .select_from(ReviewRequest)
+        .where(
+            ReviewRequest.run_id == run_id,
+            ReviewRequest.input_set_id == input_set_id,
+            ReviewRequest.status == REQUEST_PENDING,
+        )
+    )
+    if pending:
+        raise _invalid(0, "pending_requests_remain")
 
 
 def _invalid(index: int, reason: str) -> ApiError:
@@ -101,6 +128,12 @@ async def validate_decisions(
     db: AsyncSession, run_id: uuid.UUID, input_set_id: uuid.UUID | None, decisions: list[DecisionIn]
 ) -> list[ReviewRequestKind | None]:
     """Raise 422 `INVALID_DECISION` for the first bad decision; return each one's request kind."""
+    if any(_is_run_confirmation(d) for d in decisions):
+        for index, d in enumerate(decisions):
+            if not d.reason.strip():
+                raise _invalid(index, "reason_blank")
+        await _check_run_confirmation(db, run_id, input_set_id, decisions)
+        return [None] * len(decisions)
     ids = {d.request_id for d in decisions if d.request_id is not None}
     requests = {
         r.id: r for r in await db.scalars(select(ReviewRequest).where(ReviewRequest.id.in_(ids)))
@@ -118,8 +151,8 @@ async def validate_decisions(
         request = requests.get(decision.request_id) if decision.request_id else None
         if decision.request_id is not None and (request is None or request.run_id != run_id):
             raise _invalid(index, "request_not_in_run")
-        if decision.action in _NEEDS_REQUEST:
-            if request is None:
+        if decision.action in _ON_REQUEST:
+            if request is None:  # a request-less approve took the early return above
                 raise _invalid(index, "request_required")
             if request.input_set_id != input_set_id:
                 raise _invalid(index, "request_not_in_current_round")
@@ -130,7 +163,7 @@ async def validate_decisions(
                 raise _invalid(index, "request_decided_twice")
             seen.add(request.id)
         kind = ReviewRequestKind(request.kind) if request is not None else None
-        if decision.action in _NEEDS_REQUEST and (decision.action, kind) not in ALLOWED_DECISIONS:
+        if decision.action in _ON_REQUEST and (decision.action, kind) not in ALLOWED_DECISIONS:
             raise _invalid(index, "action_not_allowed_for_kind")
         # No entry for missing_type: it has no target row.
         targets = existing.get(kind) if kind is not None else None

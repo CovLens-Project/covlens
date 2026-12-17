@@ -575,6 +575,59 @@ def test_approve_all_queues_one_resume_job(
     assert "checked" not in str(event.data)  # reasons stay in review_decisions
 
 
+def test_confirming_a_run_with_no_requests_queues_the_resume(
+    client: TestClient, reviewer_auth: dict[str, str], users: dict[Role, User], world: World
+) -> None:
+    """F-04: the gate stopped for a non-normal verdict; there is no request to approve."""
+    world.finding("a", checked=True)
+    resp = _decide(client, reviewer_auth, world.run, {"action": "approve", "reason": "ok"})
+    assert resp.status_code == 202, resp.text
+    assert resp.json() == {"route": "approve", "status": "queued"}
+    job = _single_job(world.db)
+    assert job.payload["route"] == "approve"
+    row = world.db.scalar(select(ReviewDecision))
+    assert row is not None and row.request_id is None and row.action == "approve"
+    assert row.reviewer_id == users[Role.REVIEWER].id
+    assert job.payload["decision_ids"] == [str(row.id)]
+
+
+def test_confirming_a_run_with_pending_requests_is_422(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    world.request("rule", world.rule().id)
+    resp = _decide(client, reviewer_auth, world.run, {"action": "approve", "reason": "ok"})
+    assert _error(resp, 422, "INVALID_DECISION")["reason"] == "pending_requests_remain"
+    assert _jobs(world.db) == []
+
+
+def test_confirming_a_run_ignores_decided_requests_and_old_rounds(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    world.request("rule", world.rule().id, status="approved")
+    world.request("rule", world.rule("old").id, iset=OLD_ISET)
+    resp = _decide(client, reviewer_auth, world.run, {"action": "approve", "reason": "ok"})
+    assert resp.status_code == 202, resp.text
+
+
+def test_confirming_a_run_next_to_other_decisions_is_422(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    req = world.request("rule", world.rule().id)
+    resp = _decide(
+        client, reviewer_auth, world.run, _ok(req), {"action": "approve", "reason": "ok"}
+    )
+    assert _error(resp, 422, "INVALID_DECISION")["reason"] == "run_confirmation_not_alone"
+    assert _jobs(world.db) == []
+
+
+def test_confirming_a_run_needs_a_reason(
+    client: TestClient, reviewer_auth: dict[str, str], world: World
+) -> None:
+    for body in ({"action": "approve", "reason": "  "}, {"action": "approve", "reason": ""}):
+        assert _decide(client, reviewer_auth, world.run, body).status_code == 422
+    assert _jobs(world.db) == []
+
+
 def test_revise_routes_to_revise_rules(
     client: TestClient, reviewer_auth: dict[str, str], world: World
 ) -> None:
