@@ -54,6 +54,7 @@ Orchestrator가 갱신한다. 작업 정의는 `docs/design/07_WORK_BREAKDOWN.md
 | G-08 | done | #100, COD 지연 표기 #134, 발행 없이 종료·시장 지표 공용 #140 | G-07 |
 | G-09 | done | 규칙·실적·실행 #111, 문서 관리 #113, 실적 월별 표 #141, 매핑을 쓰는 규칙 #143 | G-08, F-06 |
 | G-10 | done | 팀 프로토타입 화면 맞추기 #144, 읽기 응답 저장 값 #145(D-59, D-60) | G-09 |
+| G-11 | doing | feat/G-11a-detail-text, feat/G-11b-detail-values | G-10 |
 | H-01 | done | PR #20 (c6ae036) | 하루 상한 |
 | H-02 | todo | | H-01 |
 | H-03 | todo | | H-02 |
