@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from covlens.api.row_titles import row_title
 from covlens.api.schemas.common import Evidence, Period, ProjectRef
 from covlens.api.schemas.findings import (
     CalcInput,
@@ -436,7 +437,7 @@ def finding_rows_from(rows: list[Any]) -> list[FindingRow]:
                 run_id=f.run_id,
                 input_set_id=f.input_set_id,
                 item_key=f.item_key,
-                title=metric_name or f.item_key,
+                title=row_title(load_project(config_key), f.item_key, metric_name),
                 stage=f.stage,
                 verdict=f.verdict,
                 reason_codes=list(f.reason_codes),

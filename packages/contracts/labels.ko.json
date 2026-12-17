@@ -689,6 +689,8 @@
     "title": "판정표",
     "subitem_delay_cause": "지연 사유의 면책 해당 여부",
     "subitem_signed_original": "체결본과 모델계약의 동일성",
+    "subitem_outage": "정전 {outage_id} 제외 여부",
+    "slot_title": "규칙 없음: {slot}",
     "lead": "판정은 코드가 계산하고, 줄마다 「상세 →」 에서 원문 · 계산식 · 원인을 봅니다.",
     "loading": "불러오는 중",
     "load_error": "판정표를 불러오지 못했습니다.",

@@ -13,7 +13,7 @@ import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/doc
 import { RunFrame } from "../../../RunFrame";
 import runStyles from "../../../runs.module.css";
 import styles from "../findings.module.css";
-import { consistencyLabel, describeEvidence, flagsOf, itemTitle, show, showQuantity, t } from "../format";
+import { consistencyLabel, describeEvidence, flagsOf, show, showQuantity, t } from "../format";
 
 type FindingDetail = components["schemas"]["FindingDetail"];
 type Evidence = FindingDetail["evidence"][number];
@@ -137,7 +137,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           {f.overridden_by_review ? <span className={runStyles.muted}>{t("overridden")}</span> : null}
         </div>
         <h1 className={runStyles.title}>
-          {itemTitle(f)} <span className={styles.sub}>{f.item_key}</span>
+          {f.title} <span className={styles.sub}>{f.item_key}</span>
         </h1>
         {f.next_test_date ? <p className={runStyles.muted}>{t("next_test_date")} {f.next_test_date}</p> : null}
         {f.verdict === "undeterminable" ? (
