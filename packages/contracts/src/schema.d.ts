@@ -1048,6 +1048,8 @@ export interface components {
             bbox?: number[] | null;
             /** Clause No */
             clause_no: string;
+            /** Cross References */
+            cross_references?: components["schemas"]["CrossReferenceNote"][] | null;
             /** Document Title */
             document_title: string;
             /** Evidence Id */
@@ -1192,6 +1194,13 @@ export interface components {
             missing: boolean;
             /** Slots */
             slots?: components["schemas"]["CoverageSlot"][];
+        };
+        /** CrossReferenceNote */
+        CrossReferenceNote: {
+            /** Suggested */
+            suggested: string;
+            /** Written */
+            written: string;
         };
         /** DashboardKpis */
         DashboardKpis: {

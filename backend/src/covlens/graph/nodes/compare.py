@@ -56,12 +56,14 @@ from covlens.graph.compare_core import (
     assess_missing_slot,
     assess_outage,
     assess_rejected,
+    assess_sibling_xref,
     assess_subitem,
     assess_unusable,
     exclusion_for,
     group_rules,
     wants_explanation,
 )
+from covlens.graph.cross_references import SiblingCrossReference, load_sibling_cross_references
 from covlens.graph.deps import get_sessions
 from covlens.graph.prep_inputs import ACTUALS_ROLE, run_input_versions
 from covlens.graph.state import RunState
@@ -469,6 +471,43 @@ async def _store(
     return ids
 
 
+async def sibling_xref_items(
+    session: AsyncSession, groups: list[RuleGroup], ctx: CheckContext, skipped: set[int]
+) -> list[Item]:
+    """One undeterminable + human-check item per clause next to a basis clause whose stored
+    cross-reference mismatches (D-56 (2)). Rules a person rejected and groups left out of
+    this period are not basis for anything, so their neighbours are not looked at."""
+    basis = [
+        e
+        for i, group in enumerate(groups)
+        if i not in skipped
+        for rule in group.rules
+        if rule.status != RuleStatus.REJECTED
+        for e in rule.evidence_ids
+    ]
+    items: list[Item] = []
+    for found in await load_sibling_cross_references(session, list(dict.fromkeys(basis))):
+        items.append(await _xref_item(session, found, ctx))
+    return items
+
+
+async def _xref_item(
+    session: AsyncSession, found: SiblingCrossReference, ctx: CheckContext
+) -> Item:
+    evidence = await _clause_evidence(session, found.evidence_ids)
+    notes = [
+        {"written": f.written_reference, "suggested": f.suggested_reference} for f in found.findings
+    ]
+    for entry in evidence:
+        entry["cross_references"] = notes
+    return Item(
+        f"xref:{found.clause_no}",
+        None,
+        assess_sibling_xref(found.evidence_ids, ctx),
+        evidence,
+    )
+
+
 # --- the node --------------------------------------------------------------------------------
 
 
@@ -531,10 +570,12 @@ async def run(state: RunState) -> dict[str, Any]:
         excluded: list[dict[str, Any]] = []
         groups = group_rules(specs)
         keys = _item_keys(groups) if groups else {}
+        skipped_groups: set[int] = set()
         for i, group in enumerate(groups):
             lead = group.lead
             skip = exclusion_for(lead, start, end)
             if skip is not None:
+                skipped_groups.add(i)
                 reason, due = skip
                 excluded.append(
                     {"title": lead.metric or lead.slot_key, "rule_titles": [],
@@ -598,6 +639,7 @@ async def run(state: RunState) -> dict[str, Any]:
                     slot_status[slot["slot_key"]] = slot.get("reason")
         for slot_key in slot_status:
             items.append(Item(f"slot:{slot_key}", None, assess_missing_slot(ctx)))
+        items.extend(await sibling_xref_items(session, groups, ctx, skipped_groups))
 
         stored: list[tuple[str, uuid.UUID | None, Assessment, list[dict[str, Any]]]] = []
         for item in items:

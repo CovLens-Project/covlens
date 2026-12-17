@@ -2,7 +2,7 @@
 the slot logic can use it without importing the node module."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
@@ -16,7 +16,7 @@ from covlens.ingest.refs import (
     find_references,
     link_references,
 )
-from covlens.tools.search import parse_evidence_id
+from covlens.tools.search import InvalidEvidenceIdError, parse_evidence_id
 
 
 class CrossReferenceFinding(BaseModel):
@@ -121,3 +121,76 @@ async def load_cross_reference_findings(
             for ref in refs
         )
     return findings
+
+
+_TRAILING_ITEM = re.compile(r"\([^()]+\)$")
+
+
+def parent_clause_no(clause_no: str) -> str | None:
+    """`7.1(a)` -> `7.1`. A number without a trailing `(x)` has no parent here: "7" or "7.1"
+    would widen the range to whole chapters (D-56, I-46)."""
+    match = _TRAILING_ITEM.search(clause_no)
+    if match is None or match.start() == 0:
+        return None
+    return clause_no[: match.start()]
+
+
+def sibling_clause_nos(clause_no: str, all_clause_nos: Iterable[str]) -> list[str]:
+    """Clauses of the same document version under the same parent, the clause itself included.
+    Deeper items (`7.1(a)(i)`) are not siblings of `7.1(a)`."""
+    parent = parent_clause_no(clause_no)
+    if parent is None:
+        return []
+    return sorted(
+        no
+        for no in set(all_clause_nos)
+        if parent_clause_no(no) == parent and no.startswith(parent + "(")
+    )
+
+
+class SiblingCrossReference(BaseModel):
+    """A clause next to a basis clause whose stored reference check found a mismatch."""
+
+    model_config = ConfigDict(frozen=True)
+
+    clause_no: str
+    evidence_ids: list[str]  # the clause in each document version where it was found
+    findings: list[CrossReferenceFinding]
+
+
+async def load_sibling_cross_references(
+    session: AsyncSession, evidence_ids: Sequence[str]
+) -> list[SiblingCrossReference]:
+    """Stored mismatches of the siblings of the basis clauses (D-56 (2)). Only the clauses
+    under the same parent are read, never the whole document."""
+    found: dict[str, SiblingCrossReference] = {}
+    seen: set[str] = set()
+    for evidence_id in evidence_ids:
+        try:
+            version_id, clause_no = parse_evidence_id(evidence_id)
+        except InvalidEvidenceIdError:
+            continue
+        if parent_clause_no(clause_no) is None:
+            continue
+        numbers = (
+            await session.scalars(
+                select(Clause.clause_no).where(Clause.document_version_id == version_id)
+            )
+        ).all()
+        siblings = [f"clause:{version_id}:{no}" for no in sibling_clause_nos(clause_no, numbers)]
+        new = [e for e in siblings if e not in seen]
+        seen.update(new)
+        if not new:
+            continue
+        for sibling_id in new:
+            findings = await load_cross_reference_findings(session, [sibling_id])
+            if not findings:
+                continue
+            no = parse_evidence_id(sibling_id)[1]
+            earlier = found.get(no)
+            found[no] = SiblingCrossReference(
+                clause_no=no,
+                evidence_ids=[*(earlier.evidence_ids if earlier else []), sibling_id],
+                findings=[*(earlier.findings if earlier else []), *findings],
+            )
+    return [found[no] for no in sorted(found)]

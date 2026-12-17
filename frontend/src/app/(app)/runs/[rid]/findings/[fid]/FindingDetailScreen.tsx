@@ -8,6 +8,7 @@ import { Badge, FlagBadges } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
 import { fill } from "../../../../../../lib/format";
+import { rowTitle } from "../../../../../../lib/rowTitle";
 import { ClauseText, ColumnHeads, ViewSwitch, type View } from "../../../../projects/[pid]/ClauseTextView";
 import { NotRedistributable, PageImageBox } from "../../../../projects/[pid]/documents/[did]/PageImageDialog";
 import { RunFrame } from "../../../RunFrame";
@@ -72,6 +73,9 @@ function EvidenceItem({ e, view }: { e: Evidence; view: View }) {
   return (
     <li className={styles.evidence} data-evidence-kind="clause">
       {head}
+      {(e.cross_references ?? []).map((x) => (
+        <p key={`${x.written}|${x.suggested}`} className={runStyles.muted}>{fill(t("xref_note"), { written: x.written, suggested: x.suggested })}</p>
+      ))}
       <ClauseText view={view} excerpt={e.excerpt} translation={{ status: e.translation_status, text_ko: e.translation_ko }} />
       {e.page_image_url ? (
         <>
@@ -134,7 +138,7 @@ function Body({ rid, f }: { rid: string; f: FindingDetail }) {
           {f.overridden_by_review ? <span className={runStyles.muted}>{t("overridden")}</span> : null}
         </div>
         <h1 className={runStyles.title}>
-          {f.title} <span className={styles.sub}>{f.item_key}</span>
+          {rowTitle(f.item_key, f.title)} <span className={styles.sub}>{f.item_key}</span>
         </h1>
         {f.next_test_date ? <p className={runStyles.muted}>{t("next_test_date")} {f.next_test_date}</p> : null}
         {f.verdict === "undeterminable" ? (

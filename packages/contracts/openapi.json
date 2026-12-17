@@ -820,6 +820,20 @@
             "title": "Clause No",
             "type": "string"
           },
+          "cross_references": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CrossReferenceNote"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cross References"
+          },
           "document_title": {
             "title": "Document Title",
             "type": "string"
@@ -1270,6 +1284,25 @@
           "confirmed_absent"
         ],
         "title": "CoverageType",
+        "type": "object"
+      },
+      "CrossReferenceNote": {
+        "additionalProperties": false,
+        "properties": {
+          "suggested": {
+            "title": "Suggested",
+            "type": "string"
+          },
+          "written": {
+            "title": "Written",
+            "type": "string"
+          }
+        },
+        "required": [
+          "written",
+          "suggested"
+        ],
+        "title": "CrossReferenceNote",
         "type": "object"
       },
       "DashboardKpis": {

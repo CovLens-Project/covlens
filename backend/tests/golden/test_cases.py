@@ -261,9 +261,10 @@ def test_case3_flow_makes_the_two_undetermined_sub_items() -> None:
 
 def test_case3_cross_reference_needs_human_check() -> None:
     # 7.1(d) cites cláusula 10.1(k) (guarantee breach is a default) but the penalty text is in
-    # 10.1(l); Anexo III also cites 10.1(l). Expected: a review request of kind
-    # `interpretation` on 7.1(d), action "사람 확인", COD verdict untouched. The finding is
-    # computed from MOCK clause texts; the expected references come from the CASE JSON.
+    # 10.1(l); Anexo III also cites 10.1(l). Expected: an `xref:7.1(d)` row (undeterminable +
+    # human check, no review request, D-54/D-56) next to the untouched COD verdict; the node
+    # builds it from this finding. The finding is computed from MOCK clause texts; the
+    # expected references come from the CASE JSON.
     from covlens.graph.nodes.resolve_rules import find_cross_reference_findings
 
     finding = load_case(CASE3)["expected"]["cross_reference_finding"]

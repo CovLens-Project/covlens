@@ -10,6 +10,7 @@ import { api } from "../../../../../lib/api";
 import { useSession } from "../../../../../lib/auth";
 import { errorText } from "../../../../../lib/errors";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
@@ -31,7 +32,7 @@ function toEdit(draft: ReportDraft): EditSection[] {
   return draft.sections.map((s, i) => ({
     id: i,
     key: s.key,
-    title: s.title,
+    title: rowTitle(s.key, s.title),
     human: isHumanKey(s.key, s.title),
     sentences: s.sentences.map((x) => ({ text: x.text, evidence_ids: (x.evidence ?? []).map((e) => e.evidence_id) })),
   }));

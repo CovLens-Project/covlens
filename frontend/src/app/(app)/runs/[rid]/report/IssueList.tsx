@@ -1,5 +1,6 @@
 import { LABELS_KO, type components } from "@covlens/contracts";
 import { fill } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import runStyles from "../../runs.module.css";
 import styles from "./report.module.css";
 import { issueLabel, type ValidationIssue } from "./draftIssues";
@@ -18,7 +19,7 @@ export function IssueList({ issues, sections }: { issues: readonly ValidationIss
           const sentence = i.sentence_index !== null && i.sentence_index !== undefined ? section?.sentences[i.sentence_index]?.text : undefined;
           return (
             <li key={n} data-issue={i.code}>
-              {section && section.title !== section.key ? `${section.title} · ` : `${LABELS_KO.report_edit.human_title} · `}
+              {section && section.title !== section.key ? `${rowTitle(section.key, section.title)} · ` : `${LABELS_KO.report_edit.human_title} · `}
               {issueLabel(i)}
               {i.detail ? <span className={styles.detail}>{i.detail}</span> : null}
               {sentence ? <div className={runStyles.muted}>“{sentence}”</div> : null}

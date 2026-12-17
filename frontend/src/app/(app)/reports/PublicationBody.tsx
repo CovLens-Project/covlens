@@ -1,6 +1,7 @@
 import { LABELS_KO, type Verdict, type components } from "@covlens/contracts";
 import { Badge } from "../../../components/ui";
 import { fill } from "../../../lib/format";
+import { rowTitle } from "../../../lib/rowTitle";
 import styles from "./reports.module.css";
 
 type ReportSection = components["schemas"]["ReportSection"];
@@ -16,7 +17,7 @@ export function ReportSections({ sections }: { sections: readonly ReportSection[
     <>
       {sections.map((s) => (
         <li key={s.key} data-section={s.key}>
-          <h4>{s.title}</h4>
+          <h4>{rowTitle(s.key, s.title)}</h4>
           <ul>
             {s.sentences.map((x, i) => (
               <li key={i}>{x.text}</li>
@@ -74,7 +75,7 @@ export function PublicationDoc({ pub }: { pub: Publication }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.item_key}>
-                  <td>{r.title}</td>
+                  <td>{rowTitle(r.item_key, r.title)}</td>
                   <td>
                     <Badge verdict={r.verdict} inTable />
                   </td>

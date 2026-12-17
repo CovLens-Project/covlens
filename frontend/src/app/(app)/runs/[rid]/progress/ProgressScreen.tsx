@@ -7,6 +7,7 @@ import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { fill, formatDateTime } from "../../../../../lib/format";
+import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
@@ -69,7 +70,7 @@ function Activity({ run, findings }: { run: RunDetail; findings: readonly Findin
         {done("compare")
           ? findings.map((f) => (
               <li key={f.id} data-finding={f.item_key}>
-                {f.title} → <Badge verdict={f.verdict} />
+                {rowTitle(f.item_key, f.title)} → <Badge verdict={f.verdict} />
                 <FlagBadges flags={f.flags} />
               </li>
             ))

@@ -360,6 +360,19 @@ def test_get_run_without_a_round_has_empty_collections(
 # --- findings -----------------------------------------------------------------------------
 
 
+def test_list_findings_gives_the_item_key_as_title_for_rows_without_a_rule(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    run = _run(db, _project(db, "AT", "at"), users[Role.OPERATOR])
+    _finding(db, run, "xref:7.1(d)", "undeterminable")
+    _finding(db, run, "cod_obligation:contract_cod:at.cod_delay_days/delay_cause", "undeterminable")
+
+    body = _get(client, auth, f"/v1/runs/{run.id}/findings").json()
+    # The screen words these titles from the key (labels live in the frontend).
+    assert all(r["title"] == r["item_key"] for r in body["items"])
+    assert len(body["items"]) == 2
+
+
 def test_list_findings_defaults_to_the_current_round_and_names_rules(
     client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
 ) -> None:
