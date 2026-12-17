@@ -108,11 +108,13 @@ class Env:
         return vid
 
 
-def case2(session: Session) -> Env:
+def case2(session: Session, pin_approval: str | None = "approval") -> Env:
     env = Env(session)
     log = env.version("actuals", "MOCK_vl_outage_log.csv", pin_as="actuals")
-    env.version("approval", "MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf")
-    env.version("notice", "MOCK_vl_outage_notification_OUT-2025-03.pdf")
+    env.version(
+        "approval", "MOCK_vl_allowed_outage_specification_OUT-2025-02.pdf", pin_as=pin_approval
+    )
+    env.version("notice", "MOCK_vl_outage_notification_OUT-2025-03.pdf", pin_as="notice")
     save_outages(session, log, read_outage_csv(MOCK_OUTAGE_CSV))
     match_outage_documents(session, env.project, log)
     return env
@@ -138,6 +140,7 @@ def test_outage_summary_feeds_the_availability_formula(session: Session) -> None
     )
     assert calc.result["availability_pct"] == Decimal("86.71")
     assert calc.intermediates["sum_io_mwh"] == Decimal(1631000)
+
     assert calc.result["actual_availability_mwh"] == Decimal(10641400)
 
 
@@ -249,3 +252,11 @@ def test_conflicting_cod_dates_are_missing(session: Session) -> None:
 def test_period_must_be_ordered() -> None:
     with pytest.raises(ValueError):
         Period(start=dt.date(2025, 2, 1), end=dt.date(2025, 1, 1))
+
+
+def test_an_approval_left_out_of_the_input_set_allows_no_deduction(session: Session) -> None:
+    env = case2(session, pin_approval=None)
+    summary = outage_summary(session, env.input_set, YEAR)
+    assert summary.deducted_outage_mwh == Decimal(0)
+    assert summary.unapproved_outage_ids == ["OUT-2025-01", "OUT-2025-02", "OUT-2025-03"]
+    assert summary.notice_only_outage_ids == ["OUT-2025-03"]
