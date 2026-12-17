@@ -220,6 +220,16 @@ describe("finding detail", () => {
     expect(head.querySelector('[data-verdict="normal"]')).not.toBeNull();
   });
 
+  it("hides the calc input table when the record has no input rows", async () => {
+    const fid = idOf(RID_R2, "availability");
+    const detail = findingDetail(fid)!;
+    server.use(http.get(`${MOCK_API_BASE}/v1/findings/:fid`, () => HttpResponse.json({ ...detail, calcs: (detail.calcs ?? []).map((c) => ({ ...c, inputs: [] })), compliance: detail.compliance ? { ...detail.compliance, calc: detail.compliance.calc ? { ...detail.compliance.calc, inputs: [] } : null } : null })));
+    render(wrap(<FindingDetailScreen rid={RID_R2} fid={fid} />));
+    const calc = await screen.findByRole("region", { name: L.findings.calc_title });
+    expect(within(calc).getAllByText("mock.availability.v1").length).toBeGreaterThan(0);
+    expect(within(calc).queryByRole("table", { name: L.findings.calc_inputs })).toBeNull();
+  });
+
   it("shows the COD dates and the item's own delay calc as the main record", async () => {
     render(wrap(<FindingDetailScreen rid={RID_R2} fid={idOf(RID_R2, "commercial_operation_date")} />));
     const calc = await screen.findByRole("region", { name: L.findings.calc_title });

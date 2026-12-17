@@ -74,6 +74,7 @@ function CalcRecordView({
           ? ` · ${t("formula_version")} ${calc.formula_version}`
           : ""}
       </p>
+      {calc.inputs.length > 0 ? (
       <table className={styles.calc} aria-label={t("calc_inputs")}>
         <thead>
           <tr>
@@ -94,6 +95,7 @@ function CalcRecordView({
           ))}
         </tbody>
       </table>
+      ) : null}
       {outputs.length > 0 ? (
         <ul className={runStyles.list} aria-label={t("calc_output")}>
           {outputs.map(([name, value]) => (
