@@ -199,7 +199,7 @@ describe("market indicators on the findings page", () => {
     expect(panel.textContent).toContain("Elexon Insights");
     expect(panel.textContent).toContain(L.market_indicator.MID);
     expect(panel.textContent).toContain("2030-04-01 ~ 2030-07-01");
-    expect(panel.textContent).toMatch(/평균 61\.40 · 최소 38\.10 · 최대 92\.75 · 4320건/);
+    expect(panel.textContent).toMatch(/평균 61\.40 · 최소 38\.10 · 최대 92\.75 · 4,320건/);
   });
 });
 

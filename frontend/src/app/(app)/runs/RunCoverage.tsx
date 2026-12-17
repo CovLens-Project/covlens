@@ -6,10 +6,10 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
 import { ApiError, api } from "../../../lib/api";
 import { fill, nameOr } from "../../../lib/format";
+import { MarketItems } from "./MarketItems";
 import styles from "./runs.module.css";
 
 type CoverageType = components["schemas"]["CoverageType"];
-type MarketSnapshotOut = components["schemas"]["MarketSnapshotOut"];
 
 const p = (key: string) => labelFor("run_progress", key);
 
@@ -64,15 +64,6 @@ export function CoveragePanel({ rid }: { rid: string }) {
   );
 }
 
-function statsOf(s: MarketSnapshotOut): { name: string; line: string }[] {
-  const series = s.summary.series;
-  if (typeof series !== "object" || series === null) return [];
-  return Object.entries(series as Record<string, Record<string, unknown> | null>).map(([name, v]) => ({
-    name,
-    line: fill(p("market_stats"), { name: nameOr(LABELS_KO.market_series, name), mean: String(v?.mean ?? "-"), min: String(v?.min ?? "-"), max: String(v?.max ?? "-"), count: String(v?.count ?? 0) }),
-  }));
-}
-
 // Market indicators per provider, with the provider's required attribution text exactly as the API gives it (D-45).
 // `unavailable` is the run's own `market_unavailable` warning: without it an empty list shows nothing (an asset with no market indicators).
 export function MarketPanel({ rid, unavailable = false }: { rid: string; unavailable?: boolean }) {
@@ -87,35 +78,10 @@ export function MarketPanel({ rid, unavailable = false }: { rid: string; unavail
       </section>
     );
   }
-  const providers = [...new Set(items.map((i) => i.provider))];
   return (
     <section className={styles.panel} aria-label={p("market_title")}>
       <h2>{p("market_title")}</h2>
-      {providers.map((provider) => (
-        <div key={provider} data-provider={provider}>
-          <h3>{nameOr(LABELS_KO.market_provider, provider)}</h3>
-          {items
-            .filter((i) => i.provider === provider)
-            .map((i) => {
-              const days = i.summary.days_covered !== undefined && i.summary.days_expected !== undefined ? fill(p("market_days"), { covered: String(i.summary.days_covered), expected: String(i.summary.days_expected) }) : null;
-              return (
-                <div key={i.id}>
-                  <p>
-                    <strong>{nameOr(LABELS_KO.market_indicator, i.indicator)}</strong> · {fill(p("market_period"), { start: i.period_start.slice(0, 10), end: i.period_end.slice(0, 10) })}
-                    {days ? ` · ${days}` : ""}
-                  </p>
-                  <ul>
-                    {statsOf(i).map((x) => (
-                      <li key={x.name}>{x.line}</li>
-                    ))}
-                  </ul>
-                  <p className={styles.muted}>{fill(p("market_source"), { provider: nameOr(LABELS_KO.market_provider, i.provider), indicator: nameOr(LABELS_KO.market_indicator, i.indicator) })}</p>
-                  <p className={styles.muted}>{i.attribution}</p>
-                </div>
-              );
-            })}
-        </div>
-      ))}
+      <MarketItems items={items} keyOf={(i) => i.id} mutedClass={styles.muted} />
     </section>
   );
 }

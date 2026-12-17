@@ -13,6 +13,7 @@ import { rowTitle } from "../../../../../lib/rowTitle";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { t } from "./format";
+import { RejectRun } from "./RejectRun";
 import { IssueList } from "../report/IssueList";
 import { issuesFromDetails } from "../report/draftIssues";
 
@@ -187,6 +188,7 @@ export function PublishPanel({ run, canPublish }: { run: RunDetail; canPublish: 
           {t("publish")}
         </Button>
       </div>
+      <RejectRun run={run} canReject={canPublish} />
       {draft.isError ? <p role="alert" className={runStyles.error}>{t("draft_error")}</p> : null}
       {issues.length > 0 ? <IssueList issues={issues} sections={draft.data?.sections ?? []} /> : null}
       {publish.isError && refused.length === 0 ? (

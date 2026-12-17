@@ -8,7 +8,7 @@ import { addPublication, publicationOf, reportsFor, resetReports } from "./repor
 import { allProjects, createProject, findProject, resetProjects, updateProject } from "./projects";
 import { findingDetail, listFindings } from "./findings";
 import { auditOf } from "./audit";
-import { allChecked, checklistOf, putChecklist, putDraft, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
+import { allChecked, checklistOf, putChecklist, putDraft, recordClose, recordDecisions, recordPublish, reportDraftOf, requestsOf, resetReview } from "./review";
 import { createRun, isWaitingReview, peekRun, previewFor, readRun, resetRuns, setRunStatus } from "./runs";
 import { alertPolicyFor, actualsSeriesFor, coverageFor, marketFor } from "./asset-extras";
 import { CLAUSES, DOCUMENTS, MAPPING_DETAILS, MAPPINGS_ALL, RULES, VID_CONTRACT, VID_MODEL, clausesOf, latestMappings, latestRules } from "./data";
@@ -591,6 +591,18 @@ export const handlers = [
     if (!run) return notFound();
     if (run.status !== "waiting_publish" && run.status !== "published") return HttpResponse.json(errorBody("REPORT_DRAFT_NOT_FOUND", "Report draft not found"), { status: 404 });
     return HttpResponse.json(reportDraftOf(run));
+  }),
+  http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:reject`, async ({ params, request }) => {
+    const rid = String(params.rid);
+    const run = peekRun(rid);
+    if (!run) return notFound();
+    if (!reviewerOf(request)) return forbidden();
+    const body = (await request.json()) as { reason?: string };
+    if ((body.reason ?? "").trim() === "") return HttpResponse.json(errorBody("REASON_REQUIRED", "reason must not be empty"), { status: 422 });
+    if (run.status !== "waiting_publish" && run.status !== "waiting_supplement") return HttpResponse.json(errorBody("RUN_NOT_CLOSABLE", "run cannot be closed in this state"), { status: 409 });
+    recordClose(rid, body.reason ?? "");
+    setRunStatus(rid, "rejected");
+    return HttpResponse.json({ status: "rejected" });
   }),
   http.post(`${MOCK_API_BASE}/v1/runs/:rid\\:publish`, async ({ params, request }) => {
     const rid = String(params.rid);

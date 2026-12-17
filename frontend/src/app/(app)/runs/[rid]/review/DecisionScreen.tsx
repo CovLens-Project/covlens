@@ -17,6 +17,7 @@ import { RunFrame } from "../../RunFrame";
 import runStyles from "../../runs.module.css";
 import styles from "./review.module.css";
 import { ACTIONS, EMPTY_REVISION, confirmsRun, REVISION_FIELDS, buildDecisions, crossReferencesOf, t, targetsFor, type Revision } from "./format";
+import { RejectRun } from "./RejectRun";
 import { PublishPanel, PublishedLine, ReportSummary } from "./PublishPanel";
 
 type ReviewRequestOut = components["schemas"]["ReviewRequestOut"];
@@ -223,6 +224,7 @@ export function DecisionScreen({ rid }: { rid: string }) {
                   {errorText(resume.error, t("resume_error"))}
                 </p>
               ) : null}
+              <RejectRun run={run.data} canReject={canDecide} />
             </section>
           ) : null}
           {!waiting && !publishing && !published && !awaitingSupplement ? <p className={runStyles.warn}>{t("not_waiting")}</p> : null}
