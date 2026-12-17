@@ -84,6 +84,8 @@ class ResumePayload(BaseModel):
 | 자료 보완 요청 | 실행을 `waiting_supplement`로 두고 재개 작업을 넣지 않는다. 보완 자료를 등록한 뒤 `:resume-after-supplement`가 재개한다 | `supplement` |
 | 실행 반려 | 발행 없이 종료, 상태 `rejected`, 사유는 감사 이력에 | `reject_run` |
 
+검토가 끝난 뒤(`waiting_publish`)나 보완 대기 중(`waiting_supplement`)에 실행을 끝낼 때는 그래프를 재개하지 않고 `POST /runs/{rid}:reject`가 상태만 `rejected`로 바꾼다. 끝내는 일은 계산·발행을 하지 않기 때문이다(D-57).
+
 자료 보완으로 01에 돌아가면 `intake`가 새 `input_set_id`로 고정본을 만들고 이전 고정본과 연결한다. 판정·계산·원인 행은 `input_set_id`별로 남으므로 보완 전후를 비교할 수 있다(SR-35, 01 6절의 80.96% 재실행).
 
 검토 대기 중(`waiting_review`)에 그 실행이 쓰는 문서에 새 판이 등록되면 실행을 `invalidated`로 바꾸고, 새로 접수할 때 `parent_run_id`로 연결한다. `waiting_supplement` 상태의 보완 등록은 이 규칙의 예외다.
