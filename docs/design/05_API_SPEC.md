@@ -71,7 +71,7 @@
 | `GET /projects/{pid}/mappings` | 모두 | P1 | 모델 매핑 목록 | 17 |
 | `GET /mappings/{mid}` | 모두 | P2 | 시트·칸, 수식 추적, 정의 차이 메모 | 18, 19 |
 | `GET /projects/{pid}/alert-policy` | 모두 | P2 | 경보 정책(저장소 YAML, 읽기 전용) | 20 |
-| `GET /projects/{pid}/actuals?metric&from&to` | 모두 | P2 | 실적 시계열·정전 이벤트 | 21 |
+| `GET /projects/{pid}/actuals?metric&from&to&bucket=month` | 모두 | P2 | 실적 시계열(`bucket=month`면 월별 집계)·정전 이벤트 | 21 |
 
 규칙·매핑의 승인은 실행 검토에서만 한다. 승인 근거가 항상 특정 실행의 판정과 묶이게 하기 위해서다.
 

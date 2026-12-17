@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "ActualBucket": {
+        "additionalProperties": false,
+        "description": "Monthly aggregate of one metric and unit; the month is a UTC `YYYY-MM` string (D-58).",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "mean": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "sum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sum"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "metric",
+          "month",
+          "count"
+        ],
+        "title": "ActualBucket",
+        "type": "object"
+      },
       "ActualNature": {
         "description": "Where an actuals snapshot comes from: the operator's reports or public data.",
         "enum": [
@@ -166,6 +246,13 @@
         "additionalProperties": false,
         "description": "Snapshots plus the time series and outage events inside the asked window.",
         "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/ActualBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ActualSnapshot"
@@ -9157,6 +9244,22 @@
                 }
               ],
               "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bucket"
             }
           }
         ],

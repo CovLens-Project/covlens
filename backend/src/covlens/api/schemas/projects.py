@@ -170,8 +170,23 @@ class OutageOut(ApiModel):
     notice_doc_version_id: UUID | None = None
 
 
+class ActualBucket(ApiModel):
+    """Monthly aggregate of one metric and unit; the month is a UTC `YYYY-MM` string (D-58)."""
+
+    metric: str
+    month: str
+    unit: str | None = None
+    count: int
+    sum: Decimal | None = None
+    mean: Decimal | None = None
+    min: Decimal | None = None
+    max: Decimal | None = None
+
+
 class ActualsResponse(ListResponse[ActualSnapshot]):
     """Snapshots plus the time series and outage events inside the asked window."""
 
     series: list[ActualPoint] = Field(default_factory=list)
     outages: list[OutageOut] = Field(default_factory=list)
+    # Filled only when `bucket=month` is asked; then `series` is empty (D-58).
+    buckets: list[ActualBucket] = Field(default_factory=list)
