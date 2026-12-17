@@ -19,6 +19,14 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict
 
+from covlens.domain.names_ko import (
+    DECISION_ACTION,
+    EVIDENCE_KIND,
+    HYPOTHESIS_OUTCOME,
+    REASON,
+    VERDICT,
+    fact_name,
+)
 from covlens.domain.types import EvidenceKind, HypothesisOutcome
 from covlens.llm.backend import LlmPayload
 from covlens.llm.prep import MetricInfo, clip
@@ -65,6 +73,9 @@ class Fact(BaseModel):
     unit: str = ""
     # Where the number comes from, so a sentence can cite it; empty when it has no evidence id.
     evidence_id: str = ""
+    # What the draft calls the number and what it means, so no key reaches a sentence (I-49 (3)).
+    name_ko: str = ""
+    description_ko: str = ""
 
 
 class FindingSummary(BaseModel):
@@ -124,6 +135,29 @@ def _finding(finding: FindingSummary) -> dict[str, object]:
         "facts": [
             {
                 "label": clip(f.label, MAX_LABEL_CHARS),
+                "value": f.value,
+                "unit": f.unit,
+                "evidence_id": f.evidence_id,
+            }
+            for f in finding.facts[:MAX_FACTS]
+        ],
+    }
+
+
+def _draft_finding(finding: FindingSummary) -> dict[str, object]:
+    """Names, not codes: the draft prompt sees Korean names only (I-49 (3)).
+
+    The item key is left out on purpose: the code names the section, and the key would only
+    invite the model to write it.
+    """
+    return {
+        "verdict": VERDICT.get(finding.verdict, finding.verdict),
+        "reasons": [REASON.get(c, c) for c in finding.reason_codes],
+        "unexplained": finding.unexplained,
+        "facts": [
+            {
+                "name": f.name_ko or fact_name(f.label)[0],
+                "meaning": f.description_ko or fact_name(f.label)[1],
                 "value": f.value,
                 "unit": f.unit,
                 "evidence_id": f.evidence_id,
@@ -205,19 +239,25 @@ def build_draft_payload(
         [
             {
                 "evidence_id": r.evidence_id,
-                "kind": r.kind.value,
+                "kind": EVIDENCE_KIND.get(r.kind.value, r.kind.value),
                 "label": clip(r.label, MAX_LABEL_CHARS),
             }
             for r in evidence_refs[:MAX_EVIDENCE_REFS]
         ]
     )
     body = {
-        "finding": _finding(finding),
-        "hypotheses": _results(results),
+        "finding": _draft_finding(finding),
+        "hypotheses": [
+            {
+                "statement": h["statement"],
+                "outcome": HYPOTHESIS_OUTCOME.get(str(h["outcome"]), h["outcome"]),
+                "evidence_ids": h["evidence_ids"],
+            }
+            for h in _results(results)
+        ],
         "decisions": [
             {
-                "item_key": d.item_key,
-                "decision": d.decision,
+                "decision": DECISION_ACTION.get(d.decision, d.decision),
                 "reason": clip(d.reason, MAX_TEXT_CHARS),
             }
             for d in decisions[:MAX_DECISIONS]

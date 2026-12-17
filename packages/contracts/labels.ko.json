@@ -1349,6 +1349,7 @@
     "number_mismatch": "계산·기준값에 없는 숫자가 있습니다",
     "date_mismatch": "이 실행의 날짜가 아닌 날짜가 있습니다",
     "forbidden_phrase": "법적 결론을 단정하는 표현입니다",
+    "code_token": "코드·영문 키가 그대로 적혀 있습니다. 한국어 이름으로 바꾸세요",
     "paragraph_empty": "문장이 없는 문단입니다. 문장을 쓰거나 문단을 지우세요"
   },
   "api_error": {
