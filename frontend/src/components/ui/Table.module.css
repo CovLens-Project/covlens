@@ -6,7 +6,7 @@
 .table thead {
   background:
     linear-gradient(var(--ink), var(--ink)) left calc(100% - 9px) / 100% 3.5px no-repeat,
-    linear-gradient(var(--ink), var(--ink)) left bottom / 75% var(--hairline) no-repeat;
+    linear-gradient(var(--ink), var(--ink)) left bottom / 100% var(--hairline) no-repeat;
 }
 .table th {
   padding: var(--s2) 14px 23px;
