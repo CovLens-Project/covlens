@@ -410,6 +410,24 @@ async def test_always_extract_type_nobody_found_makes_no_finding_row(
     assert update["finding_ids"] == []
 
 
+async def test_a_reference_only_slot_that_could_not_be_read_makes_no_finding_row(
+    vl: World, sessions: Sessions, migrated_engine: Engine
+) -> None:
+    """D-54: no verdict reads a reference-only type, so a failed read is not undeterminable."""
+    with Session(migrated_engine) as s, s.begin():
+        s.add(
+            CoverageReport(
+                run_id=vl.run_id, input_set_id=vl.input_set, slot_template_version="1",
+                by_type={"governing_law": {"slots": [
+                    {"slot_key": "governing_law", "status": "failed", "rule_version_id": None,
+                     "reason": "reference_only", "synthetic": True, "reference_only": True}]}},
+            )
+        )  # fmt: skip
+    update = await run_node(vl.state(), sessions)
+    assert await findings(sessions, vl) == {}
+    assert update["finding_ids"] == []
+
+
 ITEM = "availability_target:availability_pct:vl.margin_to_min"
 
 
