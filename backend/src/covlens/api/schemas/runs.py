@@ -53,6 +53,18 @@ class RunCounts(ApiModel):
     unevaluated: int = 0
 
 
+class ReviewTally(ApiModel):
+    """Items of the run's current round that wait for a person (banner "결정할 항목 N건").
+
+    `decisions` are review requests still open (a person must decide); `checklist` are the
+    verdict rows to read and sign off. Both are counted from stored rows.
+    """
+
+    decisions: int = 0
+    checklist: int = 0
+    checklist_unchecked: int = 0
+
+
 class RunInput(ApiModel):
     role: DocumentRole
     title: str
@@ -83,7 +95,7 @@ class RunSummary(ApiModel):
     counts: RunCounts
     created_at: datetime
     updated_at: datetime
-    # Display name of the checked period in the asset's calendar ("2030/31 2분기").
+    # Display name of the checked period ("2026 Q3"), the same key the dashboard shows.
     period_label: str | None = None
     reason: CheckReason | None = None
     # 1 for the first run of a period; each re-run of the same period adds one.
@@ -92,6 +104,7 @@ class RunSummary(ApiModel):
     # 분석 이력 table: the rule set the run pinned ("규칙 v2 (승인 6개)") and the run it re-ran.
     rules_label: str | None = None
     previous_run_no: str | None = None
+    review_tally: ReviewTally | None = None
 
 
 class ExcludedItem(ApiModel):

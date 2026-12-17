@@ -34,6 +34,7 @@ from covlens.api.schemas.findings import (
 from covlens.api.schemas.reports import ReportListItem
 from covlens.api.schemas.runs import (
     ExcludedItem,
+    ReviewTally,
     RunCounts,
     RunDetail,
     RunExclusion,
@@ -45,13 +46,20 @@ from covlens.db.models import findings as fm
 from covlens.db.models.accounts import Project, User
 from covlens.db.models.documents import Document, DocumentVersion
 from covlens.db.models.findings import Finding
-from covlens.db.models.review import Publication, ReportDraft
+from covlens.db.models.review import (
+    REQUEST_PENDING,
+    ChecklistItem,
+    Publication,
+    ReportDraft,
+    ReviewRequest,
+)
 from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run, RunInputExclusion
 from covlens.db.models.runs import RunInput as RunInputRow
 from covlens.db.models.runs import RunStep as RunStepRow
 from covlens.domain.config import load_clause_types, load_project
-from covlens.domain.types import Flag, RunStatus, Verdict
+from covlens.domain.periods import CheckPeriod
+from covlens.domain.types import ChecklistStatus, Flag, RunStatus, Verdict
 
 # A run in one of these states produced no usable test dates (same rule as the asset list).
 NO_DATES = (RunStatus.FAILED, RunStatus.REJECTED, RunStatus.INVALIDATED)
@@ -108,6 +116,60 @@ async def _counts(db: AsyncSession, runs: list[Run]) -> dict[UUID, RunCounts]:
     for run_id, summary in excluded.items():
         fields[run_id]["excluded"] = len(_excluded_items(summary))
     return {r.id: RunCounts(**fields[r.id]) for r in runs}
+
+
+current_counts = _counts
+
+
+def period_label(start: dt.date, end: dt.date) -> str:
+    """ "2026 Q3", "2026 H1" or the ISO range: the key the dashboard already uses (05 §2.1)."""
+    return CheckPeriod(start, end).key
+
+
+async def review_tallies(db: AsyncSession, runs: list[Run]) -> dict[UUID, ReviewTally]:
+    """Open review requests and checklist rows of each run's current round, as stored."""
+    ids = [r.id for r in runs]
+    requests = dict(
+        (
+            await db.execute(
+                select(ReviewRequest.run_id, func.count())
+                .join(
+                    Run,
+                    (Run.id == ReviewRequest.run_id)
+                    & (Run.current_input_set_id == ReviewRequest.input_set_id),
+                )
+                .where(ReviewRequest.run_id.in_(ids), ReviewRequest.status == REQUEST_PENDING)
+                .group_by(ReviewRequest.run_id)
+            )
+        ).all()
+    )
+    checklist = {
+        run_id: (n, unchecked)
+        for run_id, n, unchecked in (
+            await db.execute(
+                select(
+                    ChecklistItem.run_id,
+                    func.count(),
+                    func.count().filter(ChecklistItem.status == ChecklistStatus.UNCHECKED.value),
+                )
+                .join(
+                    Run,
+                    (Run.id == ChecklistItem.run_id)
+                    & (Run.current_input_set_id == ChecklistItem.input_set_id),
+                )
+                .where(ChecklistItem.run_id.in_(ids))
+                .group_by(ChecklistItem.run_id)
+            )
+        ).all()
+    }
+    return {
+        r.id: ReviewTally(
+            decisions=requests.get(r.id, 0),
+            checklist=checklist.get(r.id, (0, 0))[0],
+            checklist_unchecked=checklist.get(r.id, (0, 0))[1],
+        )
+        for r in runs
+    }
 
 
 async def _compare_summaries(db: AsyncSession, runs: list[Run]) -> dict[UUID, Any]:
@@ -267,6 +329,7 @@ async def run_summaries(db: AsyncSession, runs: list[Run]) -> list[RunSummary]:
     next_dates = await _next_test_dates(db, runs)
     previous = await _previous_run_nos(db, runs)
     labels = await _rules_labels(db, runs)
+    tallies = await review_tallies(db, runs)
     return [
         RunSummary(
             id=r.id,
@@ -283,14 +346,15 @@ async def run_summaries(db: AsyncSession, runs: list[Run]) -> list[RunSummary]:
             counts=counts[r.id],
             created_at=r.created_at,
             updated_at=updated[r.id],
-            # The calendar behind a label like "2030/31 2분기" (contract year start) is stored
-            # nowhere yet (02 §1: "사업 설정을 따른다"), so the label stays empty.
-            period_label=None,
+            # A contract-year calendar ("2030/31 2분기") is stored nowhere yet (02 §1), so the label
+            # is the calendar-period key the dashboard already shows.
+            period_label=period_label(r.period_start, r.period_end),
             reason=r.reason,
             revision=revisions[r.id],
             next_test_date=next_dates.get(r.id),
             rules_label=labels.get(r.id),
             previous_run_no=previous.get(r.parent_run_id) if r.parent_run_id else None,
+            review_tally=tallies[r.id],
         )
         for r in runs
     ]
@@ -665,6 +729,8 @@ def report_query(project_id: UUID | None, published: bool | None) -> Any:
             Run.run_no,
             Run.project_id,
             Run.reason,
+            Run.period_start,
+            Run.period_end,
             Run.created_at.label("run_created_at"),
             Project.code.label("project_code"),
             Project.name.label("project_name"),
@@ -724,7 +790,9 @@ def report_items(rows: list[Any], names: dict[str, str]) -> list[ReportListItem]
                 # A run waiting to publish with no draft yet has only its own creation time.
                 updated_at=max(stamps) if stamps else r.run_created_at,
                 project=ProjectRef(id=str(r.project_id), code=r.project_code, name=r.project_name),
-                period_label=None,
+                period_label=period_label(r.period_start, r.period_end),
+                period_start=r.period_start,
+                period_end=r.period_end,
                 reason=r.reason,
                 published_by_name=names.get(r.published_by) if published else None,
                 superseded=bool(r.superseded) if published else False,

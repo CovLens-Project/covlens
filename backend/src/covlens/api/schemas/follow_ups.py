@@ -25,7 +25,10 @@ class FollowUpRow(ApiModel):
 
 
 class FollowUpFinding(ApiModel):
+    # The item key the snapshot stored ("cod_obligation:contract_cod:at.cod_delay_days").
     title: str
+    # Readable name of the finding (metric display name), looked up from the finding row.
+    display_title: str | None = None
     verdict: Verdict
     note: str | None = None
 

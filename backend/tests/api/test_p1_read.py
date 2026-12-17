@@ -254,7 +254,8 @@ def test_mappings_list_newest_per_metric_with_cell_and_mock_flag(
     assert by_metric["availability_pct"] == {
         "id": str(new.id), "project_id": str(world.project.id), "metric": "availability_pct",
         "sheet": "Inputs", "cell": "B2", "status": "proposed", "definition_note": "note",
-        "is_mock": True,
+        "is_mock": True, "value": "1", "unit": None, "consistency": None,
+        "consistency_run_id": None,
     }  # fmt: skip
     assert by_metric["outage_hours"]["status"] == "run_approved"
     assert by_metric["outage_hours"]["is_mock"] is False

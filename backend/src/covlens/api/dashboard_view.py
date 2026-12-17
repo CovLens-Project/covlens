@@ -22,9 +22,10 @@ from covlens.api.project_view import (
     latest_runs,
     summary_of,
 )
-from covlens.api.run_view import NO_DATES, run_summaries
+from covlens.api.run_view import NO_DATES, finding_rows_from, finding_select, run_summaries
 from covlens.api.schemas.common import Period, ProjectRef
 from covlens.api.schemas.dashboard import (
+    AttentionFinding,
     DashboardKpis,
     DashboardResponse,
     DueCheck,
@@ -269,6 +270,54 @@ async def _todos(db: AsyncSession, projects: list[Project], today: dt.date) -> l
     return [*follow_ups, *decisions, *prep]
 
 
+# --- findings that need a look -------------------------------------------------------------
+
+# Verdict order of the list: the grades of 02 §4 from the most serious, nothing else ranks them.
+_ATTENTION_ORDER = (Verdict.SUSPECTED_BREACH, Verdict.CAUTION, Verdict.UNDETERMINABLE)
+
+
+async def _attention_findings(
+    db: AsyncSession, projects: list[Project], in_period: list[ColumnElement[bool]]
+) -> list[AttentionFinding]:
+    """Non-normal findings of each asset's newest usable run per period, current round."""
+    if not projects:
+        return []
+    by_id = {p.id: p for p in projects}
+    newest = (
+        select(Run.id)
+        .where(Run.project_id.in_(list(by_id)), Run.status.not_in(_NO_DATES), *in_period)
+        .ext(distinct_on(Run.project_id, Run.period_start, Run.period_end))
+        .order_by(Run.project_id, Run.period_start, Run.period_end, Run.created_at.desc(), Run.id)
+        .subquery()
+    )
+    rows = (
+        await db.execute(
+            finding_select()
+            .add_columns(Run.run_no, Run.project_id, Run.period_start, Run.period_end)
+            .where(
+                Finding.run_id.in_(select(newest.c.id)),
+                Run.current_input_set_id == Finding.input_set_id,
+                Finding.verdict.in_([v.value for v in _ATTENTION_ORDER]),
+            )
+        )
+    ).all()
+    rank = {v.value: n for n, v in enumerate(_ATTENTION_ORDER)}
+    ordered = sorted(
+        rows,
+        key=lambda r: (rank[r[0].verdict], by_id[r.project_id].code, r.period_start, r[0].item_key),
+    )
+    summaries = finding_rows_from([tuple(r[:4]) for r in ordered])
+    return [
+        AttentionFinding(
+            finding=summary,
+            project=_ref(by_id[r.project_id]),
+            run_no=r.run_no,
+            period_label=CheckPeriod(r.period_start, r.period_end).key,
+        )
+        for summary, r in zip(summaries, ordered, strict=True)
+    ]
+
+
 # --- dashboard ----------------------------------------------------------------------------
 
 
@@ -391,6 +440,7 @@ async def build_dashboard(
         ),
         status_counts=status_counts,
         todos=await _todos(db, projects, now.date()),
+        attention_findings=await _attention_findings(db, projects, in_period),
         risky_assets=[summary_of(p, latest.get(p.id), figures[p.id]) for p in risky],
         recent_runs=[
             RecentRun(

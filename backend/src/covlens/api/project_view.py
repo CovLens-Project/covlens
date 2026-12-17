@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from covlens.api.run_view import current_counts, period_label, review_tallies
 from covlens.api.schemas.common import Quantity
 from covlens.api.schemas.projects import (
     AssetProfile,
@@ -269,6 +270,8 @@ async def latest_runs(db: AsyncSession, project_ids: list[UUID]) -> dict[UUID, L
             )
         ).all()
     }
+    counts = await current_counts(db, list(runs)) if runs else {}
+    tallies = await review_tallies(db, list(runs)) if runs else {}
     out: dict[UUID, LatestRunBrief] = {}
     for run in runs:
         updated = max(run.created_at, touched.get(run.id) or run.created_at)
@@ -279,6 +282,10 @@ async def latest_runs(db: AsyncSession, project_ids: list[UUID]) -> dict[UUID, L
             period_start=run.period_start,
             period_end=run.period_end,
             updated_at=updated,
+            period_label=period_label(run.period_start, run.period_end),
+            counts=counts[run.id],
+            created_at=run.created_at,
+            review_tally=tallies[run.id],
         )
     return out
 

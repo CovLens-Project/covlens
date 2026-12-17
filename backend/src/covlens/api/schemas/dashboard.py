@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pydantic import Field
 
 from covlens.api.schemas.common import ApiModel, Period, ProjectRef
+from covlens.api.schemas.findings import FindingRow
 from covlens.api.schemas.projects import ProjectSummary
 from covlens.api.schemas.runs import RunSummary
 from covlens.domain.types import CheckReason, RunStatus, TodoKind, TodoTask
@@ -36,6 +37,19 @@ class TodoItem(ApiModel):
     overdue: bool = False
 
 
+class AttentionFinding(ApiModel):
+    """A stored finding that is not normal, for the "먼저 처리할 일 / 점검 결과" list.
+
+    Ordered by verdict only (suspected breach, caution, undeterminable); there is no
+    separate priority score, so the screen shows the verdict as it is (D-59).
+    """
+
+    finding: FindingRow
+    project: ProjectRef
+    run_no: str
+    period_label: str
+
+
 class RecentRun(ApiModel):
     run: RunSummary
     period_label: str
@@ -49,6 +63,7 @@ class DashboardResponse(ApiModel):
     kpis: DashboardKpis
     status_counts: dict[RunStatus, int]
     todos: list[TodoItem]
+    attention_findings: list[AttentionFinding] = Field(default_factory=list)
     risky_assets: list[ProjectSummary]
     recent_runs: list[RecentRun]
     refreshed_at: datetime

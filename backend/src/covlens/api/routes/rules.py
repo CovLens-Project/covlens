@@ -166,6 +166,7 @@ async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
             .order_by(Approval.approved_at, Approval.id)
         )
     ).all()
+    (own,) = await mapping_items(db, [mapping])
     return MappingDetail(
         id=mapping.id,
         project_id=mapping.project_id,
@@ -177,8 +178,10 @@ async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
         is_mock=is_mock,
         document_version_id=cell.document_version_id,
         row_label=cell.row_label,
-        value=cell.value_num if cell.value_num is not None else cell.value_text,
-        unit=cell.unit,
+        value=own.value,
+        unit=own.unit,
+        consistency=own.consistency,
+        consistency_run_id=own.consistency_run_id,
         formula=cell.formula,
         formula_refs=refs,
         used_by=await mapping_used_by(db, mapping.project_id, mapping.metric),

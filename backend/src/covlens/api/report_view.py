@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from covlens.api.run_view import finding_rows_from, finding_select, publisher_names
+from covlens.api.run_view import finding_rows_from, finding_select, period_label, publisher_names
 from covlens.api.run_view import number as _number
 from covlens.api.schemas.common import CalcEvidence, Evidence, ProjectRef
 from covlens.api.schemas.reports import (
@@ -139,6 +139,33 @@ def api_validation(stored: DraftSections, validation: DraftValidation) -> Report
     return ReportValidation(passed=validation.passed, issues=api_issues(stored, validation.issues))
 
 
+async def watchlist_proposals(db: AsyncSession, run_id: UUID) -> list[WatchlistProposal]:
+    """The run's stored proposals; the draft step writes them, so they exist before publishing."""
+    rows = (
+        await db.scalars(
+            select(WatchlistProposalRow)
+            .where(WatchlistProposalRow.run_id == run_id)
+            .order_by(WatchlistProposalRow.created_at, WatchlistProposalRow.id)
+        )
+    ).all()
+    if not rows:
+        return []
+    found = (
+        await db.execute(finding_select().where(Finding.id.in_([w.finding_id for w in rows])))
+    ).all()
+    named = {r.id: r for r in finding_rows_from(list(found))}
+    return [
+        WatchlistProposal(
+            finding_id=w.finding_id,
+            reason=w.reason,
+            recheck_date=w.recheck_date.isoformat() if w.recheck_date else None,
+            title=named[w.finding_id].title if w.finding_id in named else None,
+            verdict=named[w.finding_id].verdict if w.finding_id in named else None,
+        )
+        for w in rows
+    ]
+
+
 async def draft_view(db: AsyncSession, draft: ReportDraft) -> ReportDraftOut:
     """The stored validation is shown as it is; only the gate and the edit recompute it."""
     stored = DraftSections.model_validate(draft.sections)
@@ -150,6 +177,7 @@ async def draft_view(db: AsyncSession, draft: ReportDraft) -> ReportDraftOut:
         sections=await draft_sections(db, draft),
         validation=api_validation(stored, validation),
         edited_by=draft.edited_by,
+        watchlist=await watchlist_proposals(db, draft.run_id),
     )
 
 
@@ -206,13 +234,7 @@ async def publication_detail(
             .order_by(Finding.stage, Finding.item_key)
         )
     ).all()
-    watch = (
-        await db.scalars(
-            select(WatchlistProposalRow)
-            .where(WatchlistProposalRow.run_id == run.id)
-            .order_by(WatchlistProposalRow.created_at, WatchlistProposalRow.id)
-        )
-    ).all()
+    watch = await watchlist_proposals(db, run.id)
     # Questions of the newest explanation of each finding in the published round.
     latest_explanation = (
         select(fm.Explanation.id)
@@ -238,18 +260,13 @@ async def publication_detail(
         published_at=pub.published_at,
         verdict_table=[r.model_dump(mode="json") for r in finding_rows_from(list(rows))],
         cause_report=await draft_sections(db, draft) if draft is not None else [],
-        watchlist=[
-            WatchlistProposal(
-                finding_id=w.finding_id,
-                reason=w.reason,
-                recheck_date=w.recheck_date.isoformat() if w.recheck_date else None,
-            )
-            for w in watch
-        ],
+        watchlist=watch,
         questionnaire=list(questions),
         project=ProjectRef(id=str(project.id), code=project.code, name=project.name),
         run_no=run.run_no,
-        period_label=None,
+        period_label=period_label(run.period_start, run.period_end),
+        period_start=run.period_start,
+        period_end=run.period_end,
         reference_date=run.reference_date,
         published_by_name=names.get(pub.published_by),
         previous_publication_id=prev[0] if prev else None,
