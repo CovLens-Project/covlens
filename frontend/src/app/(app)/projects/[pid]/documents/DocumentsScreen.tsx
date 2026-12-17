@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Icon } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
+import { folderName } from "../../../../../lib/format";
 import { useSession } from "../../../../../lib/auth";
 import { hasRole } from "../../../../../lib/roles";
 import styles from "../../projects.module.css";
@@ -99,7 +100,7 @@ export function DocumentsScreen({ pid }: { pid: string }) {
                 >
                   <span className={styles.folderName}>
                     <Icon name="folder" size={16} />
-                    {f}
+                    {folderName(f)}
                   </span>
                   <span>{counts.get(f)}</span>
                 </button>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { RuleStatusBadge } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, metricName } from "../../../../../lib/format";
+import { fill, metricName, slotName } from "../../../../../lib/format";
 import { ApiError, api } from "../../../../../lib/api";
 import styles from "../assetTabs.module.css";
 import { formatCondition, formatThreshold } from "./format";
@@ -21,7 +21,7 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
     <div className={styles.rcard} data-rule={rule.slot_key}>
       <div className={styles.rmain}>
         <div className={styles.rtop}>
-          <span className={styles.rid}>{rule.slot_key}</span>
+          <span className={styles.rid}>{slotName(rule.slot_key)}</span>
         </div>
         <Link className={styles.rlabel} href={href}>
           {metricName(rule.metric)}

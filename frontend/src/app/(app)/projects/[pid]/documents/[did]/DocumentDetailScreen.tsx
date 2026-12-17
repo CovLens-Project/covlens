@@ -12,7 +12,7 @@ import { useSession } from "../../../../../../lib/auth";
 import { errorText } from "../../../../../../lib/errors";
 import { POLL_INTERVAL_MS } from "../../../../../../lib/polling";
 import { hasRole } from "../../../../../../lib/roles";
-import { fill } from "../../../../../../lib/format";
+import { fill, folderName } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView, type View } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
@@ -182,7 +182,7 @@ export function DocumentDetailScreen({ pid, did }: { pid: string; did: string })
             </h2>
             <p className={styles.row}>
               <span>{labelFor("document_role", doc.role)}</span>
-              <span className={styles.muted}>{doc.folder}</span>
+              <span className={styles.muted}>{folderName(doc.folder)}</span>
               <SourceLink url={doc.source_url} />
             </p>
             <p className={styles.muted}>{d("no_download_note")}</p>

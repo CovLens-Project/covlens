@@ -11,6 +11,7 @@ import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
 import { fill, nameOr, unitName } from "../../../../../lib/format";
+import { readableCodes } from "../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
@@ -107,7 +108,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
         <ul className={styles.plain}>
           {hypotheses.map((h) => (
             <li key={h.text}>
-              {h.text} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
+              {readableCodes(h.text)} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
             </li>
           ))}
           {ex?.residual_ratio != null ? <li className={runStyles.muted}>{fill(t("b_residual"), { value: ratioAsPercent(ex.residual_ratio) })}</li> : null}
@@ -120,7 +121,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       body: (
         <ul className={styles.plain}>
           {questions.map((q) => (
-            <li key={q}>{q}</li>
+            <li key={q}>{readableCodes(q)}</li>
           ))}
         </ul>
       ),

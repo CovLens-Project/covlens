@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { components } from "@covlens/contracts";
 import { Icon } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill } from "../../../../../lib/format";
+import { fill, folderName } from "../../../../../lib/format";
 import styles from "../assetTabs.module.css";
 
 type DocumentOut = components["schemas"]["DocumentOut"];
@@ -58,7 +58,7 @@ export function DocumentsOverview({ pid, docs, folders }: { pid: string; docs: r
                 <span className={styles.ficon}>
                   <Icon name="folder" size={16} />
                 </span>
-                <b>{f}</b>
+                <b>{folderName(f)}</b>
                 <small>{fill(t("folder_count"), { count: inFolder.length })}</small>
                 <StatusBar docs={inFolder} />
                 <ul className={styles.flist}>

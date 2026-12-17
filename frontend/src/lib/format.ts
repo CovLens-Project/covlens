@@ -53,6 +53,16 @@ export function nameOr(table: Record<string, string>, code: string): string {
   return table[code] ?? code;
 }
 
+// Folder of a document (contract_regulatory ...); a folder a person typed shows as typed.
+export function folderName(folder: string): string {
+  return nameOr(LABELS_KO.doc_folder, folder);
+}
+
+// Name of a rule slot: its own name, else the clause type it checks (change_in_law), else the key.
+export function slotName(slot: string): string {
+  return LABELS_KO.slot_name[slot as keyof typeof LABELS_KO.slot_name] ?? nameOr(LABELS_KO.clause_type, slot);
+}
+
 // Korean name of a metric key (availability_pct, outage_hours ...); a key the dictionary lacks shows as it is.
 export function metricName(metric: string): string {
   return nameOr(LABELS_KO.metric, metric);

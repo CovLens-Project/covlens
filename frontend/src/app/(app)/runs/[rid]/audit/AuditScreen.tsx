@@ -8,7 +8,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { eventLabel, isSystemActor } from "../../../../../lib/audit";
-import { fill, formatDateTime } from "../../../../../lib/format";
+import { fill, formatDateTime, nameOr } from "../../../../../lib/format";
 import runStyles from "../../runs.module.css";
 
 const a = (key: keyof typeof LABELS_KO.audit) => LABELS_KO.audit[key];
@@ -135,7 +135,7 @@ export function AuditScreen({ rid }: { rid: string }) {
         ) : (
           <Table
             columns={[
-              { key: "task", header: a("col_task"), render: (c) => c.task },
+              { key: "task", header: a("col_task"), render: (c) => nameOr(LABELS_KO.llm_task, c.task) },
               { key: "model", header: a("col_model"), render: (c) => c.model },
               { key: "calls", header: a("col_calls"), render: (c) => c.calls },
               { key: "tokens", header: a("col_tokens"), render: (c) => `${c.input_tokens.toLocaleString("en-US")} · ${c.output_tokens.toLocaleString("en-US")}` },

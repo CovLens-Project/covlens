@@ -23,7 +23,7 @@ export function authorLabel(author: string): string {
   return labelFor("rules", `author_${kind}`);
 }
 
-const COMPARATOR_LABEL: Record<string, string> = { ">=": "cmp_ge", "<=": "cmp_le", ">": "cmp_gt", "<": "cmp_lt" };
+const COMPARATOR_LABEL: Record<string, string> = { ">=": "cmp_ge", "<=": "cmp_le", ">": "cmp_gt", "<": "cmp_lt", by_date: "cmp_by_date" };
 
 // "87% 이상", "10일 이하"; "==" is only the value ("2030-05-16"). A comparator the dictionary does not know shows as written.
 export function formatCondition(comparator: string, threshold: string): string {

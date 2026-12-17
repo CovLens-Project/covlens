@@ -3,12 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
-import { metricName } from "../../../../../lib/format";
+import { metricName, nameOr, unitName } from "../../../../../lib/format";
 import { ProjectFrame } from "../ProjectHeader";
 import { ReferenceMarket } from "./ReferenceMarket";
 import { OutagesPanel, SeriesPanel, TABLE_ROW_LIMIT } from "./Series";
@@ -57,8 +57,8 @@ export function ActualsScreen({ pid }: { pid: string }) {
     { key: "period", header: t("col_target_period"), render: (a) => a.period_label },
     { key: "nature", header: t("col_nature"), render: (a) => labelFor("actual_nature", a.nature) },
     { key: "version", header: t("col_version"), render: (a) => a.version },
-    { key: "unit", header: t("col_unit"), render: (a) => a.unit },
-    { key: "validation", header: t("col_validation"), render: (a) => a.validation },
+    { key: "unit", header: t("col_unit"), render: (a) => unitName(a.unit) || "-" },
+    { key: "validation", header: t("col_validation"), render: (a) => nameOr(LABELS_KO.ingest_status, a.validation) },
     {
       key: "source",
       header: "",
