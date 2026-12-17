@@ -58,15 +58,15 @@ function TodoRow({ item, n }: { item: TodoItem; n: number }) {
   );
 }
 
-type Kpi = { key: string; icon: IconName; tone: string | undefined; label: string; value: string; sub: string; zero: boolean };
+type Kpi = { key: string; icon: IconName; tone: string | undefined; label: string; value: string; zero: boolean };
 
 function kpis(k: DashboardKpis): Kpi[] {
   return [
-    { key: "assets", icon: "layers", tone: styles.kNone, label: t("kpi_assets"), value: String(k.assets), sub: fill(t("kpi_assets_sub"), { count: k.assets }), zero: false },
-    { key: "checks", icon: "checkSquare", tone: styles.kNone, label: t("kpi_checks"), value: `${k.checks_done} / ${k.checks_total}`, sub: t("kpi_checks_sub"), zero: false },
-    { key: "breach", icon: "alert", tone: styles.kBad, label: t("kpi_breach"), value: String(k.suspected_breach), sub: t("kpi_breach_sub"), zero: k.suspected_breach === 0 },
-    { key: "caution", icon: "alert", tone: k.caution > 0 ? styles.kWarn : styles.kNone, label: t("kpi_caution"), value: String(k.caution), sub: fill(t("kpi_caution_sub"), { count: k.undeterminable }), zero: k.caution === 0 },
-    { key: "review", icon: "checkSquare", tone: styles.kAsk, label: t("kpi_review"), value: String(k.review_pending), sub: t("kpi_review_sub"), zero: false },
+    { key: "assets", icon: "layers", tone: styles.kDate, label: t("kpi_assets"), value: String(k.assets), zero: false },
+    { key: "checks", icon: "checkSquare", tone: styles.kDate, label: t("kpi_checks"), value: `${k.checks_done} / ${k.checks_total}`, zero: false },
+    { key: "breach", icon: "alert", tone: styles.kBad, label: t("kpi_breach"), value: String(k.suspected_breach), zero: k.suspected_breach === 0 },
+    { key: "caution", icon: "alert", tone: k.caution > 0 ? styles.kWarn : undefined, label: t("kpi_caution"), value: String(k.caution), zero: k.caution === 0 },
+    { key: "review", icon: "checkSquare", tone: undefined, label: t("kpi_review"), value: String(k.review_pending), zero: false },
   ];
 }
 
@@ -159,7 +159,6 @@ export function Dashboard() {
                 <div>
                   <b>{k.label}</b>
                   <div className={styles.metric}>{k.value}</div>
-                  <small>{k.sub}</small>
                 </div>
               </div>
             ))}
@@ -189,7 +188,6 @@ export function Dashboard() {
               <h2 id="dash-todos">
                 {t("todos_title")} <small>{fill(t("todos_count"), { count: d.todos.length })}</small>
               </h2>
-              <span className={styles.tag}>{t("todos_sort")}</span>
             </div>
             {d.todos.length === 0 ? (
               <p className={styles.muted}>{t("no_todos")}</p>
