@@ -798,7 +798,12 @@ async def test_sibling_with_a_mismatched_reference_makes_a_human_check_row(
     point_rules_at(at, version, "7.1(a)")
     update = await run_node(at.state(), sessions)
     found = await findings(sessions, at)
-    assert set(found) == {"cod_obligation:contract_cod:at.cod_delay_days", "xref:7.1(d)"}
+    assert set(found) == {
+        "cod_obligation:contract_cod:at.cod_delay_days",
+        "cod_obligation:contract_cod:at.cod_delay_days/delay_cause",
+        "cod_obligation:contract_cod:at.cod_delay_days/signed_original",
+        "xref:7.1(d)",
+    }
     cod = found["cod_obligation:contract_cod:at.cod_delay_days"]
     assert cod.verdict == Verdict.SUSPECTED_BREACH  # the COD row is as without the xref row
     assert cod.reason_codes == ["COMPLIANCE_NOT_MET"]
@@ -826,7 +831,11 @@ async def test_a_mismatch_outside_the_sibling_range_makes_no_row(
     version = seed_clauses(at, ["7.1(a)", "7.1(d)", "12.3(b)"], {"12.3(b)": ("9.1", "9.2")})
     point_rules_at(at, version, "7.1(a)")
     await run_node(at.state(), sessions)
-    assert set(await findings(sessions, at)) == {"cod_obligation:contract_cod:at.cod_delay_days"}
+    assert set(await findings(sessions, at)) == {
+        "cod_obligation:contract_cod:at.cod_delay_days",
+        "cod_obligation:contract_cod:at.cod_delay_days/delay_cause",
+        "cod_obligation:contract_cod:at.cod_delay_days/signed_original",
+    }
 
 
 async def test_sibling_row_is_not_made_for_a_rejected_rule(at: World, sessions: Sessions) -> None:
