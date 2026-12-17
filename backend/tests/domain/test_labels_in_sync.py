@@ -195,3 +195,15 @@ def test_formula_and_calc_value_labels_cover_the_registry() -> None:
     assert names <= set(LABELS["calc_value"])
     assert all(label.strip() for label in LABELS["formula_name"].values())
     assert all(label.strip() for label in LABELS["calc_value"].values())
+
+
+def test_screen_formula_and_value_names_match_the_draft_names() -> None:
+    # The draft (names_ko, packed with the backend image) and the screens (labels.ko.json) must
+    # name a formula and a calc output the same way, or the report and the screen disagree.
+    from covlens.domain.names_ko import FACT_NAMES, FORMULA_NAMES
+
+    assert LABELS["formula_name"] == FORMULA_NAMES
+    for key, (name, _meaning) in FACT_NAMES.items():
+        formula, _, output = key.rpartition(".")
+        if formula in FORMULA_NAMES:  # other keys (consistency.*, …) are not calc outputs
+            assert LABELS["calc_value"].get(output) == name, key
