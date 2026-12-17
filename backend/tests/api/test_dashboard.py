@@ -363,8 +363,11 @@ def test_dashboard_figures_come_from_the_rows(
         "assets": 2,
         "checks_done": 2,  # the published runs of AA and CC
         "checks_total": 5,  # 4 runs that are not invalidated + CC's Q2, which is due
-        "suspected_breach": 1,  # the failed run's and the replaced round's findings do not count
-        "caution": 1,
+        # Verdicts come from each asset's newest usable run only: AA's Q2 run and CC's run. Q1's
+        # breach and caution belong to an older run of AA; the failed run and the replaced
+        # round never count.
+        "suspected_breach": 0,
+        "caution": 0,
         "undeterminable": 1,
         "review_pending": 1,
     }

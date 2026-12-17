@@ -10,6 +10,7 @@ import { ApiError, api } from "../../../lib/api";
 import { isSystemActor } from "../../../lib/audit";
 import { useSession } from "../../../lib/auth";
 import { fill, formatDateTime, nameOr } from "../../../lib/format";
+import { readableCodes } from "../../../lib/codeWords";
 import { rowTitle } from "../../../lib/rowTitle";
 import { hasRole } from "../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../projects/[pid]/ClauseTextView";
@@ -91,7 +92,7 @@ function basisOf(f: FollowUpDetail): { title: string; body: ReactNode }[] {
           {hyps.length > 0 ? (
             <Table<Hypothesis>
               columns={[
-                { key: "h", header: t("col_h"), render: (h) => h.text },
+                { key: "h", header: t("col_h"), render: (h) => readableCodes(h.text) },
                 { key: "r", header: t("col_h_result"), render: (h) => <span className={styles.tag}>{labelFor("hypothesis_outcome", h.outcome)}</span> },
                 { key: "d", header: t("col_h_data"), render: (h) => (h.evidence ?? []).map(describeEvidence).join(" · ") },
               ]}

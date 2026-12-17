@@ -185,11 +185,11 @@ describe("rule detail", () => {
     expect(screen.getAllByTestId("bbox").length).toBe(1);
   });
 
-  it("evidence: a non-redistributable clause shows the notice and no page image button", async () => {
+  it("evidence: a non-redistributable clause shows only its source link, no notice and no page image button", async () => {
     open(RID_PENDING);
-    expect(await screen.findByText(new RegExp(L.clause_view.not_redistributable.slice(0, 12)))).toBeTruthy();
+    expect(await screen.findByRole("link", { name: L.documents.source_link })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /쪽 그림/ })).toBeNull();
-    expect(screen.getByRole("link", { name: L.documents.source_link })).toBeTruthy();
+    expect(screen.queryByText(new RegExp(L.clause_view.not_redistributable.slice(0, 12)))).toBeNull();
   });
 
   it("shows the ApiError message when the rule is missing", async () => {

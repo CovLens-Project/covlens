@@ -10,7 +10,8 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { useSession } from "../../../../../lib/auth";
-import { fill, nameOr, unitName } from "../../../../../lib/format";
+import { calcInputUnit, fill, nameOr } from "../../../../../lib/format";
+import { readableCodes } from "../../../../../lib/codeWords";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { hasRole } from "../../../../../lib/roles";
 import { ClauseText, ColumnHeads } from "../../../projects/[pid]/ClauseTextView";
@@ -91,7 +92,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
         <pre className={styles.calc} data-calc={calc.formula_id}>
           {[
             `${nameOr(LABELS_KO.formula_name, calc.formula_id)}${calc.formula_version ? ` · ${calc.formula_version}` : ""}`,
-            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${i.unit ? ` ${unitName(i.unit)}` : ""}`),
+            ...calc.inputs.map((i) => `${nameOr(LABELS_KO.calc_value, i.name)} = ${show(i.value)}${calcInputUnit(i.name, i.unit) ? ` ${calcInputUnit(i.name, i.unit)}` : ""}`),
             `→ ${show(calc.result)}`,
           ].join("\n")}
         </pre>
@@ -107,7 +108,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
         <ul className={styles.plain}>
           {hypotheses.map((h) => (
             <li key={h.text}>
-              {h.text} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
+              {readableCodes(h.text)} · <strong>{labelFor("hypothesis_outcome", h.outcome)}</strong>
             </li>
           ))}
           {ex?.residual_ratio != null ? <li className={runStyles.muted}>{fill(t("b_residual"), { value: ratioAsPercent(ex.residual_ratio) })}</li> : null}
@@ -120,7 +121,7 @@ function basisOf(f: FindingDetail): { title: string; body: ReactNode }[] {
       body: (
         <ul className={styles.plain}>
           {questions.map((q) => (
-            <li key={q}>{q}</li>
+            <li key={q}>{readableCodes(q)}</li>
           ))}
         </ul>
       ),
@@ -150,7 +151,8 @@ function Card({ rid, item, f, failed, onRetry, canReview, editable, onNext, hasL
     onSuccess: async () => {
       setDisagreeing(false);
       setNote("");
-      await qc.invalidateQueries({ queryKey: ["checklist", rid] });
+      // The "what is left" line above the steps reads the run too, so it is refreshed with the list.
+      await Promise.all([qc.invalidateQueries({ queryKey: ["checklist", rid] }), qc.invalidateQueries({ queryKey: ["run", rid] })]);
       onNext();
     },
   });

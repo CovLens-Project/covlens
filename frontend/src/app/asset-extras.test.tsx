@@ -113,9 +113,9 @@ describe("alert policy", () => {
   it("shows the policy values read only", async () => {
     resetNavigation(`/projects/${PID_VL}/rules?tab=alert_policy`);
     render(wrap(<RulesScreen pid={PID_VL} />));
-    expect(await screen.findByText("viking_link")).toBeTruthy();
-    expect(screen.getByText("0.05")).toBeTruthy();
-    expect(screen.getByText("MID, SYSTEM_PRICES")).toBeTruthy();
+    expect(await screen.findByText(L.rules.config_vl)).toBeTruthy();
+    expect(screen.getByText("5%")).toBeTruthy();
+    expect(screen.getByText(`${L.market_indicator.MID}, ${L.market_indicator.SYSTEM_PRICE}`)).toBeTruthy();
     expect(screen.getByText("계획 정전")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /저장|수정/ })).toBeNull();
   });
@@ -123,7 +123,7 @@ describe("alert policy", () => {
   it("shows 'not applicable' for every null or empty cell", async () => {
     resetNavigation(`/projects/${PID_AT}/rules?tab=alert_policy`);
     render(wrap(<RulesScreen pid={PID_AT} />));
-    expect(await screen.findByText("generic")).toBeTruthy();
+    expect(await screen.findByText(L.rules.config_generic)).toBeTruthy();
     expect(screen.getAllByText(L.rules.not_applicable)).toHaveLength(3);
   });
 });

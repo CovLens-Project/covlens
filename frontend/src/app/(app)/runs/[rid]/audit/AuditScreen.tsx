@@ -8,7 +8,7 @@ import { labelFor } from "../../../../../components/ui/labels";
 import { api } from "../../../../../lib/api";
 import { errorText } from "../../../../../lib/errors";
 import { eventLabel, isSystemActor } from "../../../../../lib/audit";
-import { fill, formatDateTime } from "../../../../../lib/format";
+import { fill, formatDateTime, keyName } from "../../../../../lib/format";
 import runStyles from "../../runs.module.css";
 
 const a = (key: keyof typeof LABELS_KO.audit) => LABELS_KO.audit[key];
@@ -24,6 +24,25 @@ function actorLabel(actor: string): string {
 }
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+const AUDIT = LABELS_KO.audit as Record<string, string>;
+const taskLabel = (task: string): string => (LABELS_KO.llm_task as Record<string, string>)[task] ?? AUDIT.task_other ?? task;
+
+// "claude-haiku-5-5" -> "Claude Haiku 5.5": the model's own name, not its API id.
+export function modelLabel(model: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(model);
+  if (!m) return model;
+  const family = (m[1] ?? "").charAt(0).toUpperCase() + (m[1] ?? "").slice(1);
+  return `Claude ${family} ${m[2] ?? ""}${m[3] ? `.${m[3]}` : ""}`;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// A target is an id, a digest or a key; ids are cut to their first block, keys read in Korean.
+export function targetLabel(target: string | null | undefined): string {
+  if (!target) return "";
+  if (UUID.test(target) || /^[0-9a-f]{32,}$/i.test(target)) return `#${target.slice(0, 8)}`;
+  return keyName(target);
+}
 
 // Screens 49·50: what was pinned, who did what, what the model was asked, and the neighbouring runs.
 export function AuditScreen({ rid }: { rid: string }) {
@@ -79,10 +98,11 @@ export function AuditScreen({ rid }: { rid: string }) {
               { key: "at", header: a("col_at"), render: (e) => formatDateTime(e.at) },
               { key: "actor", header: a("col_actor"), render: (e) => actorLabel(e.actor) },
               { key: "event", header: a("col_event"), render: (e) => <span data-event={e.event}>{eventLabel(e.event)}</span> },
-              { key: "target", header: a("col_target"), render: (e) => e.target ?? "" },
+              { key: "target", header: a("col_target"), render: (e) => targetLabel(e.target) },
             ]}
-            rows={d.events}
-            rowKey={(e) => `${e.at}-${e.actor}-${e.event}-${e.target ?? ""}`}
+            // The same actor can log the same event on the same target in one second (one per finding), so the position joins the key.
+            rows={d.events.map((e, i) => ({ ...e, i }))}
+            rowKey={(e) => `${e.i}-${e.at}-${e.actor}-${e.event}-${e.target ?? ""}`}
             emptyText={a("events_none")}
           />
         )}
@@ -135,14 +155,14 @@ export function AuditScreen({ rid }: { rid: string }) {
         ) : (
           <Table
             columns={[
-              { key: "task", header: a("col_task"), render: (c) => c.task },
-              { key: "model", header: a("col_model"), render: (c) => c.model },
+              { key: "task", header: a("col_task"), render: (c) => taskLabel(c.task) },
+              { key: "model", header: a("col_model"), render: (c) => modelLabel(c.model) },
               { key: "calls", header: a("col_calls"), render: (c) => c.calls },
               { key: "tokens", header: a("col_tokens"), render: (c) => `${c.input_tokens.toLocaleString("en-US")} · ${c.output_tokens.toLocaleString("en-US")}` },
               { key: "cost", header: a("col_cost"), render: (c) => c.cost_usd.toFixed(4) },
             ]}
-            rows={d.llm_calls}
-            rowKey={(c) => `${c.task}-${c.model}`}
+            rows={d.llm_calls.map((c, i) => ({ ...c, i }))}
+            rowKey={(c) => `${c.i}-${c.task}-${c.model}`}
             emptyText={a("llm_none")}
           />
         )}

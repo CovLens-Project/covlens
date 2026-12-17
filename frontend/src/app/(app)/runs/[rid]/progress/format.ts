@@ -58,3 +58,9 @@ export function stageStartedAt(steps: readonly RunStep[], nodes: readonly string
 export function elapsedSeconds(from: string, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - Date.parse(from)) / 1000));
 }
+
+// Where a failed run stopped: the step marked failed, else the one still running when it died, else the last one it reached.
+// The server stores no failure message, so the step's name is the only reason a person can be told.
+export function stoppedStep(steps: readonly RunStep[]): RunStep | undefined {
+  return steps.find((s) => s.status === "failed") ?? steps.find((s) => s.status === "running") ?? [...steps].reverse().find((s) => s.status !== "pending");
+}

@@ -360,7 +360,7 @@ describe("finding detail", () => {
     const ev = await screen.findByRole("region", { name: L.findings.evidence_title });
     expect(within(ev).getAllByText(/Clause 3.1/).length).toBeGreaterThan(0);
     expect(within(ev).queryByRole("img")).toBeNull();
-    expect(within(ev).getByRole("note")).toBeTruthy();
+    expect(within(ev).queryByText(new RegExp(L.clause_view.not_redistributable.slice(0, 12)))).toBeNull();
   });
 
   it("explains an undeterminable verdict with reason labels and keeps its marks", async () => {

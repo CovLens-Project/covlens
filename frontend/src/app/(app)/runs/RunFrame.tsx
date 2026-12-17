@@ -53,7 +53,7 @@ function stepTails(run: RunDetail, checklist: components["schemas"]["ChecklistRe
 type Hold = { title: string; note: string; href?: string; action?: string };
 
 // One grey line for every run status: bold state, one sentence of why, at most one button.
-function holdLine(run: RunDetail, tally: { decide: number; check: number } | null, unchecked: number): Hold | null {
+function holdLine(run: RunDetail, tally: { decide: number; check: number } | null): Hold | null {
   switch (run.status) {
     case "queued":
     case "running":
@@ -61,9 +61,11 @@ function holdLine(run: RunDetail, tally: { decide: number; check: number } | nul
     case "waiting_supplement":
       return { title: p("hold_supplement_title"), note: p("hold_supplement_note"), href: `/projects/${run.project.id}/documents`, action: p("next_supplement") };
     case "waiting_review":
-      return tally
-        ? { title: p("hold_title"), note: fill(p("hold_note"), tally), href: unchecked > 0 ? `/runs/${run.id}/review` : `/runs/${run.id}/review/decide`, action: p("hold_open") }
-        : null;
+      if (!tally) return null;
+      // Nothing left to check: the line moves on to what remains (a decision), or to the review's end.
+      if (tally.check > 0) return { title: p("hold_title"), note: fill(p("hold_note"), tally), href: `/runs/${run.id}/review`, action: p("hold_open") };
+      if (tally.decide > 0) return { title: p("hold_title"), note: fill(p("hold_decide_note"), tally), href: `/runs/${run.id}/review/decide`, action: p("hold_decide_open") };
+      return { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") };
     case "waiting_publish":
       return { title: p("review_done_title"), note: p("review_done_note"), href: `/runs/${run.id}/review/decide`, action: p("review_done_open") };
     case "published":
@@ -115,14 +117,14 @@ export function RunFrame({ run, current, children }: { run: RunDetail; current: 
   ];
 
   // Grey strip under the steps (prototype .qhold): what is left before the report can go out, one black button.
-  // The run carries its own tally (D-60); the two lists are the fallback for older responses.
+  // The run carries its own tally (D-60); the checklist and review mutations refresh the run, so it stays current.
+  // The two lists are the fallback for older responses.
   const tally = run.review_tally
     ? { decide: run.review_tally.decisions, check: run.review_tally.checklist_unchecked }
     : review.data && checklist.data
       ? { decide: review.data.requests.length, check: checklist.data.items.filter((i) => i.status === "unchecked").length }
       : null;
-  const unchecked = tally?.check ?? 0;
-  const hold = holdLine(run, tally, unchecked);
+  const hold = holdLine(run, tally);
 
   // Picking another asset opens its latest run, or the quarterly list when it has none.
   function pick(pid: string) {

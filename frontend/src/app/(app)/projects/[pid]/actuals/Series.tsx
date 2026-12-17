@@ -47,7 +47,7 @@ function PointsTable({ points }: { points: readonly ActualPoint[] }) {
   const shown = points.slice(-TABLE_ROW_LIMIT);
   const columns: readonly Column<ActualPoint>[] = [
     { key: "ts", header: t("col_ts"), render: (p) => (dateOf(p) !== null ? p.ts.slice(0, 10) : formatDateTime(p.ts)) },
-    { key: "value", header: t("col_value"), render: (p) => (p.value ? `${p.value}${p.unit ? ` ${p.unit}` : ""}` : (dateOf(p) ?? "-")), align: "right" },
+    { key: "value", header: t("col_value"), render: (p) => (p.value ? `${groupDecimal(p.value)}${p.unit ? ` ${p.unit}` : ""}` : (dateOf(p) ?? "-")), align: "right" },
   ];
   return (
     <>
@@ -120,7 +120,7 @@ export function OutagesPanel({ outages }: { outages: readonly OutageOut[] }) {
     { key: "id", header: t("col_outage"), render: (o) => o.outage_id },
     { key: "start", header: t("col_start"), render: (o) => formatDateTime(o.start_ts) },
     { key: "end", header: t("col_end"), render: (o) => formatDateTime(o.end_ts) },
-    { key: "energy", header: t("col_energy"), render: (o) => o.energy_mwh ?? "-", align: "right" },
+    { key: "energy", header: t("col_energy"), render: (o) => (o.energy_mwh ? groupDecimal(o.energy_mwh) : "-"), align: "right" },
     { key: "notice", header: t("col_notice"), render: (o) => doc(o.notice_doc_version_id) },
     { key: "approval", header: t("col_approval"), render: (o) => doc(o.approval_doc_version_id) },
   ];

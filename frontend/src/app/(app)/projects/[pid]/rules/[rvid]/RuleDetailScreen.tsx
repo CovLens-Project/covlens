@@ -8,12 +8,12 @@ import { LABELS_KO, type components } from "@covlens/contracts";
 import { Button, Dialog, RuleStatusBadge } from "../../../../../../components/ui";
 import { labelFor } from "../../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../../lib/api";
-import { fill, formatDateTime, metricName, nameOr } from "../../../../../../lib/format";
+import { fill, formatDateTime, keyName, metricName, nameOr, slotName } from "../../../../../../lib/format";
 import styles from "../../../projects.module.css";
 import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseTextView";
 import { ProjectFrame } from "../../ProjectHeader";
 import { NotRedistributable, PageImageBox } from "../../documents/[did]/PageImageDialog";
-import { authorLabel, formatThreshold } from "../format";
+import { authorLabel, comparatorName, formatThreshold } from "../format";
 
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
 type Evidence = RuleVersionDetail["evidence"] extends (infer E)[] | undefined ? E : never;
@@ -107,11 +107,11 @@ function EvidencePanel({ evidence }: { evidence: readonly Evidence[] }) {
 function Condition({ rule }: { rule: RuleVersionDetail }) {
   const rows: [string, string][] = [
     [r("metric"), metricName(rule.metric)],
-    [r("comparator"), rule.comparator],
+    [r("comparator"), comparatorName(rule.comparator)],
     [r("threshold"), formatThreshold(rule.threshold)],
     [r("period"), rule.period ?? "-"],
     [r("consequence"), rule.consequence ?? "-"],
-    [r("formula"), rule.formula_id ? nameOr(LABELS_KO.formula_name, rule.formula_id) : r("no_formula")],
+    [r("formula"), rule.formula_id ? ((LABELS_KO.formula_name as Record<string, string>)[rule.formula_id] ?? keyName(rule.formula_id)) : r("no_formula")],
   ];
   const deductions = rule.deductions ?? [];
   return (
@@ -182,7 +182,7 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
         <>
           <section className={styles.panel}>
             <h2 className={styles.row}>
-              {r("detail_title")} · {rule.slot_key}
+              {r("detail_title")} · {slotName(rule.slot_key)}
               <RuleStatusBadge status={rule.status} />
             </h2>
             <p className={styles.muted}>

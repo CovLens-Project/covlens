@@ -3,16 +3,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { components } from "@covlens/contracts";
+import { LABELS_KO, type components } from "@covlens/contracts";
 import { Badge, FlagBadges } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill, formatDateTime, periodText } from "../../../../../lib/format";
+import { fill, formatDateTime, nameOr, periodText } from "../../../../../lib/format";
 import { rowTitle } from "../../../../../lib/rowTitle";
 import { RetryRun } from "../../RetryRun";
 import { RunFrame, StepNext } from "../../RunFrame";
 import styles from "../../runs.module.css";
-import { STAGES, elapsedSeconds, runRefetchInterval, stageStartedAt, stageState, stageEndedAt, stageTitleKey, type StageState } from "./format";
+import { STAGES, elapsedSeconds, runRefetchInterval, stageStartedAt, stageState, stageEndedAt, stageTitleKey, stoppedStep, type StageState } from "./format";
 
 type RunDetail = components["schemas"]["RunDetail"];
 type FindingRow = components["schemas"]["FindingRow"];
@@ -151,13 +151,14 @@ function Body({ run }: { run: RunDetail }) {
     enabled: compared,
     queryFn: () => api.get("/v1/runs/{rid}/findings", { params: { rid: run.id } }),
   });
+  const stoppedAt = stoppedStep(run.steps);
   return (
     <RunFrame run={run} current="progress">
       {run.status === "failed" ? (
         <section className={styles.bad} role="alert" aria-label={t("failed_title")}>
           <h2>{t("failed_title")}</h2>
           {run.warnings.length === 0 ? (
-            <p>{t("failed_none")}</p>
+            <p>{stoppedAt ? fill(t("failed_at_step"), { step: nameOr(LABELS_KO.run_node, stoppedAt.node) }) : t("failed_none")}</p>
           ) : (
             <ul className={styles.list}>
               {run.warnings.map((w) => (
