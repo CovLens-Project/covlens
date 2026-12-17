@@ -1,6 +1,6 @@
 import { LABELS_KO } from "@covlens/contracts";
 import { labelFor } from "../../../components/ui/labels";
-import { fill, formatNumber, nameOr } from "../../../lib/format";
+import { fill, groupDecimal, nameOr } from "../../../lib/format";
 
 // The shape both the run's snapshot list and the issued bundle's `market` share.
 export type MarketItem = {
@@ -13,15 +13,6 @@ export type MarketItem = {
 };
 
 const p = (key: string) => labelFor("run_progress", key);
-
-// Server decimals keep their digits ("61.40"); only the integer part gets thousands separators.
-export function groupDecimal(v: unknown): string {
-  if (typeof v === "number") return formatNumber(v);
-  if (typeof v !== "string") return "-";
-  const m = /^(-?)(\d+)(\.\d+)?$/.exec(v);
-  if (!m) return v;
-  return `${m[1]}${formatNumber(Number(m[2]))}${m[3] ?? ""}`;
-}
 
 function statsOf(summary: MarketItem["summary"]): { name: string; line: string }[] {
   const series = summary.series;

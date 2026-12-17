@@ -46,7 +46,10 @@ export function nameOr(table: Record<string, string>, code: string): string {
 }
 
 // Commas in the integer part only; sign and decimals stay exactly as the server sent them ("1234567.50" -> "1,234,567.50").
-export function groupDecimal(value: string): string {
+// A number is grouped as it is; anything that is not a number or a decimal string shows as "-".
+export function groupDecimal(value: unknown): string {
+  if (typeof value === "number") return formatNumber(value);
+  if (typeof value !== "string") return "-";
   const m = /^(-?)(\d+)(\.\d+)?$/.exec(value);
   if (!m) return value;
   return `${m[1]}${m[2]!.replace(/\B(?=(\d{3})+$)/g, ",")}${m[3] ?? ""}`;

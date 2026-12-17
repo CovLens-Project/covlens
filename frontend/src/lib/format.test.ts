@@ -15,6 +15,10 @@ describe("groupDecimal", () => {
     expect(groupDecimal("1234567.5000")).toBe("1,234,567.5000");
     expect(groupDecimal("-9876543")).toBe("-9,876,543");
     expect(groupDecimal("999")).toBe("999");
+    expect(groupDecimal("12345678901234567890.5")).toBe("12,345,678,901,234,567,890.5");
+    expect(groupDecimal(4320)).toBe("4,320");
+    expect(groupDecimal(null)).toBe("-");
+    expect(groupDecimal(undefined)).toBe("-");
     expect(groupDecimal("0.12345")).toBe("0.12345");
     expect(groupDecimal("n/a")).toBe("n/a");
   });
