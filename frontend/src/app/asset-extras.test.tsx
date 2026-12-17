@@ -169,6 +169,16 @@ function serveActuals(series: ReturnType<typeof pointsOf>, buckets: Record<strin
 }
 
 describe("actuals monthly table", () => {
+  it("shows a date-valued metric as its date, with no clock time", async () => {
+    const series = [{ document_version_id: "x", metric: "contract_cod", ts: "2019-06-30T00:00:00Z", value: null, unit: null, flags: { date: "2019-06-30" } }];
+    serveActuals(series as unknown as ReturnType<typeof pointsOf>, []);
+    render(wrap(<ActualsScreen pid={PID_VL} />));
+    await waitFor(() => expect(document.querySelector('[data-metric="contract_cod"]')).not.toBeNull());
+    const cells = within(document.querySelector('[data-metric="contract_cod"]') as HTMLElement).getAllByRole("cell");
+    expect(cells.map((c) => c.textContent)).toEqual(["2019-06-30", "2019-06-30"]);
+    expect(document.body.textContent).not.toMatch(/오전 09:00/);
+  });
+
   it("keeps the point table and asks no monthly query at 24 points or fewer", async () => {
     const seen = serveActuals(pointsOf("availability", "%", TABLE_ROW_LIMIT, () => "90"), []);
     render(wrap(<ActualsScreen pid={PID_VL} />));
