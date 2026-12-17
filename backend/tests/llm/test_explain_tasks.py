@@ -32,10 +32,12 @@ from covlens.llm.explain import (
     Fact,
     FindingSummary,
     HypothesisResult,
+    _number_allowed,
     build_draft_payload,
     build_hypotheses_payload,
     build_questions_payload,
     extract_numbers,
+    format_number,
     load_forbidden_phrases,
     validate_draft,
     validate_hypothesis,
@@ -452,7 +454,10 @@ def test_questions_payload_keeps_only_open_hypotheses() -> None:
         HypothesisResult(statement="가설 D", outcome=HypothesisOutcome.REFUTED),
     ]
     body = json.loads(build_questions_payload(FINDING, results).input)
-    assert [h["outcome"] for h in body["open_hypotheses"]] == ["no_evidence", "uncertain"]
+    assert [h["outcome"] for h in body["open_hypotheses"]] == [
+        "근거 없음",
+        "불확실",
+    ]  # D-06: names, not codes
     assert len(body["open_hypotheses"][1]["statement"]) <= MAX_TEXT_CHARS
 
 
@@ -539,3 +544,106 @@ def test_prompts_do_not_embed_documents_or_model_values(task: str) -> None:
 def test_item_ids_are_skipped_but_a_unit_joined_to_a_number_is_not() -> None:
     _, numbers = extract_numbers("OUT-2025-02 정전, 발전량 MWh-9,817,920")
     assert [n for n, _ in numbers] == ["9,817,920"]
+
+
+# --- D-06: names, not codes, in the hypothesis and question input -------------------------------
+
+
+def _named_payload() -> tuple[dict[str, Any], str]:
+    finding = FindingSummary(
+        item_key="availability_target",
+        verdict="caution",
+        reason_codes=["MATERIAL_DEVIATION"],
+        facts=[
+            Fact(label="vl.availability.actual_availability_mwh", value="10641400", unit="MWh"),
+            Fact(label="vl.model_deviation.model_mwh", value="11658780.00", unit="MWh"),
+            Fact(label="vl.model_deviation.deviation_mwh", value="-1017380", unit="MWh"),
+        ],
+    )
+    payload = build_hypotheses_payload(
+        finding,
+        [
+            Fact(label="model_assumption", value="613620.0", unit="MWh"),
+            Fact(label="OUT-2025-01", value="-455000.0", unit="MWh"),
+            Fact(label="residual", value="0.0", unit="MWh"),
+        ],
+        [],
+        [],
+    )
+    return json.loads(payload.input), payload.input
+
+
+def test_hypotheses_input_has_no_english_keys() -> None:
+    body, raw = _named_payload()
+    for key in (
+        "actual_availability_mwh",
+        "model_mwh",
+        "deviation_mwh",
+        "model_assumption",
+        "availability_target",
+        "MATERIAL_DEVIATION",
+        "caution",
+        "vl.",
+    ):
+        assert key not in raw, key
+    assert "item_key" not in body["finding"] and "reason_codes" not in body["finding"]
+    assert body["finding"]["verdict"] == "주의"
+    assert body["finding"]["reasons"] == ["모델 대비 중요 괴리"]
+    assert body["finding"]["facts"][0]["name"] == "실제 가용량"
+    assert [f["name"] for f in body["factor_breakdown"]] == [
+        "모델이 가정한 정전분",
+        "정전 OUT-2025-01",
+        "설명되지 않은 괴리",
+    ]
+
+
+def test_numbers_in_the_input_have_thousands_separators_and_keep_their_value() -> None:
+    body, _ = _named_payload()
+    values = [f["value"] for f in body["finding"]["facts"]]
+    assert values == ["10,641,400", "11,658,780.00", "-1,017,380"]
+    assert body["factor_breakdown"][0]["value"] == "613,620.0"
+    for shown, code in zip(values, ("10641400", "11658780.00", "-1017380"), strict=True):
+        found = extract_numbers(f"값은 {shown} MWh다")[1]
+        assert len(found) == 1
+        assert _number_allowed(found[0][0].lstrip("-"), False, [abs(Decimal(code))])
+    assert format_number("0.934") == "0.934" and format_number("2025-04-01") == "2025-04-01"
+
+
+def test_question_input_has_no_english_keys() -> None:
+    finding = FindingSummary(
+        item_key="availability_target",
+        verdict="suspected_breach",
+        reason_codes=["BELOW_TARGET"],
+        unexplained=True,
+        facts=[Fact(label="vl.target_gap.gap_mwh", value="-1017380", unit="MWh")],
+    )
+    results = [HypothesisResult(statement="가설", outcome=HypothesisOutcome.NO_EVIDENCE)]
+    raw = build_questions_payload(finding, results).input
+    for key in (
+        "gap_mwh",
+        "availability_target",
+        "BELOW_TARGET",
+        "suspected_breach",
+        "no_evidence",
+    ):
+        assert key not in raw, key
+    body = json.loads(raw)
+    assert body["open_hypotheses"][0]["outcome"] == "근거 없음"
+    assert body["finding"]["facts"][0]["value"] == "-1,017,380"
+
+
+def test_prior_feedback_is_added_only_when_given() -> None:
+    plain = json.loads(build_hypotheses_payload(FINDING, [], [], []).input)
+    again = json.loads(
+        build_hypotheses_payload(
+            FINDING, [], [], [], prior_feedback=["hypothesis 1: code_token"]
+        ).input
+    )
+    assert "prior_feedback" not in plain and again["prior_feedback"]
+
+
+def test_hypothesis_prompts_tell_the_model_to_use_names() -> None:
+    for task in ("hypotheses", "questions"):
+        text = load_prompt(f"{task}.md").text
+        assert "한국어 이름" in text and "영문 키" in text
+    assert "천 단위 쉼표" in load_prompt("hypotheses.md").text

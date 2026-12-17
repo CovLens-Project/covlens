@@ -59,3 +59,13 @@ def test_a_name_never_carries_a_code() -> None:
         assert "_" not in name and "." not in name, name
     assert names_ko.fact_name("nope")[0] == "계산값"
     assert names_ko.formula_name("vl.margin_to_min") == "최소 가용량 여유 계산"
+
+
+def test_factor_names_carry_no_code() -> None:
+    for key in ("model_assumption", "residual", "OUT-2025-01"):
+        name, meaning = names_ko.factor_name(key)
+        assert name and meaning
+        assert "_" not in name and "." not in name
+    assert names_ko.factor_name("OUT-2025-01")[0] == "정전 OUT-2025-01"
+    for name in names_ko.EXTRA_METRIC_NAMES.values():
+        assert "_" not in name

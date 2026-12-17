@@ -143,6 +143,22 @@ FORMULA_NAMES: dict[str, str] = {
     "at.cod_change_limit": "COD 변경 한도 계산",
 }
 
+# Factor rows of the gap breakdown (`vl.deviation_factors`): "model_assumption" and "residual"
+# are fixed keys, any other key is an outage id, which is a document id and is shown as it is.
+FACTOR_NAMES: dict[str, tuple[str, str]] = {
+    "model_assumption": (
+        "모델이 가정한 정전분",
+        "재무모델의 가용률 가정에 이미 들어 있는 정전 에너지. 괴리 계산에서 부호가 붙는다",
+    ),
+    "residual": ("설명되지 않은 괴리", "괴리에서 요인으로 설명된 합계를 뺀 나머지"),
+}
+
+# Actuals metrics the code adds to every project (tools/actuals.py).
+EXTRA_METRIC_NAMES: dict[str, str] = {
+    "total_outage_mwh": "정전 에너지 합계",
+    "deducted_outage_mwh": "공제된 정전 에너지 합계",
+}
+
 UNNAMED_FACT = ("계산값", "코드가 계산한 값")
 
 
@@ -152,3 +168,11 @@ def fact_name(label: str) -> tuple[str, str]:
 
 def formula_name(formula_id: str) -> str:
     return FORMULA_NAMES.get(formula_id, "계산 기록")
+
+
+def factor_name(key: str) -> tuple[str, str]:
+    """Name and meaning of a factor row; an outage id gets a generic outage name."""
+    known = FACTOR_NAMES.get(key)
+    if known is not None:
+        return known
+    return (f"정전 {key}", "이 정전 건이 모델 대비 괴리에 준 영향. 음수면 가용량을 줄인 정전")
