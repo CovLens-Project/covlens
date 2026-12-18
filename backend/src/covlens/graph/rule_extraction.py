@@ -97,6 +97,19 @@ def check_draft(
     return errors + [e for e in metric_errors if e.code in _METRIC_CODES]
 
 
+def with_slot_formula[T: (RuleDraft, Interpretation)](out: T, slot: SlotSpec) -> T:
+    """A configured slot names its formula (config `expected_formula`); the model may leave it out.
+
+    The formula is part of the slot, not of the reading, so a draft or a reading the model gave
+    without one takes the slot's. Otherwise a person's choice of reading stored a rule no calc
+    could run, and the COD item came out "undeterminable" on a fresh database (I-54). A formula
+    the model did name is kept: the rule checks still test it against the registry.
+    """
+    if slot.expected_formula is None or out.formula_id is not None:
+        return out
+    return out.model_copy(update={"formula_id": slot.expected_formula})
+
+
 @dataclass
 class Extractor:
     session: AsyncSession
@@ -144,7 +157,7 @@ class Extractor:
             return exc
         if not isinstance(out, RuleDraft):
             raise TypeError(f"{task} returned {type(out).__name__}")
-        return out
+        return with_slot_formula(out, slot)
 
     async def run(
         self, slot: SlotSpec, bundle: Bundle, *, reference_only: bool = False
@@ -230,4 +243,4 @@ class Extractor:
             return None
         if not isinstance(out, InterpretationSet):
             raise TypeError(f"{INTERPRET} returned {type(out).__name__}")
-        return out.interpretations
+        return [with_slot_formula(reading, slot) for reading in out.interpretations]
