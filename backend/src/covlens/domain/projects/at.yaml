@@ -2,20 +2,23 @@
 code: at
 check_item: cod             # CASE-3 check_item COD
 
-slots_version: 1
+slots_version: 2   # I-54: expected_formula on the three COD slots
 slots:
   - slot_key: cod_obligation
     clause_type: completion_obligation          # CASE-3 clause_checks 7.1(a)
     query: fecha de operación comercial COD cláusula 7.1
     expected_metric: contract_cod
+    expected_formula: cod_delay_days            # I-54: a fresh database left the formula to the model
   - slot_key: cod_termination_right
     clause_type: termination_event              # CASE-3 7.1(e): termination request after 12 months
     query: derecho de terminación retraso COD doce meses cláusula 7.1(e)
     expected_metric: termination_right_date
+    expected_formula: termination_right_date
   - slot_key: cod_change_limit
     clause_type: completion_obligation          # CASE-3 7.1(f): COD change limited to cláusula 18 causes, max 3 years
     query: modificación de la fecha COD cláusula 18 tres años cláusula 7.1(f)
     expected_metric: cod_change_limit
+    expected_formula: cod_change_limit
 
 # 03 §4.4: contract COD from signed_terms, actual COD from the commissioning confirmation (actuals).
 required_inputs:
