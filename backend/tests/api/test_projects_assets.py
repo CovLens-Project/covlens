@@ -357,6 +357,7 @@ def test_model_assumption_rule_is_approved_through_its_mapping(
     assert [len(i["approvals"]) for i in items] == [1]
     detail = client.get(f"/v1/rule-versions/{rule.id}", headers=auth).json()
     assert len(detail["approvals"]) == 1
+    assert detail["approvals"][0]["approved_by_name"] == users[Role.OPERATOR].display_name
 
 
 def test_run_counts_and_review_pending(

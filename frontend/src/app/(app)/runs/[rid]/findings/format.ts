@@ -1,6 +1,6 @@
 import { LABELS_KO, type Flag, type Verdict, type components } from "@covlens/contracts";
 import { labelFor } from "../../../../../components/ui/labels";
-import { fill, formatNumber, nameOr, unitName } from "../../../../../lib/format";
+import { fill, formatNumber, joinUnit, nameOr, unitName } from "../../../../../lib/format";
 
 type FindingRow = components["schemas"]["FindingRow"];
 type FindingDetail = components["schemas"]["FindingDetail"];
@@ -54,8 +54,7 @@ export function show(value: number | string | null | undefined): string {
 // A unit the dictionary reads in Korean sticks to its number ("152일"); a symbol keeps its space ("823,480 MWh").
 export function showQuantity(q: { value: number; unit: string } | null | undefined): string {
   if (!q) return t("no_value");
-  const name = unitName(q.unit);
-  return `${formatNumber(q.value)}${/[가-힣]/.test(name) ? "" : " "}${name}`;
+  return joinUnit(formatNumber(q.value), unitName(q.unit));
 }
 
 // The detail carries no unit for Compliance/Consistency, but a calc output named *_pct (availability_pct) that equals the

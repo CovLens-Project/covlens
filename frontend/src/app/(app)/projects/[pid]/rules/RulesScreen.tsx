@@ -7,7 +7,7 @@ import type { components } from "@covlens/contracts";
 import { MappingStatusBadge, Table, type Column } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill, groupDecimal, metricName, unitName } from "../../../../../lib/format";
+import { fill, groupDecimal, joinUnit, metricName, unitName } from "../../../../../lib/format";
 import styles from "../../projects.module.css";
 import { ProjectFrame } from "../ProjectHeader";
 import { AlertPolicy } from "./AlertPolicy";
@@ -45,12 +45,11 @@ const withUnit = (v: string | number | null | undefined, unit: string | null | u
   const text = groupDecimal(v);
   // "date" names the kind of value, not a unit; the date itself says enough.
   if (!unit || unit === "date") return text;
-  const name = unitName(unit);
-  return `${text}${/[가-힣]/.test(name) ? "" : " "}${name}`;
+  return joinUnit(text, unitName(unit));
 };
 
 // "Does the company's Excel use the same number as the contract?" Counts are a display tally of the stored
-// consistency results, not a verdict (D-60).
+// consistency results, not a verdict (D-60). The compare step stores both values as percentages.
 function ConsistencyTable({ items }: { items: readonly MappingOut[] }) {
   const rows = items.filter((x) => x.consistency);
   if (rows.length === 0) return null;
@@ -64,8 +63,8 @@ function ConsistencyTable({ items }: { items: readonly MappingOut[] }) {
       <Table
         columns={[
           { key: "metric", header: m("col_item"), render: (x: MappingOut) => <strong>{metricName(x.metric)}</strong> },
-          { key: "model", header: m("col_excel_value"), render: (x: MappingOut) => withUnit(x.consistency?.model_value ?? x.value, x.unit) },
-          { key: "contract", header: m("col_contract_value"), render: (x: MappingOut) => withUnit(x.consistency?.contract_value, x.unit) },
+          { key: "model", header: m("col_excel_value"), render: (x: MappingOut) => (x.consistency?.model_value != null ? withUnit(x.consistency.model_value, "%") : withUnit(x.value, x.unit)) },
+          { key: "contract", header: m("col_contract_value"), render: (x: MappingOut) => withUnit(x.consistency?.contract_value, "%") },
           {
             key: "result",
             header: "",

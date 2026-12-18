@@ -67,7 +67,7 @@ function AttentionRow({ item, n }: { item: AttentionFinding; n: number }) {
   const f = item.finding;
   const flags = [...new Set(f.flags)].map((flag) => labelFor("flag", flag)).join(" · ");
   const name = rowTitle(f.item_key, f.title);
-  const title = `${item.period_label} · ${name}${flags === "" ? "" : `: ${flags}`}`;
+  const title = `${periodText({ period_label: item.period_label }) ?? "-"} · ${name}${flags === "" ? "" : `: ${flags}`}`;
   const reasons = f.reason_codes.map((c) => labelFor("reason_code", c)).join(" · ");
   return (
     <li className={styles.todo} data-attention={f.verdict}>
@@ -170,7 +170,7 @@ export function Dashboard() {
                 <option value="">{t("period_all")}</option>
                 {d.periods.map((p) => (
                   <option key={p.key} value={p.key}>
-                    {p.label}
+                    {periodText({ period_label: p.label })}
                   </option>
                 ))}
               </select>
