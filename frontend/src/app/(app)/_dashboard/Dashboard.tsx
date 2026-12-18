@@ -129,7 +129,7 @@ const recentColumns = (typeOf: (pid: string) => AssetType | undefined): readonly
       </span>
     ),
   },
-  { key: "type", header: t("col_type"), render: (r) => labelFor("check_reason", r.reason) },
+  { key: "type", header: t("col_type"), render: (r) => (r.reason ? labelFor("check_reason", r.reason) : t("none")) },
   { key: "period", header: t("col_period"), render: (r) => periodText({ period_label: r.period_label }) },
   { key: "status", header: t("col_status"), render: (r) => <span className={styles.tag}>{labelFor("run_status", r.run.status)}</span> },
   { key: "report", header: t("col_report"), render: (r) => (r.report_version === null || r.report_version === undefined ? t("none") : `v${r.report_version}`) },

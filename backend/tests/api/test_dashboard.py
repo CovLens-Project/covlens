@@ -437,7 +437,7 @@ def test_recent_runs_are_newest_first_with_reason_and_report_version(
 ) -> None:
     seeded = _seed(db, users[Role.OPERATOR])
     recent = _get(client, auth, "/v1/dashboard").json()["recent_runs"]
-    # The runs without a reason (the invalidated origins) are left out.
+    # The invalidated origins are left out.
     assert len(recent) == 4
     first, second, third = recent[:3]
     assert first["run"]["id"] == str(seeded["q2"].id)
@@ -450,6 +450,16 @@ def test_recent_runs_are_newest_first_with_reason_and_report_version(
         "2026 Q1", "quarter_close", 2,
     )  # fmt: skip
     assert third["run"]["counts"]["suspected_breach"] == 1
+
+
+def test_a_run_started_without_a_reason_is_still_a_recent_run(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    # The reason is optional when a check is started, so it must not hide the run.
+    project = _asset(db, "NR")
+    run = _run(db, project, users[Role.OPERATOR], "published", Q1, reason=None)
+    recent = _get(client, auth, "/v1/dashboard").json()["recent_runs"]
+    assert [(r["run"]["id"], r["reason"]) for r in recent] == [(str(run.id), None)]
 
 
 # --- todos --------------------------------------------------------------------------------

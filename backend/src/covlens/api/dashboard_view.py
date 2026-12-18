@@ -415,7 +415,8 @@ async def build_dashboard(
         (
             await db.scalars(
                 select(Run)
-                .where(Run.reason.is_not(None), *in_period)
+                # A replaced run is history, not a recent check; the reason may be blank.
+                .where(Run.status != RunStatus.INVALIDATED.value, *in_period)
                 .order_by(Run.created_at.desc(), Run.id.desc())
                 .limit(RECENT_RUNS)
             )
@@ -454,11 +455,10 @@ async def build_dashboard(
             RecentRun(
                 run=s,
                 period_label=CheckPeriod(r.period_start, r.period_end).key,
-                reason=CheckReason(r.reason),
+                reason=CheckReason(r.reason) if r.reason is not None else None,
                 report_version=versions.get(r.id),
             )
             for r, s in zip(recent, summaries, strict=True)
-            if r.reason is not None
         ],
         refreshed_at=now,
     )

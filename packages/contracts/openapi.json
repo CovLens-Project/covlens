@@ -5320,7 +5320,14 @@
             "type": "string"
           },
           "reason": {
-            "$ref": "#/components/schemas/CheckReason"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report_version": {
             "anyOf": [
@@ -5339,8 +5346,7 @@
         },
         "required": [
           "run",
-          "period_label",
-          "reason"
+          "period_label"
         ],
         "title": "RecentRun",
         "type": "object"

@@ -2548,7 +2548,7 @@ export interface components {
         RecentRun: {
             /** Period Label */
             period_label: string;
-            reason: components["schemas"]["CheckReason"];
+            reason?: components["schemas"]["CheckReason"] | null;
             /** Report Version */
             report_version?: number | null;
             run: components["schemas"]["RunSummary"];
