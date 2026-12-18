@@ -16,5 +16,6 @@
 - `metric`은 `metrics`의 키만, `formula_id`는 `formula_ids`에 있는 것만 쓴다. 맞는 산식이 없으면 null.
 - 판정, 위반 여부, 합계, 확신도 같은 숫자를 만들지 않는다.
 - 설명 문장은 한국어로 쓴다. 원문을 인용할 때는 원문 언어 그대로 쓴다.
+- 근거 원문이 스페인어·영어여도 해석의 `label`·`description`과 `deductions`의 설명은 반드시 한국어로 쓴다. 원문 낱말(예: terminación anticipada, Pena Convencional)은 한국어로 옮겨 쓰고, 꼭 필요하면 괄호 안에 원어를 덧붙인다. 원문을 인용한 부분만 원문 언어 그대로 둔다.
 
 출력은 요청된 구조화 형식만 낸다.
