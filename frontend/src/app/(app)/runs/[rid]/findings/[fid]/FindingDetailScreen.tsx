@@ -287,7 +287,8 @@ function Directions({ f }: { f: FindingDetail }) {
         <h3>{t("assumption_title")}</h3>
         <p className={styles.big}>
           {val(c?.model_value)}
-          {cell && cell.kind === "model_cell" ? <span className={styles.cellChip}>{`${cell.sheet}!${cell.cell}`}</span> : null}
+          {/* The cell names where the model value came from; with no value ("-") it would read as "-Assumptions!C8". */}
+          {cell && cell.kind === "model_cell" && c?.model_value != null ? <span className={styles.cellChip}>{`${cell.sheet}!${cell.cell}`}</span> : null}
         </p>
         <p>{t("assumption_note")}</p>
       </section>

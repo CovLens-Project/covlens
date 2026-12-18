@@ -292,7 +292,7 @@ describe("coverage and market indicators", () => {
     expect(await screen.findByRole("region", { name: L.run_progress.coverage_title })).toBeTruthy();
     expect(screen.getByText("조항 종류 4개 · 규칙이 빠진 종류 1개")).toBeTruthy();
     expect(await screen.findByText("Contains BMRS data © Elexon Limited copyright and database right 2030.")).toBeTruthy();
-    expect(screen.getByText(/APX 시장 지수 · 평균 61\.40/)).toBeTruthy();
+    expect(screen.getByText(/APX 시장 지수\(£\/MWh\) · 평균 61\.40/)).toBeTruthy();
     // Source and indicator show as names, not codes.
     expect(screen.getByText("출처 Elexon Insights · 지표 시장 지수 가격(MID) · 가져온 시각 07-01 18:00")).toBeTruthy();
     expect(screen.getByText(L.run_progress.market_note)).toBeTruthy();

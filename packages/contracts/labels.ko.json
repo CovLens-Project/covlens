@@ -782,7 +782,7 @@
     "market_note": "판정에 쓰지 않는 참고 지표입니다.",
     "market_period": "{start} ~ {end}",
     "market_days": "자료 있는 날 {covered}/{expected}일",
-    "market_stats": "{name} · 평균 {mean} · 최소 {min} · 최대 {max} · {count}건",
+    "market_stats": "{name}(£/MWh) · 평균 {mean} · 최소 {min} · 최대 {max} · {count}건",
     "market_fetched": "가져온 시각 {at}",
     "market_source": "출처 {provider} · 지표 {indicator}",
     "market_unavailable": "시장 지표를 가져오지 못했습니다. 판정에는 쓰지 않는 참고 자료입니다.",
@@ -968,7 +968,7 @@
     "peripheral_sub": "산식·판정 기준이 없거나 근거를 찾지 못한 조항, 교차참조 항목입니다. 판정은 판단 불가 그대로이며 사람 확인이 필요합니다."
   },
   "review": {
-    "watch_title": "Watchlist 제안",
+    "watch_title": "관찰 항목 제안",
     "watch_count": "{count}건",
     "watch_none": "제안 없음",
     "watch_col_task": "할 일",
@@ -1713,7 +1713,7 @@
     "col_verdict": "판정",
     "col_reason": "판정 이유",
     "cause_report": "원인 분석 보고서",
-    "watchlist": "Watchlist 제안",
+    "watchlist": "관찰 항목 제안",
     "watch_recheck": "재확인 {date}",
     "questionnaire": "질의서 초안",
     "review_comment": "담당자 검토 의견",
