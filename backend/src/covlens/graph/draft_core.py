@@ -141,6 +141,63 @@ def _leaves(prefix: str, value: Any, depth: int = 0) -> list[tuple[str, Any]]:
     return [(prefix, value)]
 
 
+# Units a sentence shows after a number (I-53). Calc results carry none, so their names say it
+# (the suffix rule the screen uses too, frontend lib/format.ts); stored unit codes are put in
+# the reader's words so the model copies "152일", not "152 days".
+_NAME_UNITS: tuple[tuple[str, str], ...] = (
+    ("_mwh", "MWh"),
+    ("_mw", "MW"),
+    ("_pct", "%"),
+    ("_days", "일"),
+    ("_hours", "시간"),
+    ("_months", "개월"),
+    ("_years", "년"),
+)
+_UNIT_WORDS: dict[str, str] = {
+    "days": "일",
+    "day": "일",
+    "hours": "시간",
+    "hour": "시간",
+    "h": "시간",
+    "months": "개월",
+    "years": "년",
+    "percent": "%",
+    "pct": "%",
+}
+_SPAN_UNITS = frozenset({"일", "시간", "개월", "년"})
+
+
+def unit_of_name(name: str) -> str:
+    leaf = name.rsplit(".", 1)[-1].lower()
+    return next((unit for suffix, unit in _NAME_UNITS if leaf.endswith(suffix)), "")
+
+
+def unit_word(unit: object) -> str:
+    text = str(unit or "").strip()
+    return _UNIT_WORDS.get(text.lower(), text)
+
+
+def _item_unit(finding: Finding, records: list[CalcRecord]) -> str:
+    """Unit of the item's compared value, its threshold and the model/contract values.
+
+    The finding blocks store none (only the margin has one). A calc output named *_pct equal to
+    the compliance value says the item is a percentage; a margin counted in days or hours says
+    the value is that span (a COD delay of 152 days has the margin -152 days). Otherwise nothing
+    is guessed and the sentence carries no unit, as before.
+    """
+    block = finding.compliance if isinstance(finding.compliance, dict) else {}
+    value = _dec(block.get("value"))
+    if value is not None:
+        for record in records:
+            for key, raw in (record.result.get("results") or {}).items():
+                if unit_of_name(key) == "%" and _dec(raw) == value:
+                    return "%"
+    margin = block.get("margin")
+    if isinstance(margin, dict) and unit_word(margin.get("unit")) in _SPAN_UNITS:
+        return unit_word(margin.get("unit"))
+    return ""
+
+
 def _collect(
     finding: Finding,
     records: list[CalcRecord],
@@ -159,7 +216,7 @@ def _collect(
                 Fact(
                     label=label,
                     value=day.isoformat(),
-                    unit=unit,
+                    unit="",
                     name_ko=name,
                     description_ko=meaning,
                 )
@@ -175,19 +232,25 @@ def _collect(
 
     for record in records:
         for key, raw in (record.result.get("results") or {}).items():
-            unit = "MWh" if key.endswith("_mwh") else ""
             for label, leaf in _leaves(f"{record.formula_id}.{key}", raw):
-                add(label, leaf, unit)
+                add(label, leaf, unit_of_name(label))
+    item_unit = _item_unit(finding, records)
     for name in ("consistency", "compliance", "deviation"):
         block = getattr(finding, name)
         if isinstance(block, dict):
-            unit = str(block.get("unit") or "")
+            block_unit = unit_word(block.get("unit")) or item_unit
             for label, leaf in _leaves(name, block):
                 if label.endswith(".unit"):
                     continue
+                unit = block_unit
+                parent = label.rsplit(".", 1)[0]
+                if parent != name:  # a nested quantity such as the margin names its own unit
+                    inner = block.get(parent.split(".", 1)[1])
+                    if isinstance(inner, dict) and inner.get("unit"):
+                        unit = unit_word(inner.get("unit"))
                 add(label, leaf, unit)
     if rule is not None and isinstance(rule.threshold, dict):
-        unit = str(rule.threshold.get("unit") or "")
+        unit = unit_word(rule.threshold.get("unit")) or item_unit
         for part in ("value", "upper"):
             if rule.threshold.get(part) is not None:
                 add(f"rule.threshold.{part}", rule.threshold[part], unit)
