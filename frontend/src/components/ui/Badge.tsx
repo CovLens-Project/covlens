@@ -60,7 +60,15 @@ export function FlagBadges({ flags }: { flags: readonly Flag[] }) {
 
 // Rule and mapping states reuse the flag badges where a flag exists (pending approval, human check)
 // so the same state never has two looks; the rest get a plain pill from the label dictionary.
-export function RuleStatusBadge({ status }: { status: RuleStatus }) {
+// `approved`: the rule has a live long-term approval record, which wins over its extraction status.
+export function RuleStatusBadge({ status, approved = false }: { status: RuleStatus; approved?: boolean }) {
+  if (approved) {
+    return (
+      <span className={`${styles.badge} ${styles.neutral}`} data-rule-status="approved">
+        {labelFor("approval_scope", "long_term")}
+      </span>
+    );
+  }
   if (status === "pending_approval") return <Badge flag="pending_approval" />;
   if (status === "needs_human") return <Badge flag="human_check" />;
   const tone: Tone = status === "run_approved" ? "caution" : "neutral";

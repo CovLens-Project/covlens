@@ -45,6 +45,22 @@ describe("rules list", () => {
     expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(latestRules(PID_VL).length));
   });
 
+  it("counts a pending rule with a live long-term approval as confirmed, like the asset badge", async () => {
+    const approval = { approved_by: "u", approved_at: "2030-06-01T09:00:00Z", run_id: null, revoked_reason: null };
+    const items = latestRules(PID_VL)
+      .filter((x) => x.formula_id)
+      .map((x) => ({ ...x, status: "pending_approval" as const, approvals: [approval] }));
+    server.use(http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, () => HttpResponse.json({ items, total: items.length })));
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    const remaining = await screen.findByTestId("rules-remaining");
+    expect(remaining.querySelector("b")?.textContent).toBe("0");
+    expect(remaining.textContent).toContain(`${items.length}`);
+    expect(document.querySelectorAll('[data-rule-status="approved"]').length).toBe(items.length);
+    expect(document.querySelector('[data-flag="pending_approval"]')).toBeNull();
+    // Approved rules are not waiting, so no 승인 대기 chip counts them.
+    expect(screen.queryByRole("button", { name: new RegExp(`^${L.rule_status.pending_approval}`) })).toBeNull();
+  });
+
   it("folds rules with no formula under the reference group and names them by clause type, not metric", async () => {
     render(wrap(<RulesScreen pid={PID_VL} />));
     await screen.findByRole("link", { name: "가용률" });

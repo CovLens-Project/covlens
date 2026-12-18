@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from covlens.api.rules_view import source_mapping
 from covlens.api.run_view import current_counts, period_label, review_tallies
 from covlens.api.schemas.common import Quantity
 from covlens.api.schemas.projects import (
@@ -124,10 +125,20 @@ async def _documents(db: AsyncSession, ids: list[UUID]) -> tuple[dict[UUID, int]
 async def approval_progress(
     db: AsyncSession, ids: list[UUID]
 ) -> tuple[dict[UUID, tuple[int, int]], dict[UUID, tuple[int, int]]]:
-    """(approved, total) of the newest rule per slot and newest mapping per metric (04 §2.4)."""
-    rules = (
+    """(approved, total) of the newest rule per slot and newest mapping per metric (04 §2.4).
+
+    Rules without a formula are kept for the coverage record only and feed no calculation (D-54),
+    so they are left out here, as the rules screen folds them away from the ones to confirm.
+    A model assumption rule counts as approved when its mapping is (D-43 (2)).
+    """
+    newest_rules = (
         await db.execute(
-            select(RuleVersion.project_id, RuleVersion.id)
+            select(
+                RuleVersion.project_id,
+                RuleVersion.id,
+                RuleVersion.formula_id,
+                RuleVersion.author,
+            )
             .where(RuleVersion.project_id.in_(ids))
             .ext(distinct_on(RuleVersion.project_id, RuleVersion.slot_key))
             .order_by(
@@ -138,6 +149,11 @@ async def approval_progress(
             )
         )
     ).all()
+    rules = [
+        (pid, source_mapping(author) or rid)
+        for pid, rid, formula_id, author in newest_rules
+        if formula_id
+    ]
     mappings = (
         await db.execute(
             select(CellMapping.project_id, CellMapping.id)

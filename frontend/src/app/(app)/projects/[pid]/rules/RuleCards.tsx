@@ -22,6 +22,15 @@ export function isReferenceRule(rule: Pick<RuleVersionOut, "formula_id">): boole
   return !rule.formula_id;
 }
 
+// A reviewer's long-term approval is a separate record, not a status change (04 §2.4), so a rule
+// stays `pending_approval` or `needs_human` after it is approved. Count it as done the way the
+// asset badge does; other statuses already say what happened and keep their own label.
+export function approvedWhileOpen(rule: Pick<RuleVersionOut, "approvals" | "status">): boolean {
+  return OPEN.has(rule.status) && (rule.approvals ?? []).some((a) => !a.revoked_reason);
+}
+
+const isOpen = (rule: RuleVersionOut) => OPEN.has(rule.status) && !approvedWhileOpen(rule);
+
 function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
   const href = `/projects/${pid}/rules/${rule.id}`;
   return (
@@ -54,7 +63,7 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
         ) : null}
       </div>
       <div className={styles.rside}>
-        <RuleStatusBadge status={rule.status} />
+        <RuleStatusBadge status={rule.status} approved={approvedWhileOpen(rule)} />
         <Link className={styles.ref} href={href}>
           {r("source")} ↗
         </Link>
@@ -103,7 +112,11 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
       </div>
     );
   }
-  const count = (s: RuleStatus) => items.filter((x) => x.status === s).length;
+  // An approved rule still carries its open status, but it is not waiting, so the open chips leave
+  // it out (it stays under 전체 with its 장기 승인 badge).
+  const waiting = (x: RuleVersionOut) => !approvedWhileOpen(x);
+  const count = (s: RuleStatus) => items.filter((x) => x.status === s && waiting(x)).length;
+  const filtered = list.data?.items.filter(waiting);
   const shown = statuses.filter((s) => s === status || count(s) > 0);
   const chip = (key: RuleStatus | "", label: string, n: number) => (
     <button key={key || "all"} type="button" className={`${styles.chip} ${status === key ? styles.chipOn : ""}`} aria-pressed={status === key} onClick={() => onStatus(key)}>
@@ -112,8 +125,8 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
   );
   const core = items.filter((x) => !isReferenceRule(x));
   const reference = items.filter(isReferenceRule);
-  const first = core.filter((x) => OPEN.has(x.status));
-  const done = core.filter((x) => !OPEN.has(x.status));
+  const first = core.filter(isOpen);
+  const done = core.filter((x) => !isOpen(x));
   return (
     <>
       <p className={styles.infoBand}>{r("approve_help")}</p>
@@ -156,11 +169,11 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
             </details>
           ) : null}
         </>
-      ) : list.data && list.data.items.length > 0 ? (
+      ) : filtered && filtered.length > 0 ? (
         <div className={styles.rgroup}>
-          <Cards pid={pid} rules={list.data.items} />
+          <Cards pid={pid} rules={filtered} />
         </div>
-      ) : list.data ? (
+      ) : filtered ? (
         <div className={styles.empty}>
           <b>{r("filtered_empty")}</b>
           <p>{r("filtered_empty_hint")}</p>

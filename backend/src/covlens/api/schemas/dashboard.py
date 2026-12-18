@@ -53,7 +53,8 @@ class AttentionFinding(ApiModel):
 class RecentRun(ApiModel):
     run: RunSummary
     period_label: str
-    reason: CheckReason
+    # The reason is optional when a check is started, and such a run is still a recent run.
+    reason: CheckReason | None = None
     report_version: int | None = None
 
 

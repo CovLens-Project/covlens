@@ -2158,6 +2158,8 @@ export interface components {
          * @description Newest version of a rule slot that reads the mapping's metric (screen 19).
          */
         MappingRuleUse: {
+            /** Approvals */
+            approvals?: components["schemas"]["ApprovalRecord"][];
             /** Basis */
             basis?: components["schemas"]["RuleBasisLabel"][];
             /** Comparator */
@@ -2548,7 +2550,7 @@ export interface components {
         RecentRun: {
             /** Period Label */
             period_label: string;
-            reason: components["schemas"]["CheckReason"];
+            reason?: components["schemas"]["CheckReason"] | null;
             /** Report Version */
             report_version?: number | null;
             run: components["schemas"]["RunSummary"];

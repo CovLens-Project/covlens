@@ -96,6 +96,7 @@ class MappingRuleUse(ApiModel):
     formula_id: str | None = None
     run_id: UUID
     basis: list[RuleBasisLabel] = Field(default_factory=list)
+    approvals: list[ApprovalRecord] = Field(default_factory=list)
 
 
 class MappingDetail(MappingOut):

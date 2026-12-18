@@ -14,6 +14,7 @@ import { ClauseText, ColumnHeads, ViewSwitch, parseView } from "../../ClauseText
 import { ProjectFrame } from "../../ProjectHeader";
 import { NotRedistributable, PageImageBox } from "../../documents/[did]/PageImageDialog";
 import { authorLabel, comparatorName, formatThreshold } from "../format";
+import { approvedWhileOpen } from "../RuleCards";
 
 type RuleVersionDetail = components["schemas"]["RuleVersionDetail"];
 type Evidence = RuleVersionDetail["evidence"] extends (infer E)[] | undefined ? E : never;
@@ -183,12 +184,12 @@ export function RuleDetailScreen({ pid, rvid }: { pid: string; rvid: string }) {
           <section className={styles.panel}>
             <h2 className={styles.row}>
               {r("detail_title")} · {slotName(rule.slot_key)}
-              <RuleStatusBadge status={rule.status} />
+              <RuleStatusBadge status={rule.status} approved={approvedWhileOpen(rule)} />
             </h2>
             <p className={styles.muted}>
               {r("col_author")} {authorLabel(rule.author)}
             </p>
-            <StatusNote status={rule.status} />
+            {approvedWhileOpen(rule) ? null : <StatusNote status={rule.status} />}
             <p>
               {r("supersedes")}:{" "}
               {rule.supersedes_id ? (
