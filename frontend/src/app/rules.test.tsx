@@ -45,6 +45,17 @@ describe("rules list", () => {
     expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(latestRules(PID_VL).length));
   });
 
+  it("folds rules with no formula under the reference group and names them by clause type, not metric", async () => {
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    await screen.findByRole("link", { name: "가용률" });
+    const folded = document.querySelector('details[data-group="reference"]') as HTMLDetailsElement;
+    expect(folded).toBeTruthy();
+    expect(folded.open).toBe(false);
+    const reference = latestRules(PID_VL).filter((x) => !x.formula_id);
+    expect(folded.querySelector("summary")?.textContent).toContain(L.rules.group_reference.replace("{count}", String(reference.length)));
+    expect(within(folded).queryByRole("link", { name: "제외 정전 적용 요건" })).toBeNull();
+  });
+
   it("sends the status filter to the server and keeps it in the URL", async () => {
     const seen: (string | null)[] = [];
     server.use(

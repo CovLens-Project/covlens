@@ -195,7 +195,7 @@ const field = (label: string) => new RegExp(`^${label.replace(/[()]/g, "\\$&")}`
 function fillForm(over: { title?: string } = {}) {
   const file = new File(["mock"], "MOCK_upload.pdf", { type: "application/pdf" });
   fireEvent.change(screen.getByLabelText(L.upload.pick_file), { target: { files: [file] } });
-  fireEvent.change(screen.getByLabelText(field(L.upload.folder)), { target: { value: "계약·규제" } });
+  fireEvent.change(screen.getByLabelText(field(L.upload.folder)), { target: { value: "contract_regulatory" } });
   fireEvent.change(screen.getByLabelText(field(L.upload.role)), { target: { value: "contract" } });
   fireEvent.change(screen.getByLabelText(field(L.upload.doc_title)), { target: { value: over.title ?? "모의 업로드 문서" } });
   fireEvent.change(screen.getByLabelText(field(L.upload.version_label)), { target: { value: "v2" } });
@@ -211,6 +211,19 @@ describe("upload", () => {
     expect(submitButton().disabled).toBe(false);
     fireEvent.change(screen.getByLabelText(field(L.upload.doc_title)), { target: { value: "  " } });
     expect(submitButton().disabled).toBe(true);
+  });
+
+  it("offers folders by their Korean names, fills one from the role, and lets a new one be typed", async () => {
+    await openUpload();
+    const folder = screen.getByLabelText(field(L.upload.folder)) as HTMLSelectElement;
+    const names = Array.from(folder.options).map((o) => o.textContent);
+    expect(names).toContain(L.documents.folder_name_contract_regulatory);
+    expect(names.some((n) => /contract_regulatory|financial_model/.test(n ?? ""))).toBe(false);
+    fireEvent.change(screen.getByLabelText(field(L.upload.role)), { target: { value: "actuals" } });
+    expect(folder.value).toBe("operating_actuals");
+    fireEvent.change(folder, { target: { value: "__new__" } });
+    fireEvent.change(screen.getByLabelText(L.upload.folder_new_name), { target: { value: "현장 사진" } });
+    expect((screen.getByLabelText(L.upload.folder_new_name) as HTMLInputElement).value).toBe("현장 사진");
   });
 
   it("uploads: signed PUT with the given headers, register, then polls until done", async () => {

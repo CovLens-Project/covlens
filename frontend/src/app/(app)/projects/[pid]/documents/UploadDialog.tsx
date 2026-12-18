@@ -6,13 +6,33 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Dialog } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill } from "../../../../../lib/format";
+import { fill, folderName } from "../../../../../lib/format";
 import { POLL_INTERVAL_MS } from "../../../../../lib/polling";
 import styles from "../../projects.module.css";
 import { putFile } from "./upload";
 
 const t = (key: string) => labelFor("upload", key);
 const LANGUAGES = ["en", "es", "ko"] as const;
+// The folders every asset has (seed and 03 §4.1); others are folders a person made earlier.
+const STANDARD_FOLDERS = ["contract_regulatory", "financial_model", "operating_actuals", "technical_dd"] as const;
+const NEW_FOLDER = "__new__";
+// Where a document of each role usually goes, so picking the role fills the folder (still changeable).
+const ROLE_FOLDER: Readonly<Record<string, string>> = {
+  contract: "contract_regulatory",
+  license: "contract_regulatory",
+  approval: "contract_regulatory",
+  notice: "contract_regulatory",
+  signed_terms: "contract_regulatory",
+  reference: "contract_regulatory",
+  model: "financial_model",
+  regulatory_model: "financial_model",
+  actuals: "operating_actuals",
+};
+
+// Stored folder codes ("contract_regulatory") are picked by their Korean names; a new folder is typed.
+export function folderOptions(existing: readonly string[]): string[] {
+  return [...new Set([...STANDARD_FOLDERS, ...existing])];
+}
 
 type Phase = "form" | "uploading" | "registering" | "processing" | "done" | "failed";
 
@@ -63,6 +83,8 @@ export function UploadDialog({ pid, folders, onClose }: { pid: string; folders: 
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState<{ did: string; vid: string } | null>(null);
+  const [typing, setTyping] = useState(false);
+  const options = folderOptions(folders);
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const detail = useQuery({
@@ -150,15 +172,33 @@ export function UploadDialog({ pid, folders, onClose }: { pid: string; folders: 
       <fieldset disabled={phase !== "form"} style={{ border: 0, padding: 0, margin: 0 }}>
         <div className={styles.grid2}>
           <Field label={t("folder")} required>
-            <input list="upload-folders" value={form.folder} onChange={(e) => set("folder", e.target.value)} />
-            <datalist id="upload-folders">
-              {folders.map((f) => (
-                <option key={f} value={f} />
+            <select
+              value={typing ? NEW_FOLDER : form.folder}
+              onChange={(e) => {
+                const next = e.target.value;
+                setTyping(next === NEW_FOLDER);
+                set("folder", next === NEW_FOLDER ? "" : next);
+              }}
+            >
+              <option value="">{t("folder_placeholder")}</option>
+              {options.map((f) => (
+                <option key={f} value={f}>
+                  {folderName(f)}
+                </option>
               ))}
-            </datalist>
+              <option value={NEW_FOLDER}>{t("folder_new")}</option>
+            </select>
+            {typing ? <input aria-label={t("folder_new_name")} placeholder={t("folder_new_name")} value={form.folder} onChange={(e) => set("folder", e.target.value)} /> : null}
           </Field>
           <Field label={t("role")} required>
-            <select value={form.role} onChange={(e) => set("role", e.target.value as DocumentRole | "")}>
+            <select
+              value={form.role}
+              onChange={(e) => {
+                const role = e.target.value as DocumentRole | "";
+                set("role", role);
+                if (form.folder === "" && !typing && ROLE_FOLDER[role]) set("folder", ROLE_FOLDER[role]);
+              }}
+            >
               <option value="">{t("role_placeholder")}</option>
               {Object.entries(LABELS_KO.document_role).map(([code, text]) => (
                 <option key={code} value={code}>

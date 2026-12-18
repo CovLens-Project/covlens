@@ -15,6 +15,13 @@ const r = (key: string) => labelFor("rules", key);
 // Rules a person still has to look at come first (wireframe "먼저 확인할 조건").
 const OPEN: ReadonlySet<RuleStatus> = new Set(["needs_human", "pending_approval"]);
 
+// A rule with no formula feeds no calculation: it was read from a clause type the check does not compute and is kept
+// for the coverage record only (D-54). Its metric is whatever key came closest ("가용률" on every clause), so the card
+// names the clause type instead, and such rules sit folded below the ones a verdict rests on.
+export function isReferenceRule(rule: Pick<RuleVersionOut, "formula_id">): boolean {
+  return !rule.formula_id;
+}
+
 function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
   const href = `/projects/${pid}/rules/${rule.id}`;
   return (
@@ -24,7 +31,7 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
           <span className={styles.rid}>{slotName(rule.slot_key)}</span>
         </div>
         <Link className={styles.rlabel} href={href}>
-          {metricName(rule.metric)}
+          {isReferenceRule(rule) ? slotName(rule.slot_key) : metricName(rule.metric)}
         </Link>
         <p className={styles.rval}>
           {formatCondition(rule.comparator, formatThreshold(rule.threshold))}
@@ -103,8 +110,10 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
       {label} <span className={styles.pill}>{n}</span>
     </button>
   );
-  const first = items.filter((x) => OPEN.has(x.status));
-  const done = items.filter((x) => !OPEN.has(x.status));
+  const core = items.filter((x) => !isReferenceRule(x));
+  const reference = items.filter(isReferenceRule);
+  const first = core.filter((x) => OPEN.has(x.status));
+  const done = core.filter((x) => !OPEN.has(x.status));
   return (
     <>
       <p className={styles.infoBand}>{r("approve_help")}</p>
@@ -115,7 +124,7 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
           <i style={{ flex: done.length }} />
           <i className={styles.remainOpen} style={{ flex: first.length }} />
         </div>
-        <small>{fill(r("confirmed_of"), { done: done.length, total: items.length })}</small>
+        <small>{fill(r("confirmed_of"), { done: done.length, total: core.length })}</small>
       </div>
       <div className={`${styles.row} ${styles.filterBox}`} role="group" aria-label={r("status_filter")}>
         <span className={styles.rlabel}>{r("status_filter")}</span>
@@ -137,6 +146,14 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
               </h3>
               <Cards pid={pid} rules={done} />
             </div>
+          ) : null}
+          {reference.length > 0 ? (
+            <details className={styles.rgroup} data-group="reference">
+              <summary>
+                <b>{fill(r("group_reference"), { count: reference.length })}</b> <small className={styles.muted}>{r("group_reference_sub")}</small>
+              </summary>
+              <Cards pid={pid} rules={reference} />
+            </details>
           ) : null}
         </>
       ) : list.data && list.data.items.length > 0 ? (

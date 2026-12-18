@@ -27,6 +27,11 @@ describe("formatThreshold when the value already carries its unit", () => {
     expect(formatThreshold({ value: "10일", unit: "days" })).toBe("10일");
     expect(formatThreshold({ value: "5 MWh", unit: "MWh" })).toBe("5 MWh");
   });
+
+  it("adds no unit after wording with no figure", () => {
+    expect(formatThreshold({ value: "£xxx.xm", unit: "£m" })).toBe("£xxx.xm");
+    expect(formatThreshold({ value: "annual", unit: "annual reports" })).toBe("annual");
+  });
 });
 
 describe("formatCondition", () => {
