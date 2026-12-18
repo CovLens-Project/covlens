@@ -1,34 +1,107 @@
 # Deploy the backend image to EC2 (task H-03). Disabled until the AWS setup (H-01, H-02) is done:
-# set the repository variable DEPLOY_ENABLED=true and the AWS_ROLE_ARN / AWS_REGION variables.
+# set the repository variables DEPLOY_ENABLED=true, AWS_ROLE_ARN, AWS_REGION and EC2_INSTANCE_ID.
+#
+# Merges made by automerge.yml use GITHUB_TOKEN, which does not start push workflows, so a
+# successful automerge run also triggers this workflow; it deploys only when the last main commit
+# touched backend/ or infra/.
 name: deploy-agent
 
 on:
   push:
     branches: [main]
     paths: ["backend/**", "infra/**", ".github/workflows/deploy-agent.yml"]
+  workflow_run:
+    workflows: [automerge]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   id-token: write
   contents: read
 
+concurrency:
+  group: deploy-agent
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          ref: main
+          fetch-depth: 2
+
+      - name: Decide whether to deploy
+        id: gate
+        run: |
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" != "workflow_run" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --quiet HEAD^ HEAD -- backend infra .github/workflows/deploy-agent.yml; then
+            echo "Last main commit does not touch the backend; nothing to deploy."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.gate.outputs.run == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - id: ecr
+
+      - if: steps.gate.outputs.run == 'true'
+        id: ecr
         uses: aws-actions/amazon-ecr-login@v2
+
       - name: Build and push image
+        if: steps.gate.outputs.run == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/covlens-agent
+          SHA: ${{ steps.gate.outputs.sha }}
         run: |
-          IMAGE=${{ steps.ecr.outputs.registry }}/covlens-agent
-          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" backend
-          docker push "$IMAGE:${{ github.sha }}"
+          docker build -t "$IMAGE:$SHA" -t "$IMAGE:latest" backend
+          docker push "$IMAGE:$SHA"
           docker push "$IMAGE:latest"
+
       - name: Migrate and restart on EC2 (SSM Run Command)
-        run: echo 'TODO H-03 - aws ssm send-command to migrate, then docker compose up -d'
+        if: steps.gate.outputs.run == 'true'
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/covlens-agent
+          SHA: ${{ steps.gate.outputs.sha }}
+          INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          REPO: ${{ github.repository }}
+        run: |
+          test -n "$INSTANCE_ID" || { echo "EC2_INSTANCE_ID is not set"; exit 1; }
+          script="https://raw.githubusercontent.com/${REPO}/${SHA}/infra/ec2/deploy.sh"
+          params=$(jq -nc --arg s "$script" --arg i "$IMAGE:$SHA" --arg r "$SHA" \
+            '{commands: ["set -eu", "curl -fsSL \($s) -o /tmp/covlens-deploy.sh", "bash /tmp/covlens-deploy.sh \($i) \($r)"], executionTimeout: ["1500"]}')
+          cmd_id=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --comment "covlens deploy ${SHA:0:7}" \
+            --parameters "$params" \
+            --query Command.CommandId --output text)
+          echo "SSM command: $cmd_id"
+          # 03 §7: the job fails when the remote deploy fails or rolls back.
+          for _ in $(seq 1 100); do
+            sleep 15
+            status=$(aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in
+              Pending|InProgress|Delayed) continue ;;
+              *) break ;;
+            esac
+          done
+          aws ssm get-command-invocation --command-id "$cmd_id" --instance-id "$INSTANCE_ID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text | tail -n 80
+          echo "Final status: $status"
+          [ "$status" = "Success" ]
