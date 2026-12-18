@@ -21,6 +21,18 @@ export const DETAIL_ROW_LIMIT = 50;
 
 export const t = (key: string) => labelFor("findings", key);
 
+// Rows the run cannot judge by design rather than by a gap in this asset's data: no formula or criterion for the
+// clause, no rule found, a rejected rule, or a cross-reference / slot row. They stay "판단 불가" and keep their
+// "사람 확인" flag; the screen only folds them under the core rows so the verdicts that were computed come first.
+// Nothing is recomputed here (CLAUDE.md rule 1).
+const PERIPHERAL_REASONS = new Set(["NO_FORMULA", "NO_CRITERION", "NO_EVIDENCE", "RULE_REJECTED"]);
+
+export function isPeripheral(row: Pick<FindingRow, "verdict" | "item_key" | "reason_codes">): boolean {
+  if (row.verdict !== "undeterminable") return false;
+  if (row.item_key.startsWith("slot:") || row.item_key.startsWith("xref:")) return true;
+  return row.reason_codes.length > 0 && row.reason_codes.every((c) => PERIPHERAL_REASONS.has(c));
+}
+
 export function flagsOf(row: Pick<FindingRow, "flags">): Flag[] {
   return [...new Set<Flag>(row.flags)];
 }

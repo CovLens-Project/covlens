@@ -187,6 +187,29 @@ describe("findings table detail loading", () => {
     expect(row.textContent).not.toContain("xref:");
   });
 
+  it("folds the rows outside what the run can compute under the computed verdicts", async () => {
+    const base = listFindings(RID_R2, { input_set_id: null, type: null, state: null })[0]!;
+    const row = (n: number, patch: Partial<typeof base>) => ({ ...base, id: `c1000000-0000-4000-8000-${String(n).padStart(12, "0")}`, ...patch });
+    const items = [
+      row(1, { title: "산식 없는 조항", item_key: "termination_event", verdict: "undeterminable", reason_codes: ["NO_FORMULA"] }),
+      row(2, { title: "가용률 핵심", item_key: "availability_minimum", verdict: "caution", reason_codes: ["MODEL_MISMATCH"] }),
+      row(3, { title: "xref:7.1(d)", item_key: "xref:7.1(d)", verdict: "undeterminable", reason_codes: ["NO_EVIDENCE"] }),
+      row(4, { title: "정전 해석", item_key: "outage_out_2025_03", verdict: "undeterminable", reason_codes: ["INTERPRETATION_UNRESOLVED"] }),
+      row(5, { title: "근거와 결측", item_key: "mixed", verdict: "undeterminable", reason_codes: ["NO_EVIDENCE", "MISSING_INPUT"] }),
+    ];
+    server.use(http.get(`${MOCK_API_BASE}/v1/runs/${RID_R2}/findings`, () => HttpResponse.json({ items, total: items.length })));
+    render(wrap(<FindingsScreen rid={RID_R2} />));
+    const fold = (await screen.findByText(L.findings.peripheral_title.replace("{count}", "2"))).closest("details") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    // Folded: no formula, and the cross-reference row. Still undeterminable with their own reasons.
+    expect(within(fold).getByText("산식 없는 조항")).toBeTruthy();
+    expect(within(fold).getByText("교차참조 확인 7.1(d)")).toBeTruthy();
+    // A data gap on a computable item stays with the computed verdicts, and so does a mixed reason list.
+    for (const title of ["가용률 핵심", "정전 해석", "근거와 결측"]) {
+      expect(fold.contains(await screen.findByText(title))).toBe(false);
+    }
+  });
+
   it("loads details only for the first rows and points the rest to the detail screen", async () => {
     const base = listFindings(RID_R2, { input_set_id: null, type: null, state: null })[0]!;
     const total = DETAIL_ROW_LIMIT + 2;

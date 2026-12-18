@@ -962,7 +962,10 @@
     "cmp_changed": "이전 실행과 다름",
     "checked": "✓ 확인함",
     "no_match": "고른 거르기에 맞는 지표가 없습니다.",
-    "col_verdict": "판정"
+    "col_verdict": "판정",
+    "core_empty": "계산한 판정이 없습니다. 아래 참고 항목을 펼쳐 확인하세요.",
+    "peripheral_title": "참고·사람 확인 {count}건",
+    "peripheral_sub": "산식·판정 기준이 없거나 근거를 찾지 못한 조항, 교차참조 항목입니다. 판정은 판단 불가 그대로이며 사람 확인이 필요합니다."
   },
   "review": {
     "watch_title": "Watchlist 제안",

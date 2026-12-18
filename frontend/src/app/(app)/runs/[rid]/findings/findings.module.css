@@ -82,3 +82,7 @@ h2.asub.asub { margin: var(--s5) 0 var(--s2); font-size: 15px; font-weight: 800;
   margin: 0;
   font-weight: 600;
 }
+
+.fold { margin-top: var(--s4); border-top: 1.25px solid var(--line); padding-top: var(--s3); }
+.foldHead { display: list-item; cursor: pointer; font-size: 15px; font-weight: 800; margin-bottom: var(--s2); }
+.foldHead small { margin-left: var(--s3); }
