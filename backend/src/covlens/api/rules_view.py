@@ -281,15 +281,21 @@ def _cell_value(cell: ModelCell) -> Decimal | str | None:
 
 
 async def mapping_used_by(db: AsyncSession, project_id: UUID, metric: str) -> list[MappingRuleUse]:
-    """Newest version per slot (same basis as the rule list) that reads `metric`."""
-    rules = (
-        await db.scalars(latest_rules_query(project_id, None).order_by(RuleVersion.slot_key))
-    ).all()
+    """Newest version per slot (same basis as the rule list) that reads `metric`.
+
+    Rules without a formula read no mapping value (D-54), so they are not uses of it.
+    """
+    rules = [
+        rule
+        for rule in (
+            await db.scalars(latest_rules_query(project_id, None).order_by(RuleVersion.slot_key))
+        ).all()
+        if rule.formula_id
+        and (rule.metric == metric or metric in [str(r) for r in (rule.input_refs or [])])
+    ]
+    approvals = await _rule_approvals(db, rules)
     uses: list[MappingRuleUse] = []
     for rule in rules:
-        refs = [str(r) for r in (rule.input_refs or [])]
-        if rule.metric != metric and metric not in refs:
-            continue
         basis = [
             RuleBasisLabel(
                 evidence_id=e["evidence_id"],
@@ -309,6 +315,7 @@ async def mapping_used_by(db: AsyncSession, project_id: UUID, metric: str) -> li
                 formula_id=rule.formula_id,
                 run_id=rule.run_id,
                 basis=basis,
+                approvals=approvals[rule.id],
             )
         )
     return uses

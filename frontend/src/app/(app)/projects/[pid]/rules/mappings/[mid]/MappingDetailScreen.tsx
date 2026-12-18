@@ -10,6 +10,7 @@ import { errorText } from "../../../../../../../lib/errors";
 import { fill, formatDateTime, metricName } from "../../../../../../../lib/format";
 import styles from "../../../../projects.module.css";
 import { slotName } from "../../../../../runs/RunCoverage";
+import { approvedWhileOpen } from "../../RuleCards";
 import { mappingNoteText } from "../../mappingNote";
 import { ProjectFrame } from "../../../ProjectHeader";
 import { formatCondition, formatThreshold } from "../../format";
@@ -105,7 +106,7 @@ function UsedBy({ pid, mapping }: { pid: string; mapping: MappingDetail }) {
       ),
     },
     { key: "link", header: m("col_link"), render: (u) => m(u.metric === mapping.metric ? "link_metric" : "link_input") },
-    { key: "status", header: m("col_rule_status"), render: (u) => <RuleStatusBadge status={u.status} /> },
+    { key: "status", header: m("col_rule_status"), render: (u) => <RuleStatusBadge status={u.status} approved={approvedWhileOpen(u)} /> },
     { key: "threshold", header: m("col_threshold"), render: (u) => formatCondition(u.comparator, thresholdText(u.threshold)) },
     {
       key: "basis",

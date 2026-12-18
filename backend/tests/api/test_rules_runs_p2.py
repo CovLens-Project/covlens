@@ -517,6 +517,31 @@ def test_mapping_used_by_lists_newest_rule_versions(
     assert uses[1]["comparator"] == ">=" and uses[1]["metric"] == "availability_pct"
 
 
+def test_mapping_used_by_leaves_out_reference_rules_and_carries_approvals(
+    client: TestClient,
+    auth: dict[str, str],
+    db: Session,
+    project: Project,
+    users: dict[Role, User],
+) -> None:
+    # D-54: a rule without a formula reads no mapping value; the badge needs the approvals.
+    mapping = _mapping(db, project, None)
+    run = _run(db, project, users[Role.OPERATOR])
+    core = _use_rule(db, project, run, "a_slot", 0, status="pending_approval")
+    _use_rule(db, project, run, "ref_slot", 1, formula_id="")
+    db.add(
+        Approval(
+            target_kind="rule", target_id=core.id, approved_by=users[Role.OPERATOR].id,
+            scope="long_term", run_id=run.id, basis_clause_hashes=[],
+            approved_at=dt.datetime(2026, 1, 2, tzinfo=dt.UTC),
+        )
+    )  # fmt: skip
+    db.commit()
+    uses = client.get(f"/v1/mappings/{mapping.id}", headers=auth).json()["used_by"]
+    assert [u["slot_key"] for u in uses] == ["a_slot"]
+    assert len(uses[0]["approvals"]) == 1
+
+
 def test_mapping_used_by_is_empty_without_rules(
     client: TestClient, auth: dict[str, str], db: Session, project: Project
 ) -> None:

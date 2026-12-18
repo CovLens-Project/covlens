@@ -4134,6 +4134,13 @@
         "additionalProperties": false,
         "description": "Newest version of a rule slot that reads the mapping's metric (screen 19).",
         "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRecord"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
           "basis": {
             "items": {
               "$ref": "#/components/schemas/RuleBasisLabel"

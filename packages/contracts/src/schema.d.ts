@@ -2158,6 +2158,8 @@ export interface components {
          * @description Newest version of a rule slot that reads the mapping's metric (screen 19).
          */
         MappingRuleUse: {
+            /** Approvals */
+            approvals?: components["schemas"]["ApprovalRecord"][];
             /** Basis */
             basis?: components["schemas"]["RuleBasisLabel"][];
             /** Comparator */
