@@ -24,7 +24,18 @@ projects:
   vl:
     - {term: Interconnector Outage, ko: 송전선 정전, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
     - {term: Exceptional Event, ko: 예외 사건, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
+    - {term: Authority, ko: 규제 당국, lang: en, source: "미확인(도메인 검토 필요): in the licence \"the Authority\" is the Gas and Electricity Markets Authority (Ofgem); a model once rendered it as a clearing body", status: draft}
+    - {term: Gas and Electricity Markets Authority, ko: 가스전력시장청, lang: en, source: "미확인(도메인 검토 필요)", status: draft}
     - {term: Licensee, ko: 인가 사업자, lang: en, source: "미확인(도메인 검토 필요): term named in design 04 §4, no Korean pairing", status: draft}
   at:
     - {term: Garantía de Cumplimiento, ko: 이행보증, lang: es, source: "미확인(도메인 검토 필요): Korean 이행보증 is in planning 05; Spanish wording is not in docs/", aliases: [이행보증금, 보증], status: draft}
     - {term: Terminación, ko: 해지, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Autoridad Gubernamental, ko: 정부 당국, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Transportista, ko: 송전 사업자, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Distribuidor, ko: 배전 사업자, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Evento Extraordinario, ko: 예외적 사건, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Incumplimiento, ko: 불이행, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Penalización, ko: 위약금, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Pena Convencional, ko: 약정 위약금, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Oferta de Venta, ko: 매도 제안서, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
+    - {term: Fecha de Operación Comercial Ofertada, ko: 제안 상업운전개시일, lang: es, source: "미확인(도메인 검토 필요): Spanish wording is not in docs/", status: draft}
