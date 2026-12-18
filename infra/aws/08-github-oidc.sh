@@ -34,3 +34,4 @@ aws_do iam put-role-policy --role-name "$ROLE" --policy-name "${NAME_PREFIX}-git
   --policy-document "$(render github-deploy-policy.json)"
 
 say "Set the GitHub repository variable AWS_ROLE_ARN to: arn:aws:iam::${ACCOUNT_ID}:role/${ROLE}"
+say "Set the GitHub repository variable EC2_INSTANCE_ID to: ${INSTANCE_ID}"

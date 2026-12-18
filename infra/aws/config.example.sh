@@ -14,8 +14,17 @@ S3_BUCKET="covlens-prod-CHANGE-ME"
 # ECR repository name. Must match .github/workflows/deploy-agent.yml.
 ECR_REPO="covlens-agent"
 
-# Domain that will point at the EC2 Elastic IP (DNS A record). Used only for the final hints.
+# Domain that points at the EC2 Elastic IP: your own (DNS A record) or, without one,
+# "<elastic ip with dashes>.sslip.io" (for example 3-35-10-20.sslip.io). Caddy gets its TLS
+# certificate for this name. Before 07-ec2.sh the IP is unknown; set it after, then rerun 09.
 API_DOMAIN="api.example.com"
+
+# Screen origins the API accepts (CORS_ALLOW_ORIGINS, comma separated, exact, no "*"). Step 9.
+API_ORIGINS="https://covlens.example.com"
+
+# Seed accounts (step 9 stores them in SSM; passwords are generated there, never written here).
+SEED_OPERATOR_EMAIL="operator@example.com"
+SEED_REVIEWER_EMAIL="reviewer@example.com"
 
 # Browser origins allowed to PUT/GET S3 objects (space separated). No bare "*".
 # One "*" inside the host is allowed for Vercel preview URLs.

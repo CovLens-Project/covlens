@@ -6,7 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1
 RUN pip install --no-cache-dir uv==0.5.*
 WORKDIR /app
 COPY pyproject.toml ./
-RUN uv pip install --system --no-cache -r pyproject.toml
+# The embed extra (onnxruntime, tokenizers) is for the worker's bge-m3; the api shares the image.
+RUN uv pip install --system --no-cache -r pyproject.toml --extra embed
 COPY src ./src
 COPY alembic.ini* ./
 COPY migrations ./migrations
