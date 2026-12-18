@@ -77,6 +77,7 @@ _WHITESPACE = re.compile(r"\s+")
 _NUMBER_KEYWORDS = {"clause", "clausula"}  # clause_no is the bare number for these
 _SPECIAL_CONDITION = re.compile(r"special\s+condition\s*([0-9].*)$", re.I)
 _TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
+_LETTERED_TITLE = re.compile(r"[a-z]\.")
 
 
 # D-31: a clause whose text beyond its heading has at most this many non-space characters is a
@@ -149,6 +150,8 @@ def normalize_clause_no(matched: str) -> str:
     "Anexo III"). A paragraph of a special condition is "SC4.18", its item "SC4.18(a)".
     """
     text = unicodedata.normalize("NFC", matched).strip()
+    if _LETTERED_TITLE.fullmatch(text):
+        return text[0]  # "a." section title, keyed under its appendix
     special = _SPECIAL_CONDITION.match(text)
     if special is not None:
         text = f"SC{special.group(1)}"

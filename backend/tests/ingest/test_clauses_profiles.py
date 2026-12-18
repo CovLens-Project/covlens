@@ -7,7 +7,15 @@ import docx
 from covlens.domain.config import load_project
 from covlens.domain.types import DocumentRole
 from covlens.ingest.clauses import ClauseDraft, split_clauses
-from covlens.ingest.text import DOCX_MIME, extract_text
+from covlens.ingest.text import (
+    DOCX_MIME,
+    PDF_MIME,
+    PageText,
+    TextBlock,
+    TextExtraction,
+    TextLine,
+    extract_text,
+)
 
 VL = load_project("vl")
 AT = load_project("at")
@@ -90,3 +98,53 @@ def test_at_multilevel_number_stays_whole_and_items_have_unique_keys() -> None:
         "Anexo III.1",
     ]
     assert len(set(keys)) == len(keys)
+
+
+# I-55: handbooks keep most text in appendices ("Appendix 2", bold "a. Cover" sections).
+def _pdf_lines(lines: list[tuple[str, float, bool]]) -> TextExtraction:
+    """One page of (text, font size, bold) lines at the body margin, one block per line."""
+    blocks = []
+    for index, (text, size, bold) in enumerate(lines):
+        y = 60.0 + 24 * index
+        box = (72.0, y, 72.0 + 6 * len(text), y + size)
+        line = TextLine(text=text, bbox=box, font_size=size, bold=bold)
+        blocks.append(TextBlock(text=text, bbox=box, font_size=size, bold=bold, lines=[line]))
+    page = PageText(number=1, text_extractable=True, width=612, height=792, blocks=blocks)
+    return TextExtraction(sha256="0" * 64, mime=PDF_MIME, paginated=True, pages=[page])
+
+
+HANDBOOK = [
+    ("6. Mock submission", 11, True),
+    ("Mock body text of the last chapter.", 11, False),
+    ("Appendix 1", 14, True),
+    ("a. Cover", 11, True),
+    ("Mock cover text.", 11, False),
+    ("b. Summary", 11, True),
+    ("Section b. Summary contains mock text.", 11, False),
+    ("Appendix 2", 14, True),
+    ("a. Cover", 11, True),
+    ("Mock text that refers to Appendix 1 in passing.", 11, False),
+]
+
+
+def test_outline_profile_splits_appendices_and_their_lettered_sections() -> None:
+    drafts = split_clauses(_pdf_lines(HANDBOOK), VL.patterns_for(DocumentRole.REFERENCE), "en")
+    assert [d.clause_no for d in drafts] == [
+        "6",
+        "Appendix 1",
+        "Appendix 1.a",
+        "Appendix 1.b",
+        "Appendix 2",
+        "Appendix 2.a",
+    ]
+    assert "Section b. Summary" in drafts[3].text
+
+
+def test_plain_appendix_and_letter_lines_stay_in_the_text() -> None:
+    plain = [
+        (text, 11.0, False) if text.startswith(("Appendix", "a.", "b.")) else (text, size, bold)
+        for text, size, bold in HANDBOOK
+    ]
+    drafts = split_clauses(_pdf_lines(plain), VL.patterns_for(DocumentRole.REFERENCE), "en")
+    assert [d.clause_no for d in drafts] == ["6"]
+    assert "Appendix 2" in drafts[0].text
