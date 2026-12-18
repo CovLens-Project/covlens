@@ -23,8 +23,9 @@ function RuleCard({ pid, rule }: { pid: string; rule: RuleVersionOut }) {
         <div className={styles.rtop}>
           <span className={styles.rid}>{slotName(rule.slot_key)}</span>
         </div>
+        {/* A rule without a formula is never computed, so the metric the extraction had to pick says nothing (I-53). */}
         <Link className={styles.rlabel} href={href}>
-          {metricName(rule.metric)}
+          {rule.formula_id ? metricName(rule.metric) : r("no_formula")}
         </Link>
         <p className={styles.rval}>
           {formatCondition(rule.comparator, formatThreshold(rule.threshold))}

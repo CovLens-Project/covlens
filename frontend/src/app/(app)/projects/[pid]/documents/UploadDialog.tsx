@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Dialog } from "../../../../../components/ui";
 import { labelFor } from "../../../../../components/ui/labels";
 import { ApiError, api } from "../../../../../lib/api";
-import { fill } from "../../../../../lib/format";
+import { fill, folderName } from "../../../../../lib/format";
 import { POLL_INTERVAL_MS } from "../../../../../lib/polling";
 import styles from "../../projects.module.css";
 import { putFile } from "./upload";
@@ -153,7 +153,7 @@ export function UploadDialog({ pid, folders, onClose }: { pid: string; folders: 
             <input list="upload-folders" value={form.folder} onChange={(e) => set("folder", e.target.value)} />
             <datalist id="upload-folders">
               {folders.map((f) => (
-                <option key={f} value={f} />
+                <option key={f} value={f} label={folderName(f)} />
               ))}
             </datalist>
           </Field>

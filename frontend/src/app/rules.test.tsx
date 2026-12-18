@@ -45,6 +45,18 @@ describe("rules list", () => {
     expect(screen.getByRole("button", { name: new RegExp(`^${L.rules.status_all}`) }).textContent).toContain(String(latestRules(PID_VL).length));
   });
 
+  it("shows a rule without a formula as not computed, not under the metric it was given", async () => {
+    const [first] = latestRules(PID_VL);
+    server.use(
+      http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, () =>
+        HttpResponse.json({ items: [{ ...first, formula_id: null }], total: 1 }),
+      ),
+    );
+    render(wrap(<RulesScreen pid={PID_VL} />));
+    expect(await screen.findByRole("link", { name: L.rules.no_formula })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "가용률" })).toBeNull();
+  });
+
   it("sends the status filter to the server and keeps it in the URL", async () => {
     const seen: (string | null)[] = [];
     server.use(

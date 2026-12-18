@@ -14,6 +14,8 @@ function withUnit(text: string, unit: unknown): string {
   if (typeof unit !== "string") return text;
   const name = unitName(unit);
   const trimmed = text.trim();
+  // A unit only reads after a number: "£xxx.xm £m" and "annual annual reports" came from wording with no figure (I-53).
+  if (!/\d/.test(trimmed)) return trimmed;
   return trimmed.endsWith(name) || trimmed.endsWith(unit) ? trimmed : `${text}${withUnitSpacing(name)}`;
 }
 
