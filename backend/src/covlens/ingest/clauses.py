@@ -77,6 +77,7 @@ _WHITESPACE = re.compile(r"\s+")
 _NUMBER_KEYWORDS = {"clause", "clausula"}  # clause_no is the bare number for these
 _SPECIAL_CONDITION = re.compile(r"special\s+condition\s*([0-9].*)$", re.I)
 _TRAILING_SUB_ITEMS = re.compile(r"(?:\([A-Za-z]\))+$")
+_LETTERED_TITLE = re.compile(r"[a-z]\.")
 
 
 # D-31: a clause whose text beyond its heading has at most this many non-space characters is a
@@ -149,6 +150,8 @@ def normalize_clause_no(matched: str) -> str:
     "Anexo III"). A paragraph of a special condition is "SC4.18", its item "SC4.18(a)".
     """
     text = unicodedata.normalize("NFC", matched).strip()
+    if _LETTERED_TITLE.fullmatch(text):
+        return text[0]  # "a." section title, keyed under its appendix
     special = _SPECIAL_CONDITION.match(text)
     if special is not None:
         text = f"SC{special.group(1)}"
@@ -566,7 +569,9 @@ def split_clauses(
     """Split a document into clauses.
 
     Text before the first heading (cover page, contents) is dropped: it is not a clause
-    and has no number to cite. Duplicate numbers get a `~2`, `~3` suffix so the
+    and has no number to cite. When that first heading is one that never opens a body
+    (`keeps_preamble`, "Appendix 1"), the text before it is kept as page clauses instead.
+    Duplicate numbers get a `~2`, `~3` suffix so the
     `(document_version_id, clause_no)` key stays unique, and a warning is logged.
     A clause spans from its heading page through the pages without a text layer that
     follow it, so a scanned page inside or after a clause flags `needs_source_check`.
@@ -590,6 +595,8 @@ def split_clauses(
     definitions = [d for d in definitions or [] if d.lang == language]
     open_definition: tuple[DefinitionPattern, str] | None = None  # (pattern, heading pattern)
     groups: list[tuple[str, str, list[_Line]]] = []
+    preamble: list[_Line] = []  # lines before the first heading
+    keep_preamble = False
     for line in lines:
         hit = _classify(line, lang_patterns, cues) or _joined_item(
             line, lang_patterns, cues, anchors, last_letter
@@ -604,6 +611,8 @@ def split_clauses(
             if parent is not None:
                 # "(d)" keeps its letter, "17" its digits: the next sibling must follow it
                 last_letter[parent] = hit.number[1:-1] if hit.number.startswith("(") else hit.number
+            if not groups:
+                keep_preamble = hit.pattern.keeps_preamble
             groups.append((hit.matched, clause_no, [line]))
             for name in below[hit.pattern.name]:
                 anchors.pop(name, None)
@@ -615,13 +624,17 @@ def split_clauses(
                     break
         elif groups:
             groups[-1][2].append(line)
+        else:
+            preamble.append(line)
 
     if not groups:
         return _fallback_clauses(lines, language, paginated)
+    # A body that runs straight into "Appendix 1" has no heading of its own (I-55).
+    lead = _fallback_clauses(preamble, language, paginated) if keep_preamble and preamble else []
 
     groups = [part for group in groups for part in _split_definitions(group, definitions)]
 
-    drafts: list[ClauseDraft] = []
+    drafts: list[ClauseDraft] = lead
     counts: dict[str, int] = {}
     for index, (matched, clause_no, group) in enumerate(groups):
         counts[clause_no] = counts.get(clause_no, 0) + 1

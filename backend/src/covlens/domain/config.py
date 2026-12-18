@@ -133,6 +133,8 @@ class ClausePattern(_Strict):
       heading    bold, clearly larger, or outdented first line of a block
       emphasis   bold or clearly larger only (a bare number in running text is not a heading)
       standalone bold, or the line holds nothing but the number (separate-line numbering)
+    `keeps_preamble` keeps the text before the document's first heading when that heading is
+    of this kind (see the field).
     """
 
     name: str
@@ -140,6 +142,9 @@ class ClausePattern(_Strict):
     regex: str
     parent: list[str] = []
     cue: Literal["heading", "emphasis", "standalone"] = "heading"
+    # True for headings that never open a document's body ("Appendix 1"): when one is the
+    # first heading, the text before it is body, kept as page clauses instead of dropped.
+    keeps_preamble: bool = False
 
     @model_validator(mode="after")
     def _compiles(self) -> Self:

@@ -85,6 +85,8 @@ clause_patterns:                # 03 §4.2; B-02 splits clauses with these
 
 # D-36 (2): reference documents (guidance, decisions) number paragraphs "3.34", "1.1.2" with no
 # Special Condition headings. Mentions such as "Special Condition 6: ..." must not start clauses.
+# Ofgem handbooks (CFFM) put most text in appendices headed "Appendix N" with bold "a. Title"
+# sections; without these two the last chapter swallowed 80% of the document (I-55).
 clause_profiles:
   outline:
     - name: outline_number               # 3.34, 1.1.2, 1.1.2(a)
@@ -93,6 +95,16 @@ clause_profiles:
     - name: numbered_title               # "5. Title", only with bold or larger type
       lang: en
       regex: '\d{1,2}\.(?=\s+[^\W\d_])'
+      cue: emphasis
+    - name: appendix                     # "Appendix 2", only with bold or larger type (handbooks)
+      lang: en
+      regex: '(?i:\bAppendix\s+\d{1,2})\b'
+      cue: emphasis
+      keeps_preamble: true               # a letter's body before "Appendix 1" stays (p1, p2)
+    - name: lettered_title               # bold "a. Cover" under an appendix -> "Appendix 2.a"
+      lang: en
+      regex: '[a-z]\.(?=\s+[A-Z])'
+      parent: [appendix, numbered_title]
       cue: emphasis
     - name: sub_item                     # "(a)" under "3.34" -> 3.34(a)
       lang: en
