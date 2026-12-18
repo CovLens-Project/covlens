@@ -109,6 +109,17 @@ class S3Storage:
             region=settings.s3_region,
         )
 
+    def ensure_bucket(self) -> bool:
+        """Create the bucket if missing (local S3 stand-ins only). True when it was created."""
+        try:
+            self._client.head_bucket(Bucket=self.bucket)
+            return False
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") not in ("404", "NoSuchBucket", "NotFound"):
+                raise
+        self._client.create_bucket(Bucket=self.bucket)
+        return True
+
     def presign_put(
         self, key: str, content_type: str, expires_s: int = DEFAULT_PUT_EXPIRES_S
     ) -> PresignedPut:

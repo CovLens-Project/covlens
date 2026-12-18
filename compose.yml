@@ -1,4 +1,6 @@
 # Local development stack. `make up`. The web app runs outside compose: `pnpm --filter web dev`.
+# A fixed project name keeps the same containers and volumes from any checkout folder or worktree.
+name: covlens
 services:
   postgres:
     image: pgvector/pgvector:pg16
