@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 저장소 | `git clone https://github.com/CovLens-Project/covlens` | `main` |
 | 스냅샷 zip | 프로젝트 책임자에게서 따로 받음 | DB 덤프 + 올린 원본 파일. 원문과 계정 비밀번호 해시가 들어 있으니 **저장소·공개 장소에 올리지 않는다** |
-| bge-m3 모델 폴더 | 스냅샷과 함께 받음(약 2.3GB) | BAAI/bge-m3의 ONNX 변환본. `model.onnx`, `model.onnx_data`, `tokenizer.json` 등이 든 폴더째 받는다. 스냅샷의 검색 색인과 같은 모델이어야 검색 결과가 같다 |
+| bge-m3 모델 폴더 | Hugging Face `BAAI/bge-m3` 저장소의 `onnx/` 폴더(약 2.3GB) | 예: `uvx --from huggingface_hub hf download BAAI/bge-m3 --include "onnx/*" --local-dir <임시 폴더>` 뒤 `onnx/` 안의 파일(`model.onnx`, `model.onnx_data`, `tokenizer.json` 등)을 한 폴더에 둔다. 스냅샷의 검색 색인과 같은 모델이어야 검색 결과가 같다 |
 | Anthropic API 키 | 각자 | 점검을 새로 돌릴 때만 쓴다. 결과 화면만 볼 거면 비워 둬도 된다 |
 
 설치할 것: Docker Desktop, [uv](https://docs.astral.sh/uv/), Node.js 20 이상과 pnpm, Python 3.12(uv가 받아 준다).
