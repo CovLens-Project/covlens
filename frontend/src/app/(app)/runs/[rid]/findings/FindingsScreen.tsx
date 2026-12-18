@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Verdict, components } from "@covlens/contracts";
 import { Table } from "../../../../../components/ui";
@@ -18,6 +19,7 @@ import {
   FINDING_TYPES,
   VERDICT_ORDER,
   diffAgainstPrevious,
+  isPeripheral,
   parseCmp,
   parseType,
   parseVerdict,
@@ -75,6 +77,26 @@ function Summary({
         {t("unevaluated")}
       </div>
     </div>
+  );
+}
+
+// Folded group for rows outside what the run can compute (see isPeripheral). Closed by default.
+function Peripheral<R>({
+  rows,
+  children,
+}: {
+  rows: R[];
+  children: (rows: R[]) => ReactNode;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <details className={styles.fold} data-group="peripheral">
+      <summary className={styles.foldHead}>
+        {fill(t("peripheral_title"), { count: rows.length })}
+        <small className={styles.headingSub}>{t("peripheral_sub")}</small>
+      </summary>
+      {children(rows)}
+    </details>
   );
 }
 
@@ -174,7 +196,12 @@ export function FindingsScreen({ rid }: { rid: string }) {
       api.get("/v1/runs/{rid}/findings", { params: { rid: parentId ?? "" } }),
   });
 
-  const all = list.data?.items ?? [];
+  const listed = list.data?.items ?? [];
+  // Core rows first, so the detail requests (capped below) go to the rows a reviewer reads first.
+  const all = [
+    ...listed.filter((r) => !isPeripheral(r)),
+    ...listed.filter((r) => isPeripheral(r)),
+  ];
   // FindingRow carries no per-direction values (contract gap, I-35/I-37 candidate), so visible rows also load
   // their detail (05 §2.4). One request per row is unbounded, so only the first DETAIL_ROW_LIMIT rows do;
   // the rest point to the detail screen instead of showing a blank that looks like "no value".
@@ -301,13 +328,32 @@ export function FindingsScreen({ rid }: { rid: string }) {
             </p>
           ) : null}
           {list.data ? (
-            <Table
-              alignTop
-              columns={columns}
-              rows={rows}
-              rowKey={(r) => r.id}
-              emptyText={all.length === 0 ? t("empty") : t("no_match")}
-            />
+            <>
+              <Table
+                alignTop
+                columns={columns}
+                rows={rows.filter((r) => !isPeripheral(r))}
+                rowKey={(r) => r.id}
+                emptyText={
+                  all.length === 0
+                    ? t("empty")
+                    : rows.length === 0
+                      ? t("no_match")
+                      : t("core_empty")
+                }
+              />
+              <Peripheral rows={rows.filter((r) => isPeripheral(r))}>
+                {(items) => (
+                  <Table
+                    alignTop
+                    columns={columns}
+                    rows={items}
+                    rowKey={(r) => r.id}
+                    emptyText={t("no_match")}
+                  />
+                )}
+              </Peripheral>
+            </>
           ) : null}
           <Excluded run={run.data} />
         </section>
