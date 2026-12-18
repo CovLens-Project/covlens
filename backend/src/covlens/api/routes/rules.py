@@ -9,6 +9,7 @@ from covlens.api.errors import ApiError
 from covlens.api.routes.projects import PROJECT_NOT_FOUND, Db, Limit, Offset
 from covlens.api.routes.system import ERR, protected_router
 from covlens.api.rules_view import (
+    approvals_of,
     count_rows,
     latest_mappings_query,
     latest_rules_query,
@@ -19,7 +20,6 @@ from covlens.api.rules_view import (
 )
 from covlens.api.schemas.common import ListResponse
 from covlens.api.schemas.rules import (
-    ApprovalRecord,
     FormulaRef,
     MappingDetail,
     MappingOut,
@@ -28,7 +28,7 @@ from covlens.api.schemas.rules import (
 )
 from covlens.db.models.accounts import Project
 from covlens.db.models.documents import CellMapping, DocumentVersion, ModelCell
-from covlens.db.models.rules import Approval, RuleVersion
+from covlens.db.models.rules import RuleVersion
 from covlens.domain.types import MappingStatus, RuleStatus
 
 MAPPING_NOT_FOUND = "MAPPING_NOT_FOUND"
@@ -159,13 +159,7 @@ async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
                 )
             )
 
-    approvals = (
-        await db.scalars(
-            select(Approval)
-            .where(Approval.target_kind == "mapping", Approval.target_id == mapping.id)
-            .order_by(Approval.approved_at, Approval.id)
-        )
-    ).all()
+    approvals = (await approvals_of(db, "mapping", [mapping.id]))[mapping.id]
     (own,) = await mapping_items(db, [mapping])
     return MappingDetail(
         id=mapping.id,
@@ -185,13 +179,5 @@ async def get_mapping(mid: UUID, db: Db) -> MappingDetail:
         formula=cell.formula,
         formula_refs=refs,
         used_by=await mapping_used_by(db, mapping.project_id, mapping.metric),
-        approvals=[
-            ApprovalRecord(
-                approved_by=a.approved_by,
-                run_id=a.run_id,
-                approved_at=a.approved_at,
-                revoked_reason=a.revoked_reason,
-            )
-            for a in approvals
-        ],
+        approvals=approvals,
     )

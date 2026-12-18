@@ -1,13 +1,8 @@
 import type { components } from "@covlens/contracts";
-import { fill, unitName } from "../../../../../lib/format";
+import { fill, joinUnit, unitName } from "../../../../../lib/format";
 import { labelFor } from "../../../../../components/ui/labels";
 
 type RuleVersionOut = components["schemas"]["RuleVersionOut"];
-
-// "87%" and "10일" stick to their number; a symbol such as MWh keeps its space.
-function withUnitSpacing(name: string): string {
-  return name === "%" || /[가-힣]/.test(name) ? name : ` ${name}`;
-}
 
 // The extracted value can already carry its unit ("2%" with unit "%"); the unit is added only when it is not there yet.
 function withUnit(text: string, unit: unknown): string {
@@ -16,7 +11,7 @@ function withUnit(text: string, unit: unknown): string {
   const trimmed = text.trim();
   // A unit only reads after a number: "£xxx.xm £m" and "annual annual reports" came from wording with no figure (I-53).
   if (!/\d/.test(trimmed)) return trimmed;
-  return trimmed.endsWith(name) || trimmed.endsWith(unit) ? trimmed : `${text}${withUnitSpacing(name)}`;
+  return trimmed.endsWith(name) || trimmed.endsWith(unit) ? trimmed : joinUnit(text, name);
 }
 
 // Threshold is a free-form object in the contract; show {value, unit} compactly and fall back to key=value pairs.

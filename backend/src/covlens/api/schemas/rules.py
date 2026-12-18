@@ -11,6 +11,7 @@ from covlens.domain.types import MappingStatus, RuleStatus
 
 class ApprovalRecord(ApiModel):
     approved_by: UUID
+    approved_by_name: str | None = None
     run_id: UUID | None = None
     approved_at: datetime
     revoked_reason: str | None = None

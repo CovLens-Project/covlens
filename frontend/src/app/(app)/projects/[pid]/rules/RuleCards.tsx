@@ -112,10 +112,13 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
       </div>
     );
   }
-  // An approved rule still carries its open status, but it is not waiting, so the open chips leave
-  // it out (it stays under 전체 with its 장기 승인 badge).
-  const waiting = (x: RuleVersionOut) => !approvedWhileOpen(x);
+  // Status chips count only rules still to be handled, so they add up to 전체 with the two counts after
+  // them: approved rules keep their open status but are not waiting, and reference rules feed no
+  // calculation (D-54) and sit in their own folded group.
+  const waiting = (x: RuleVersionOut) => !approvedWhileOpen(x) && !isReferenceRule(x);
   const count = (s: RuleStatus) => items.filter((x) => x.status === s && waiting(x)).length;
+  const approvedCount = items.filter((x) => approvedWhileOpen(x) && !isReferenceRule(x)).length;
+  const referenceCount = items.filter(isReferenceRule).length;
   const filtered = list.data?.items.filter(waiting);
   const shown = statuses.filter((s) => s === status || count(s) > 0);
   const chip = (key: RuleStatus | "", label: string, n: number) => (
@@ -143,6 +146,16 @@ export function RuleCards({ pid, status, statuses, onStatus }: { pid: string; st
         <span className={styles.rlabel}>{r("status_filter")}</span>
         {chip("", r("status_all"), items.length)}
         {shown.map((s) => chip(s, labelFor("rule_status", s), count(s)))}
+        {approvedCount > 0 ? (
+          <span className={styles.chip} data-chip="approved">
+            {labelFor("approval_scope", "long_term")} <span className={styles.pill}>{approvedCount}</span>
+          </span>
+        ) : null}
+        {referenceCount > 0 ? (
+          <span className={styles.chip} data-chip="reference">
+            {r("chip_reference")} <span className={styles.pill}>{referenceCount}</span>
+          </span>
+        ) : null}
       </div>
       {status === "" ? (
         <>
