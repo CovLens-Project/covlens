@@ -57,6 +57,8 @@ describe("rules list", () => {
     expect(remaining.textContent).toContain(`${items.length}`);
     expect(document.querySelectorAll('[data-rule-status="approved"]').length).toBe(items.length);
     expect(document.querySelector('[data-flag="pending_approval"]')).toBeNull();
+    // Approved rules are not waiting, so no 승인 대기 chip counts them.
+    expect(screen.queryByRole("button", { name: new RegExp(`^${L.rule_status.pending_approval}`) })).toBeNull();
   });
 
   it("folds rules with no formula under the reference group and names them by clause type, not metric", async () => {

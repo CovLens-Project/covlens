@@ -335,6 +335,30 @@ def test_reference_rules_without_a_formula_are_not_counted(
     assert (summary["rules_approved"], summary["rules_total"]) == (1, 1)
 
 
+def test_model_assumption_rule_is_approved_through_its_mapping(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    # D-43 (2): no review request is made for the rule, so the mapping's approval is its own.
+    asset = _asset(db)
+    run = _run(db, asset, users[Role.OPERATOR], "published")
+    mapping = _mapping(db, asset, _version(db, asset, "model", "done"), "availability_pct")
+    rule = _rule(db, asset, run, "availability_pct_model_assumption")
+    rule.author = f"mapping:{mapping.id}"
+    db.commit()
+
+    def counts() -> tuple[int, int]:
+        s = client.get(f"/v1/projects/{asset.id}", headers=auth).json()["rules_summary"]
+        return s["rules_approved"], s["rules_total"]
+
+    assert counts() == (0, 1)
+    _approve(db, "mapping", mapping.id, users[Role.OPERATOR])
+    assert counts() == (1, 1)
+    items = client.get(f"/v1/projects/{asset.id}/rules", headers=auth).json()["items"]
+    assert [len(i["approvals"]) for i in items] == [1]
+    detail = client.get(f"/v1/rule-versions/{rule.id}", headers=auth).json()
+    assert len(detail["approvals"]) == 1
+
+
 def test_run_counts_and_review_pending(
     client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
 ) -> None:

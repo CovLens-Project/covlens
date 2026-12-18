@@ -35,6 +35,7 @@ from covlens.db.models.findings import Finding
 from covlens.db.models.rules import Approval, RuleVersion
 from covlens.db.models.runs import Run
 from covlens.domain.types import RuleStatus, TranslationStatus
+from covlens.graph.model_rules import AUTHOR_PREFIX as MODEL_RULE_AUTHOR_PREFIX
 from covlens.graph.nodes.compare import _clause_evidence
 from covlens.tools.search import InvalidEvidenceIdError, parse_evidence_id
 
@@ -143,14 +144,38 @@ def _rule_fields(
     }
 
 
+def source_mapping(author: str) -> UUID | None:
+    """The cell mapping a model assumption rule was made from, else None (D-43 (2))."""
+    if not author.startswith(MODEL_RULE_AUTHOR_PREFIX):
+        return None
+    try:
+        return UUID(author.removeprefix(MODEL_RULE_AUTHOR_PREFIX))
+    except ValueError:
+        return None
+
+
+async def _rule_approvals(
+    db: AsyncSession, rules: list[RuleVersion]
+) -> dict[UUID, list[ApprovalRecord]]:
+    """A model assumption rule gets no review request of its own: approving its mapping is its
+    approval (`graph.model_rules`), so the mapping's records are shown as the rule's."""
+    out = await _approvals(db, "rule", [r.id for r in rules])
+    via = {r.id: m for r in rules if (m := source_mapping(r.author)) is not None}
+    if via:
+        by_mapping = await _approvals(db, "mapping", list(set(via.values())))
+        for rule_id, mapping_id in via.items():
+            out[rule_id] = [*out[rule_id], *by_mapping[mapping_id]]
+    return out
+
+
 async def rule_list_items(db: AsyncSession, rules: list[RuleVersion]) -> list[RuleVersionOut]:
-    approvals = await _approvals(db, "rule", [r.id for r in rules])
+    approvals = await _rule_approvals(db, rules)
     mock = await _mock_rules(db, rules)
     return [RuleVersionOut(**_rule_fields(r, approvals[r.id], r.id in mock)) for r in rules]
 
 
 async def rule_detail(db: AsyncSession, rule: RuleVersion) -> RuleVersionDetail:
-    approvals = await _approvals(db, "rule", [rule.id])
+    approvals = await _rule_approvals(db, [rule])
     mock = await _mock_rules(db, [rule])
     evidence = _EVIDENCE.validate_python(await _clause_evidence(db, list(rule.evidence_ids)))
     interpretations = (
