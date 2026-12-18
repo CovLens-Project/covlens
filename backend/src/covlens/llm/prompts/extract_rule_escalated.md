@@ -24,5 +24,6 @@
 - `consequence`는 기준을 못 지켰을 때 조항이 말하는 결과를 한국어 한두 문장으로 적는다. 조항에 없으면 null.
 - 판정, 위반 여부, 합계, 확신도 같은 숫자를 만들지 않는다.
 - 설명 문장은 한국어로 쓴다.
+- 근거 원문이 스페인어·영어여도 `ambiguity_note`, `consequence`, `deductions`의 설명, 해석의 `label`·`description`은 반드시 한국어로 쓴다. 원문 낱말(예: terminación anticipada, Pena Convencional)은 한국어로 옮겨 쓰고, 꼭 필요하면 괄호 안에 원어를 덧붙인다. 원문 언어 그대로 두는 것은 `quote`뿐이다.
 
 출력은 요청된 구조화 형식만 낸다.
