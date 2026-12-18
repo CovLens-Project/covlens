@@ -90,10 +90,10 @@ def _version(
     return version
 
 
-def _rule(db: Session, project: Project, run: Run, slot: str) -> RuleVersion:
+def _rule(db: Session, project: Project, run: Run, slot: str, formula: str = "f") -> RuleVersion:
     rule = RuleVersion(
         project_id=project.id, slot_key=slot, run_id=run.id, input_set_id=uuid.uuid4(),
-        metric="m", comparator=">=", threshold={}, formula_id="f", input_refs=[],
+        metric="m", comparator=">=", threshold={}, formula_id=formula, input_refs=[],
         evidence_ids=[], basis_clause_hashes=[], status="pending_approval", author="user:x",
     )  # fmt: skip
     db.add(rule)
@@ -320,6 +320,19 @@ def test_only_the_newest_rule_version_per_slot_counts(
     _rule(db, asset, run, "s1")  # revised, not approved yet
     summary = client.get(f"/v1/projects/{asset.id}", headers=auth).json()["rules_summary"]
     assert (summary["rules_approved"], summary["rules_total"]) == (0, 1)
+
+
+def test_reference_rules_without_a_formula_are_not_counted(
+    client: TestClient, auth: dict[str, str], users: dict[Role, User], db: Session
+) -> None:
+    # D-54: they feed no calculation, so they must not keep an asset from looking ready.
+    asset = _asset(db)
+    run = _run(db, asset, users[Role.OPERATOR], "published")
+    core = _rule(db, asset, run, "availability")
+    _rule(db, asset, run, "termination_event", formula="")
+    _approve(db, "rule", core.id, users[Role.OPERATOR])
+    summary = client.get(f"/v1/projects/{asset.id}", headers=auth).json()["rules_summary"]
+    assert (summary["rules_approved"], summary["rules_total"]) == (1, 1)
 
 
 def test_run_counts_and_review_pending(
