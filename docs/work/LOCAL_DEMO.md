@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 저장소 | `git clone https://github.com/CovLens-Project/covlens` | `main` |
 | 스냅샷 zip | 프로젝트 책임자에게서 따로 받음 | DB 덤프 + 올린 원본 파일. 원문과 계정 비밀번호 해시가 들어 있으니 **저장소·공개 장소에 올리지 않는다** |
-| bge-m3 모델 폴더 | 스냅샷과 함께 받음 | `.onnx`와 `tokenizer.json`이 든 폴더. 스냅샷의 검색 색인과 같은 모델이어야 검색 결과가 같다 |
+| bge-m3 모델 폴더 | 스냅샷과 함께 받음(약 2.3GB) | BAAI/bge-m3의 ONNX 변환본. `model.onnx`, `model.onnx_data`, `tokenizer.json` 등이 든 폴더째 받는다. 스냅샷의 검색 색인과 같은 모델이어야 검색 결과가 같다 |
 | Anthropic API 키 | 각자 | 점검을 새로 돌릴 때만 쓴다. 결과 화면만 볼 거면 비워 둬도 된다 |
 
 설치할 것: Docker Desktop, [uv](https://docs.astral.sh/uv/), Node.js 20 이상과 pnpm, Python 3.12(uv가 받아 준다).
@@ -18,6 +18,7 @@
 ```bash
 cd covlens
 make install                 # uv sync + pnpm install
+(cd backend && uv sync --extra dev --extra embed)   # 로컬에서 bge-m3를 쓰려면 embed도 설치
 cp .env.example .env         # 아래 값을 고친다
 make up                      # postgres, minio, api, worker (도커)
 make migrate
@@ -37,7 +38,7 @@ EMBEDDER=bge-m3
 BGE_M3_PATH=/models/bge-m3   # 도커 안 경로. 아래 "모델 연결" 참고
 ```
 
-`snapshot-restore`는 `.env`의 `DATABASE_URL` DB를 **통째로 바꾼다**(확인 질문이 나온다). 끝에 `SEED_*_PASSWORD`로 두 계정의 비밀번호를 내 값으로 바꾼다. 비밀번호를 비워 두면 스냅샷을 만든 PC의 비밀번호가 남는다.
+`snapshot-restore`는 `DATABASE_URL`의 DB를 **통째로 바꾼다**(확인 질문이 나온다). 값은 환경 변수가 먼저고, 없으면 `.env`에서 읽는다. 로컬 MinIO 버킷이 없으면 만든다. 끝에 `SEED_*_PASSWORD`로 두 계정의 비밀번호를 내 값으로 바꾼다. 비밀번호를 비워 두면 스냅샷을 만든 PC의 비밀번호가 남는다.
 
 ### 모델 연결
 
@@ -64,7 +65,7 @@ http://localhost:3000 에서 `operator@covlens.demo`와 `.env`에 넣은 비밀�
 ## 확인
 
 - 대시보드에 자산 두 개(Viking Link, AT Solar)가 보이고, 각 자산 「문서」 탭에 자료가 「처리 완료」로 보인다.
-- 점검 이력에 미리 돌려 둔 첫 점검이 있다(VL 가용률 80.96%, AT 준공 지연 152일).
+- 점검 이력에 미리 돌려 둔 첫 점검이 발행돼 있다(VL 가용률 80.96%, AT 준공 지연 152일). 발행 상태라 같은 기간을 바로 다시 점검할 수 있다.
 - 시나리오 1: VL 자산에 승인 문서(VL-AO-2025-02, 심사용 자료 묶음의 `승인_통지 (가상 자료)` 폴더)를 올리고 다시 점검하면 86.71%가 된다. 새 점검이므로 Anthropic 키와 `LLM_BACKEND=anthropic`이 필요하고 비용이 조금 든다.
 
 ## 스냅샷 만들기 (프로젝트 책임자)

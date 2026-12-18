@@ -138,7 +138,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.action == "check":
             print(f"checked {len(verify(args.folder))} files")
             return 0
-        storage = S3Storage.from_settings(get_settings())
+        settings = get_settings()
+        storage = S3Storage.from_settings(settings)
+        # A local MinIO/moto bucket may not exist yet on a fresh machine; AWS buckets come from
+        # infra/aws and are never created here.
+        if args.action == "push" and settings.s3_endpoint_url and storage.ensure_bucket():
+            print(f"created local bucket {storage.bucket}")
         if args.action == "pull":
             engine = make_sync_engine()
             try:

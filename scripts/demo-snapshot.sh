@@ -9,8 +9,16 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-if [[ -f .env ]]; then set -a; # shellcheck source=/dev/null
-  . ./.env; set +a; fi
+# .env fills only what the environment does not already set, so `DATABASE_URL=... make ...` wins.
+if [[ -f .env ]]; then
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%%#*}"
+    [[ "$line" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
+    name="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
+    value="${value%"${value##*[![:space:]]}"}"
+    [[ -n "${!name+x}" ]] || export "$name=$value"
+  done <.env
+fi
 
 die() { printf 'demo-snapshot: %s\n' "$*" >&2; exit 1; }
 say() { printf '[snapshot] %s\n' "$*"; }

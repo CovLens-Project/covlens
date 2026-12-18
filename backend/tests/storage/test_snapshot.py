@@ -59,3 +59,9 @@ def test_push_checks_every_file_before_writing(
 def test_safe_relpath_refuses_keys_that_leave_the_folder(key: str) -> None:
     with pytest.raises(SnapshotError):
         safe_relpath(key)
+
+
+def test_ensure_bucket_creates_a_missing_local_bucket(s3_endpoint: str, run_id: str) -> None:
+    fresh = S3Storage(bucket=f"covlens-new-{run_id}", endpoint_url=s3_endpoint, region="us-east-1")
+    assert fresh.ensure_bucket() is True
+    assert fresh.ensure_bucket() is False
