@@ -81,8 +81,7 @@ export function PublicationDoc({ pub }: { pub: Publication }) {
                 <tr key={r.item_key}>
                   <td>{rowTitle(r.item_key, r.title)}</td>
                   <td>
-                    <Badge verdict={r.verdict} inTable />
-                    <FlagBadges flags={r.flags} />
+                    <Badge verdict={r.verdict} inTable /> <FlagBadges flags={r.flags} />
                   </td>
                   <td>{r.reasons.map((c) => REASONS[c] ?? c).join(" · ")}</td>
                 </tr>

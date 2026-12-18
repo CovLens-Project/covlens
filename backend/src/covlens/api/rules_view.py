@@ -22,6 +22,7 @@ from covlens.api.schemas.rules import (
     RuleVersionDetail,
     RuleVersionOut,
 )
+from covlens.db.models.accounts import User
 from covlens.db.models.documents import (
     CellMapping,
     Clause,
@@ -69,21 +70,23 @@ async def count_rows(db: AsyncSession, query: Select[Any]) -> int:
     return await db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
 
 
-async def _approvals(
+async def approvals_of(
     db: AsyncSession, kind: str, ids: list[UUID]
 ) -> dict[UUID, list[ApprovalRecord]]:
     out: dict[UUID, list[ApprovalRecord]] = defaultdict(list)
     if not ids:
         return out
-    rows = await db.scalars(
-        select(Approval)
+    rows = await db.execute(
+        select(Approval, User.display_name)
+        .outerjoin(User, User.id == Approval.approved_by)
         .where(Approval.target_kind == kind, Approval.target_id.in_(ids))
         .order_by(Approval.approved_at, Approval.id)
     )
-    for a in rows:
+    for a, name in rows.tuples():
         out[a.target_id].append(
             ApprovalRecord(
                 approved_by=a.approved_by,
+                approved_by_name=name,
                 run_id=a.run_id,
                 approved_at=a.approved_at,
                 revoked_reason=a.revoked_reason,
@@ -159,10 +162,10 @@ async def _rule_approvals(
 ) -> dict[UUID, list[ApprovalRecord]]:
     """A model assumption rule gets no review request of its own: approving its mapping is its
     approval (`graph.model_rules`), so the mapping's records are shown as the rule's."""
-    out = await _approvals(db, "rule", [r.id for r in rules])
+    out = await approvals_of(db, "rule", [r.id for r in rules])
     via = {r.id: m for r in rules if (m := source_mapping(r.author)) is not None}
     if via:
-        by_mapping = await _approvals(db, "mapping", list(set(via.values())))
+        by_mapping = await approvals_of(db, "mapping", list(set(via.values())))
         for rule_id, mapping_id in via.items():
             out[rule_id] = [*out[rule_id], *by_mapping[mapping_id]]
     return out

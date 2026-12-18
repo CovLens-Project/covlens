@@ -57,6 +57,7 @@ describe("rules list", () => {
     expect(remaining.textContent).toContain(`${items.length}`);
     expect(document.querySelectorAll('[data-rule-status="approved"]').length).toBe(items.length);
     expect(document.querySelector('[data-flag="pending_approval"]')).toBeNull();
+    expect(document.querySelector('[data-chip="approved"]')?.textContent).toContain(`${items.length}`);
     // Approved rules are not waiting, so no 승인 대기 chip counts them.
     expect(screen.queryByRole("button", { name: new RegExp(`^${L.rule_status.pending_approval}`) })).toBeNull();
   });
@@ -78,7 +79,9 @@ describe("rules list", () => {
       http.get(`${MOCK_API_BASE}/v1/projects/:pid/rules`, ({ request }) => {
         const status = new URL(request.url).searchParams.get("status");
         seen.push(status);
-        const items = status === null ? latestRules(PID_VL) : [];
+        // A rule with a formula left for a person to look at; reference rules get no status chip.
+        const all = latestRules(PID_VL).map((x) => (x.formula_id ? { ...x, status: "needs_human" as const, approvals: [] } : x));
+        const items = status === null ? all : [];
         return HttpResponse.json({ items, total: items.length });
       }),
     );
@@ -119,8 +122,9 @@ describe("rules list", () => {
     // Header plus the two mappings that carry a stored consistency result.
     expect(rows).toHaveLength(3);
     expect(rows[1]!.textContent).toContain("가용률");
-    expect(rows[1]!.textContent).toContain("89 %");
-    expect(rows[1]!.textContent).toContain("87 %");
+    // Both values are percentages from the compare step, written like "87%".
+    expect(rows[1]!.textContent).toContain("89%");
+    expect(rows[1]!.textContent).toContain("87%");
     expect(within(rows[1]!).getByText(L.finding_consistency.mismatch)).toBeTruthy();
     expect(within(rows[2]!).getByText(L.finding_consistency.match)).toBeTruthy();
   });

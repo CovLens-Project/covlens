@@ -368,6 +368,17 @@
             "title": "Approved By",
             "type": "string"
           },
+          "approved_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By Name"
+          },
           "revoked_reason": {
             "anyOf": [
               {

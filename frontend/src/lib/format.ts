@@ -49,6 +49,16 @@ export function unitName(unit: string): string {
   return nameOr(LABELS_KO.unit, unit);
 }
 
+// Korean names that are words, not counters: "0.95 비율", not "0.95비율".
+const SPACED_UNIT_WORDS: ReadonlySet<string> = new Set(["비율", "날짜"]);
+
+// "87%" and "152일" stick to their number; a symbol (823,480 MWh) or a word such as 비율 keeps a space.
+export function joinUnit(text: string, name: string): string {
+  if (!name) return text;
+  const stick = name === "%" || (/^[가-힣]+$/.test(name) && !SPACED_UNIT_WORDS.has(name));
+  return `${text}${stick ? "" : " "}${name}`;
+}
+
 // Folder names the seed uses read in Korean; a folder a person typed stays as typed.
 export function folderName(folder: string): string {
   return (LABELS_KO.documents as Record<string, string>)[`folder_name_${folder}`] ?? folder;

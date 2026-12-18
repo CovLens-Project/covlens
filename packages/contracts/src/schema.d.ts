@@ -911,6 +911,8 @@ export interface components {
              * Format: uuid
              */
             approved_by: string;
+            /** Approved By Name */
+            approved_by_name?: string | null;
             /** Revoked Reason */
             revoked_reason?: string | null;
             /** Run Id */
