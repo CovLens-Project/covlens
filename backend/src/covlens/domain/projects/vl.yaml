@@ -100,6 +100,7 @@ clause_profiles:
       lang: en
       regex: '(?i:\bAppendix\s+\d{1,2})\b'
       cue: emphasis
+      keeps_preamble: true               # a letter's body before "Appendix 1" stays (p1, p2)
     - name: lettered_title               # bold "a. Cover" under an appendix -> "Appendix 2.a"
       lang: en
       regex: '[a-z]\.(?=\s+[A-Z])'

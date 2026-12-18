@@ -148,3 +148,21 @@ def test_plain_appendix_and_letter_lines_stay_in_the_text() -> None:
     drafts = split_clauses(_pdf_lines(plain), VL.patterns_for(DocumentRole.REFERENCE), "en")
     assert [d.clause_no for d in drafts] == ["6"]
     assert "Appendix 2" in drafts[0].text
+
+
+def test_letter_body_before_its_first_appendix_is_kept_as_a_page_clause() -> None:
+    letter = [
+        ("Dear mock stakeholder, this letter sets out the mock decision.", 11, False),
+        ("Appendix 1: Summary of mock responses", 14, True),
+        ("Mock response text.", 11, False),
+    ]
+    drafts = split_clauses(_pdf_lines(letter), VL.patterns_for(DocumentRole.REFERENCE), "en")
+    assert [d.clause_no for d in drafts] == ["p1", "Appendix 1"]
+    assert "mock decision" in drafts[0].text
+
+
+def test_cover_text_before_a_numbered_first_heading_is_still_dropped() -> None:
+    lines = [("Mock handbook cover", 11, False), *HANDBOOK]
+    drafts = split_clauses(_pdf_lines(lines), VL.patterns_for(DocumentRole.REFERENCE), "en")
+    assert drafts[0].clause_no == "6"
+    assert all("Mock handbook cover" not in d.text for d in drafts)
