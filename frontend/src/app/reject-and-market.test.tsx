@@ -126,8 +126,8 @@ describe("market summary on an issued report", () => {
     expect(within(section).getByText(L.publication.market_note)).toBeTruthy();
     expect(section.textContent).toContain(L.market_indicator.MID);
     expect(section.textContent).toContain("자료 있는 날 90/91일");
-    expect(section.textContent).toMatch(/APX 시장 지수 · 평균 61\.40 · 최소 38\.10 · 최대 92\.75 · 4,320건/);
-    expect(section.textContent).toMatch(/N2EX 시장 지수 · 평균 1,061\.40 · 최소 1,038\.10 · 최대 1,092\.75 · 4,320건/);
+    expect(section.textContent).toMatch(/APX 시장 지수\(£\/MWh\) · 평균 61\.40 · 최소 38\.10 · 최대 92\.75 · 4,320건/);
+    expect(section.textContent).toMatch(/N2EX 시장 지수\(£\/MWh\) · 평균 1,061\.40 · 최소 1,038\.10 · 최대 1,092\.75 · 4,320건/);
     expect(section.textContent).toContain("Contains BMRS data");
   });
 
