@@ -107,6 +107,8 @@ $EDITOR config.sh
      --parameters 'commands=["bash /opt/covlens/app/seed.sh users","bash /opt/covlens/app/seed.sh demo"]'
    ```
 
+   미리 처리·점검까지 끝낸 상태를 그대로 옮기려면 `demo` 대신 스냅샷을 쓴다(`docs/work/LOCAL_DEMO.md`). 로컬에서 `make snapshot-export`로 만든 zip을 `./11-upload-demo.sh <zip>`으로 올리고 `seed.sh snapshot`을 실행한다. DB를 통째로 바꾸고, 시작 계정 비밀번호는 SSM 값으로 다시 맞춘다.
+
 ## 권한 범위 (최소 권한)
 
 정책 JSON은 `policies/`에 있고 `__BUCKET__` 같은 자리표시자를 스크립트가 채운다.

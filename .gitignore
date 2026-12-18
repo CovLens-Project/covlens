@@ -42,3 +42,8 @@ infra/aws/config.sh
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Demo snapshots hold document text and password hashes (docs/work/LOCAL_DEMO.md)
+*snapshot*.zip
+*스냅샷*.zip
+compose.override.yml
