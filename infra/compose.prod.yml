@@ -1,0 +1,48 @@
+# EC2 production stack (H-02, 02 §7): caddy (TLS) -> api, plus the worker. Same image for api and worker.
+# Run from /opt/covlens/app by infra/ec2/deploy.sh. `.env` there is rendered from SSM and never committed.
+# IMAGE is the ECR image (registry/covlens-agent:<git sha>) chosen by the deploy.
+name: covlens
+
+services:
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN missing in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [api]
+
+  api:
+    image: ${IMAGE:?IMAGE not set}
+    restart: unless-stopped
+    env_file: .env
+    # Caddy is the only client; it sets X-Forwarded-* for the real scheme and client address.
+    command: ["uvicorn", "covlens.api.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*"]
+    expose: ["8000"]
+    volumes:
+      # The api never loads the model; the path only has to exist for the prod settings check.
+      - /opt/covlens/models/bge-m3:/models/bge-m3:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    image: ${IMAGE:?IMAGE not set}
+    restart: unless-stopped
+    env_file: .env
+    command: ["python", "-m", "covlens.worker"]
+    volumes:
+      - /opt/covlens/models/bge-m3:/models/bge-m3:ro
+    # Give a running job time to stop cleanly (WORKER_SHUTDOWN_GRACE_SECONDS is 30).
+    stop_grace_period: 45s
+
+volumes:
+  caddy_data:
+  caddy_config:

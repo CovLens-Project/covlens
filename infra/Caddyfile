@@ -1,0 +1,11 @@
+# TLS for the API (H-02). Certificates come from Let's Encrypt for API_DOMAIN (an A record to the
+# Elastic IP, or <ip-with-dashes>.sslip.io when there is no own domain).
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
