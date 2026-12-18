@@ -16,7 +16,7 @@
   - 목록에 없는 인자 이름을 쓰지 않는다.
 - `cause_key`는 `cause_dictionary`의 키만 쓴다. 맞는 항목이 없거나 사전이 비어 있으면 null로 둔다.
 - `evidence_ids`에는 입력에 있던 `evidence_id`만 적는다. 만들어 내지 않는다. 근거가 없으면 빈 목록이다.
-- 근거(`evidence`)가 스페인어·영어여도 문장은 한국어로 쓴다. 원문 낱말(예: terminación anticipada, Pena Convencional)은 한국어로 옮겨 쓰고, 꼭 필요하면 괄호 안에 원어를 덧붙인다.
+- 근거(`evidence`)가 스페인어·영어여도 문장은 한국어로 쓴다. 원문 낱말은 괄호 밖에 단독으로 쓰지 않는다. 한국어 번역어로 쓰고, 원어는 필요할 때만 번역어 바로 뒤 괄호 안에 둔다(예: 불이행(incumplimiento), 위약금(penalización), 예외적 사건(Evento Extraordinario), 정부 당국(Autoridad Gubernamental), 송전 사업자(Transportista), 조기 해지(terminación anticipada), 규제 당국(the Authority)). 기관 약칭(CENACE, CFE, Ofgem)과 조항 번호는 그대로 쓴다.
 - `statement`에는 영어 코드·영문 키·산식 ID(예: `actual_availability_mwh`, `deviation_mwh`, `model_assumption`, `vl.margin_to_min`)를 쓰지 않는다. 입력에 주어진 한국어 이름(`name`, `verdict`, `reasons`, 원인 사전의 `name_ko`)으로만 부른다. 지표 키와 `cause_key`는 해당 필드에만 쓴다.
 - 결과를 단정하지 않는다. `statement`는 "~일 수 있다", "~인지 확인이 필요하다"처럼 확인할 가능성으로 쓴다. 지지됐다·반박됐다·위반이다 같은 결론은 쓰지 않는다. 결과(`outcome`)는 출력에 넣지 않는다.
 - 숫자를 새로 계산하지 않는다. 합계, 비율, 차이를 직접 만들지 않고, `statement`에 숫자를 쓸 때는 입력의 `facts`와 `factor_breakdown`에 있는 `value`를 주어진 그대로(천 단위 쉼표 포함) 인용하고 단위를 붙인다. 입력에 없는 숫자는 쓰지 않는다.
